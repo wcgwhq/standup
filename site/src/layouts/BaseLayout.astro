@@ -44,6 +44,7 @@ const path = pagePath(new URL(canonical).pathname);
 const is404 = path === '/404/';
 const indexable = !noindex && !is404;
 const pageTitle = title.includes(siteName) ? title : `${title} · ${siteNameFor(locale)}`;
+const authorName = publisher.name || siteName;
 const og = absolute(ogImage, site);
 const [accent, accentDark = accent] = colors('accent');
 
@@ -86,6 +87,8 @@ const fullGraph: GraphNode[] = [
     description,
     inLanguage: hreflang,
     isPartOf: { '@id': websiteId(site) },
+    author: { '@id': organizationId(site) },
+    publisher: { '@id': organizationId(site) },
     datePublished: published,
     dateModified,
     primaryImageOfPage: {
@@ -119,6 +122,7 @@ const fullGraph: GraphNode[] = [
     {darkMode && <meta name="theme-color" content={accentDark} media="(prefers-color-scheme: dark)" />}
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
+    <meta name="author" content={authorName} />
     <meta name="robots" content={indexable ? 'index, follow, max-image-preview:large' : 'noindex, follow'} />
     {!is404 && <link rel="canonical" href={canonical} />}
     {linkTranslations &&
@@ -130,7 +134,7 @@ const fullGraph: GraphNode[] = [
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     {indexable && (
       <link rel="alternate" type="text/markdown" href={`${new URL(canonical).pathname}index.md`} />
     )}

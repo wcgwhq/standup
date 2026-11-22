@@ -46,7 +46,9 @@ assert.ok(exists('index.md'), 'home markdown');
 assert.ok(exists('llms.txt'), 'llms.txt');
 assert.ok(exists('llms-full.txt'), 'llms-full.txt');
 assert.ok(exists('robots.txt'), 'robots.txt');
+assert.ok(exists('sitemap.xml'), 'sitemap.xml');
 assert.ok(exists('sitemap-index.xml'), 'sitemap-index.xml');
+assert.ok(exists('.well-known/mcp.json'), '.well-known/mcp.json');
 assert.ok(exists('_headers'), '_headers copied into dist');
 // Pages run through functions/_middleware.js (markdown on request); assets and the twins skip it.
 const routes = JSON.parse(await read('_routes.json'));
@@ -77,7 +79,16 @@ assert.equal(
 
 const robots = await read('robots.txt');
 assert.match(robots, /Content-Signal:/);
-assert.match(robots, new RegExp(`Sitemap:\\s*${site.origin.replace(/\./g, '\\.')}/sitemap`));
+assert.match(robots, new RegExp(`Sitemap:\\s*${site.origin.replace(/\./g, '\\.')}/sitemap\\.xml`));
+
+const rootSitemapXml = await read('sitemap.xml');
+assert.match(rootSitemapXml, /<urlset\b/, 'sitemap.xml has <urlset>');
+assert.match(rootSitemapXml, /<loc>[^<]+<\/loc>/, 'sitemap.xml has <loc>');
+assert.match(rootSitemapXml, /<lastmod>[^<]+<\/lastmod>/, 'sitemap.xml has <lastmod>');
+
+const mcpCard = JSON.parse(await read('.well-known/mcp.json'));
+assert.equal(mcpCard.name, siteName, '.well-known/mcp.json name');
+assert.equal(mcpCard.documentation?.llms, new URL('/llms.txt', site).href, '.well-known/mcp.json llms');
 
 // Cloudflare Pages serves the nearest 404.html up the tree; without /404.html it falls back to SPA mode.
 for (const code of locales) {
@@ -138,11 +149,12 @@ for (const agent of install.agents) {
   assert.ok(llms.includes(`\`${command}\``), `llms.txt: the install command for ${agent.name}`);
   if (agent.slug) assert.ok(exists(`${agent.slug}/index.html`), `${agent.name}: a page at /${agent.slug}/`);
 }
-// The home title says what the site is; the bare name ranks for nothing.
-assert.notEqual(
-  homeHtml.match(/<title>([^<]*)<\/title>/)?.[1],
-  siteName,
-  'home <title> is more than the name',
+// The home title says what the site is and fits in 60 characters without truncation.
+const homeTitle = homeHtml.match(/<title>([^<]*)<\/title>/)?.[1]?.trim() ?? '';
+assert.notEqual(homeTitle, siteName, 'home <title> is more than the name');
+assert.ok(
+  homeTitle.length >= 10 && homeTitle.length <= 60,
+  `home <title> length (${homeTitle.length}) is 10..60`,
 );
 for (const [url, page] of pages) {
   if (page.noindex) assert.ok(!llms.includes(`](${url})`), `${page.rel}: noindex, so not in llms.txt`);
@@ -169,6 +181,10 @@ for (const [url, page] of indexable) {
   assert.ok(
     links.some((l) => l.rel === 'manifest' && l.href === '/site.webmanifest'),
     `${rel}: web manifest link`,
+  );
+  assert.ok(
+    metas.some((m) => m.name === 'author' && m.content),
+    `${rel}: meta author`,
   );
   assert.ok(
     metas.some((m) => m.name === 'theme-color'),

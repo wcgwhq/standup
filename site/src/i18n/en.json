@@ -210,7 +210,7 @@
     "agentLegend": "Agent",
     "installCursor": "Then turn Standup on under Plugins in Cursor, and say “write my standup update”.",
     "installCopy": "This clones the repository and copies the skill into the folder your agent reads. Then say “write my standup update”.",
-    "homeTitle": "{site}: daily standup plugin for Claude Code, Codex and Cursor",
+    "homeTitle": "{site}: daily standup plugin for Claude Code, Codex, Cursor",
     "agentInstall": "Install it in {agent}",
     "agentExample": "Read Tuesday 17 November as {site} wrote it",
     "agentOthers": "{site} for other agents",

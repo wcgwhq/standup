@@ -1,13 +1,13 @@
 // @ts-check
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { rename, rmdir } from 'node:fs/promises';
+import { copyFile, rename, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 import { catalog, dist, isNoindex } from './scripts/shared.mjs';
-import { defaultLocale, devPort, locales, siteUrl } from './site.config.mjs';
+import { defaultLocale, devPort, locales, modified, siteUrl } from './site.config.mjs';
 
 /** The sitemap lists a page only if its built HTML is indexable. */
 const indexable = (/** @type {string} */ page) => {
@@ -72,6 +72,18 @@ const devPages = {
   },
 };
 
+/** Mirror sitemap-0.xml at /sitemap.xml so crawlers fetching the standard path get the <urlset>. */
+/** @type {import('astro').AstroIntegration} */
+const rootSitemap = {
+  name: 'root-sitemap',
+  hooks: {
+    'astro:build:done': async ({ dir }) => {
+      const first = new URL('sitemap-0.xml', dir);
+      if (existsSync(first)) await copyFile(first, new URL('sitemap.xml', dir));
+    },
+  },
+};
+
 export default defineConfig({
   site: siteUrl,
   output: 'static',
@@ -85,6 +97,7 @@ export default defineConfig({
     devPages,
     sitemap({
       filter: indexable,
+      lastmod: new Date(`${modified}T00:00:00.000Z`),
       // With more than one locale, each URL lists the same alternates as its HTML head, x-default included.
       i18n: { defaultLocale, locales: hreflangs },
       serialize: (item) => {
@@ -94,6 +107,7 @@ export default defineConfig({
           : item;
       },
     }),
+    rootSitemap,
   ],
   vite: {
     plugins: [tailwindcss()],

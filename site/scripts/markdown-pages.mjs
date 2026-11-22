@@ -153,7 +153,7 @@ const llms = [
   '## Optional',
   '',
   `- [llms-full.txt](${new URL('llms-full.txt', siteUrl).href}): every page above as markdown`,
-  `- [Sitemap](${new URL('sitemap-index.xml', siteUrl).href})`,
+  `- [Sitemap](${new URL('sitemap.xml', siteUrl).href})`,
   '',
 ];
 

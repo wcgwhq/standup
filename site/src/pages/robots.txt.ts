@@ -9,7 +9,7 @@ export const GET: APIRoute = ({ site }) =>
       `Content-Signal: ${contentSignal}`,
       'Allow: /',
       '',
-      `Sitemap: ${new URL('/sitemap-index.xml', site).href}`,
+      `Sitemap: ${new URL('/sitemap.xml', site).href}`,
       '',
     ].join('\n'),
     { headers: { 'Content-Type': 'text/plain; charset=utf-8' } },
