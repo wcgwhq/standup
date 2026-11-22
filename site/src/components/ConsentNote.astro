@@ -270,9 +270,16 @@ const amberDark = 'color-mix(in srgb, var(--color-lamp-amber) 62%, var(--color-p
       try {
         localStorage.setItem('standup-consent', answer);
       } catch {}
+      const analytics = answer === 'yes' ? 'granted' : 'denied';
       window.clarity?.('consentv2', {
         ad_Storage: 'denied',
-        analytics_Storage: answer === 'yes' ? 'granted' : 'denied',
+        analytics_Storage: analytics,
+      });
+      window.gtag?.('consent', 'update', {
+        ad_storage: 'denied',
+        ad_user_data: 'denied',
+        ad_personalization: 'denied',
+        analytics_storage: analytics,
       });
       note.dataset.answer = answer;
       note.classList.add('is-leaving');

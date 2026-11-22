@@ -55,6 +55,12 @@ export const contentSignal = 'search=yes, ai-input=yes, ai-train=yes';
  */
 export const clarityId = 'zf9yzq7m84';
 
+/**
+ * Google Tag Manager Web container ID; '' turns it off.
+ * BaseLayout loads it on the canonical host with Consent Mode v2 default-denied.
+ */
+export const gtmId = 'GTM-TJW39LDZ';
+
 /** ISO date the site first shipped. */
 export const published = '2026-11-11';
 

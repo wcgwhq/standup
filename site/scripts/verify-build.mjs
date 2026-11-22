@@ -5,6 +5,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   clarityId,
+  gtmId,
   darkMode,
   defaultLocale,
   locales,
@@ -114,10 +115,10 @@ for (const rel of await distFiles('index.html')) {
 }
 const indexable = [...pages].filter(([, page]) => !page.noindex);
 
-// Clarity is the one analytics tool (clarityId in site.config.mjs), and a page that loads it asks
+// Analytics tags (clarityId / gtmId in site.config.mjs), and a page that loads them asks
 // about cookies (ConsentNote).
 for (const [, { rel, html }] of pages) {
-  assert.ok(!html.includes('googletagmanager.com'), `${rel}: no Google tag`);
+  assert.equal(html.includes('googletagmanager.com/gtm.js'), Boolean(gtmId), `${rel}: GTM tag`);
   assert.equal(html.includes('clarity.ms'), Boolean(clarityId), `${rel}: Clarity tag`);
   assert.equal(html.includes('consent-note'), Boolean(clarityId), `${rel}: the cookie question`);
 }

@@ -6,7 +6,7 @@ import WcgwFooter from '@/components/WcgwFooter.astro';
 import { absolute, canonicalUrl, jsonLd, organizationId, websiteId, type GraphNode } from '@/lib/seo';
 import { colors } from '@/lib/theme';
 import { copy, defaultLocale, localePath, locales, meta, pagePath, siteNameFor, versions } from '@/i18n';
-import { clarityId, darkMode, kit, modified, published, publisher, siteName } from '../../site.config.mjs';
+import { clarityId, darkMode, gtmId, kit, modified, published, publisher, siteName } from '../../site.config.mjs';
 
 interface Props {
   title: string;
@@ -186,6 +186,37 @@ const fullGraph: GraphNode[] = [
           ad_Storage: 'denied',
           analytics_Storage: answer === 'yes' ? 'granted' : 'denied',
         });
+      }
+    </script>}
+    {gtmId && <script is:inline define:vars={{ gtmId, host: site.hostname }}>
+      if (location.hostname === host && !window.__standupGtmLoaded) {
+        window.__standupGtmLoaded = true;
+        window.dataLayer = window.dataLayer || [];
+        window.gtag =
+          window.gtag ||
+          function () {
+            window.dataLayer.push(arguments);
+          };
+        var answer = null;
+        try {
+          answer = localStorage.getItem('standup-consent');
+        } catch (e) {}
+        window.gtag('consent', 'default', {
+          ad_storage: 'denied',
+          ad_user_data: 'denied',
+          ad_personalization: 'denied',
+          analytics_storage: answer === 'yes' ? 'granted' : 'denied',
+        });
+        (function (w, d, s, l, i) {
+          w[l] = w[l] || [];
+          w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+          var f = d.getElementsByTagName(s)[0];
+          var j = d.createElement(s);
+          var dl = l !== 'dataLayer' ? '&l=' + l : '';
+          j.async = true;
+          j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl;
+          f.parentNode.insertBefore(j, f);
+        })(window, document, 'script', 'dataLayer', gtmId);
       }
     </script>}
   </head>
