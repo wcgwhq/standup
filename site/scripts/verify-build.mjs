@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
-  clarityId,
   gtmId,
   darkMode,
   defaultLocale,
@@ -115,12 +114,12 @@ for (const rel of await distFiles('index.html')) {
 }
 const indexable = [...pages].filter(([, page]) => !page.noindex);
 
-// Analytics tags (clarityId / gtmId in site.config.mjs), and a page that loads them asks
-// about cookies (ConsentNote).
+// Analytics loads via GTM (gtmId in site.config.mjs; Clarity lives inside GTM), and a page that
+// loads it asks about cookies (ConsentNote).
 for (const [, { rel, html }] of pages) {
   assert.equal(html.includes('googletagmanager.com/gtm.js'), Boolean(gtmId), `${rel}: GTM tag`);
-  assert.equal(html.includes('clarity.ms'), Boolean(clarityId), `${rel}: Clarity tag`);
-  assert.equal(html.includes('consent-note'), Boolean(clarityId), `${rel}: the cookie question`);
+  assert.ok(!html.includes('clarity.ms'), `${rel}: Clarity loads via GTM, not directly`);
+  assert.equal(html.includes('consent-note'), Boolean(gtmId), `${rel}: the cookie question`);
 }
 // The cookie question links to /privacy/ in every language.
 for (const code of locales) {

@@ -50,13 +50,7 @@ export const defaultLocale = 'en';
 export const contentSignal = 'search=yes, ai-input=yes, ai-train=yes';
 
 /**
- * Microsoft Clarity project ID (heatmaps and session recordings); '' turns it off.
- * BaseLayout loads it with consent denied, so it sets no cookies, and only on the canonical host.
- */
-export const clarityId = 'zf9yzq7m84';
-
-/**
- * Google Tag Manager Web container ID; '' turns it off.
+ * Google Tag Manager Web container ID; '' turns it off (Microsoft Clarity loads inside GTM).
  * BaseLayout loads it on the canonical host with Consent Mode v2 default-denied.
  */
 export const gtmId = 'GTM-TJW39LDZ';
