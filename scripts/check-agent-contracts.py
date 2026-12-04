@@ -91,6 +91,7 @@ def check_day_report_schema() -> None:
         cwd=str(ROOT),
     )
     report = json.loads(out)
+    # Keys the skill's writing rules name. (`asks` lands when Wrapped ships; not required yet.)
     required = {
         "unit",
         "window",
@@ -103,7 +104,6 @@ def check_day_report_schema() -> None:
         "activity",
         "worked_on",
         "worked_on_trimmed",
-        "asks",
     }
     missing = required - set(report)
     if missing:
