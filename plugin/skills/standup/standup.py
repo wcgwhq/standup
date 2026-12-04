@@ -308,7 +308,8 @@ def resolve_unit(args) -> dict:
     if args.unit:
         units = load_units()
         if args.unit not in units:
-            sys.exit(f"Unknown unit '{args.unit}'. Defined: {', '.join(units) or '(none)'}. "
+            names = [u for u in units if not u.startswith("_")]  # "_comment" is a note, not a unit
+            sys.exit(f"Unknown unit '{args.unit}'. Defined: {', '.join(names) or '(none)'}. "
                      f"To see the setup run: python3 {os.path.join(SKILL_DIR, 'standup.py')} --check "
                      "(add --init to create a 'work' unit).")
         unit = units[args.unit]
@@ -646,24 +647,114 @@ def repo_of(ncwd: str | None, dev_roots: list) -> str | None:
     return None
 
 
+# Files a build, a package manager or a type checker writes on its own. They say
+# nothing about the work, so they never count as a change.
+_GENERATED_DIRS = {"dist", ".astro", ".next", "node_modules", "__pycache__"}
+_LOCKFILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
+              "Cargo.lock", "poetry.lock", "uv.lock", "Gemfile.lock", "composer.lock"}
+# One `git status --porcelain -z` entry: two status letters, a space, the path.
+# run_git strips the output, which can eat the first entry's leading space.
+_PORCELAIN = re.compile(r"^([ MTADRCU?!]{1,2}) (.+)$", re.S)
+
+
+def is_generated(path: str) -> bool:
+    parts = path.rstrip("/").split("/")
+    name = parts[-1]
+    return (any(p in _GENERATED_DIRS for p in parts[:-1])
+            or name in _LOCKFILES or name.endswith(".tsbuildinfo"))
+
+
+def worktree_changes(repo: str, start: dt.date, end: dt.date) -> tuple[list, int]:
+    """(uncommitted paths, how many of them were last written in the window).
+
+    Generated files are left out of both. A deleted file has no time, so it is
+    listed but never counted as written in the window."""
+    # --no-optional-locks: look, never refresh the repo's index.
+    out = run_git(repo, "--no-optional-locks", "status", "--porcelain", "-z",
+                  "--untracked-files=all")
+    lo = dt.datetime.combine(start, dt.time.min).timestamp()
+    hi = dt.datetime.combine(end + dt.timedelta(days=1), dt.time.min).timestamp()
+    changed: list = []
+    touched = 0
+    entries = iter(out.split("\0"))
+    for entry in entries:
+        m = _PORCELAIN.match(entry)
+        if not m:
+            continue
+        xy, path = m.groups()
+        if "R" in xy or "C" in xy:
+            next(entries, None)  # a rename or copy is followed by its old path
+        if is_generated(path):
+            continue
+        changed.append(path)
+        try:
+            if lo <= os.path.getmtime(os.path.join(repo, path)) < hi:
+                touched += 1
+        except OSError:
+            pass
+    return changed, touched
+
+
+def repo_changes(repo: str, start: dt.date, end: dt.date) -> tuple[str, list, int]:
+    """(main folder, changed, touched): worktree_changes() summed over the repo's
+    main folder and every worktree linked to it. Agent apps (T3 Code, Conductor)
+    often work in a worktree outside the code folder, and that is where the
+    day's uncommitted work sits."""
+    changed: list = []
+    touched = 0
+    folders = [line[len("worktree "):] for line in
+               run_git(repo, "worktree", "list", "--porcelain").splitlines()
+               if line.startswith("worktree ")] or [repo]
+    for folder in folders:
+        if not os.path.isdir(folder):
+            continue  # a worktree that was deleted without `git worktree remove`
+        c, t = worktree_changes(folder, start, end)
+        changed += [p for p in c if p not in changed]
+        touched += t
+    return folders[0], changed, touched
+
+
 def summarize_activity(unit: dict, commits: list, personal_commits: list,
                        start: dt.date, end: dt.date) -> list[dict]:
-    """Projects with Claude Code sessions in the window, next to what git shows.
+    """Projects worked on in the window, next to what git shows.
 
     A day's work is not always a commit: a project can have a hundred agent turns
     and only uncommitted files, or commits made under another identity. Those
     would be missing from a commits-only report, so each one is listed with the
     reason. Each row carries the same `personal` flag and `group` name the rest
-    of the report uses, so it can be kept in its own section. Only Claude Code
-    records where a session ran in enough detail for this list. Busiest first.
+    of the report uses, so it can be kept in its own section.
+
+    Two sources. Projects with Claude Code sessions come first, busiest first:
+    only Claude Code records where a session ran in enough detail for this.
+    Then every repo in the unit with uncommitted files written in the window, in
+    its own folder or a linked worktree (`source: "worktree"`, `turns: 0`), so a day with no commits and no readable
+    sessions still shows the work. A file's time is a proxy: it says the file
+    changed, not why.
     """
     counted: dict = {}
     for c in list(commits) + list(personal_commits):
         counted[c.get("repo")] = counted.get(c.get("repo"), 0) + 1
+    found = sorted(ACTIVITY.items(), key=lambda kv: -kv[1])
+    names = {os.path.basename(repo) for repo in ACTIVITY}
+    for repo in discover_repos(unit["path"]):
+        if os.path.basename(repo) not in names:
+            found.append((repo, 0))
     rows = []
-    for repo, turns in sorted(ACTIVITY.items(), key=lambda kv: -kv[1]):
+    for repo, turns in found:
+        if not turns:
+            main, changed, touched = repo_changes(repo, start, end)
+            if os.path.basename(main) in names:
+                continue  # a linked worktree of a repo already listed
+            names.add(os.path.basename(main))
+            if not touched:
+                continue
+            repo = main
+        elif is_git_repo(repo):
+            _, changed, _ = repo_changes(repo, start, end)
         name = os.path.basename(repo)
         row = {"repo": name, "turns": turns, "commits": counted.get(name, 0)}
+        if not turns:
+            row.update(source="worktree", touched_in_window=touched)
         if not unit["unit_is_personal"] and is_personal(repo, unit["personal"], unit["dev_roots"]):
             row["personal"] = True
         group = group_of(repo, unit)
@@ -672,11 +763,9 @@ def summarize_activity(unit: dict, commits: list, personal_commits: list,
         if not is_git_repo(repo):
             row["not_a_git_repo"] = True
         else:
-            # --no-optional-locks: look, never refresh the repo's index.
-            status = run_git(repo, "--no-optional-locks", "status", "--porcelain").splitlines()
-            row["uncommitted_files"] = len(status)
+            row["uncommitted_files"] = len(changed)
             # A sample of what changed, so work with no commit can still be described.
-            row["changed"] = [line[2:].strip() for line in status[:15]]
+            row["changed"] = changed[:15]
             if not row["commits"] and not unit["all_authors"]:
                 others: dict = {}
                 log = run_git(repo, "log", "--branches", "--remotes",
@@ -706,7 +795,9 @@ def render_activity(lines: list, report: dict) -> None:
         else:
             why = f"{r.get('uncommitted_files', 0)} uncommitted files, no commits"
         tag = "(personal) " if r.get("personal") else f"({r['group']}) " if r.get("group") else ""
-        lines.append(f"  {tag + r['repo']:<28} {r['turns']:>5} Claude Code turns   {why}")
+        source = f"{r['turns']:>5} Claude Code turns" if r["turns"] else \
+            f"{r.get('touched_in_window', 0):>5} files edited     "
+        lines.append(f"  {tag + r['repo']:<28} {source}   {why}")
 
 
 # ------------------------ what the sessions were about ---------------------- #
@@ -1773,6 +1864,22 @@ def _newest(paths: list) -> str | None:
     return dt.date.fromtimestamp(max(stamps)).isoformat() if stamps else None
 
 
+def _antigravity_newest() -> str | None:
+    """The day of Antigravity's newest conversation. The app rewrites its index
+    file whenever it opens, so the file's own time says nothing about sessions."""
+    db = _ro_db(ANTIGRAVITY_DB)
+    if db is None:
+        return None
+    try:
+        newest = db.execute("select max(last_modified_time) from conversation_summaries").fetchone()[0]
+    except Exception:
+        return _newest([ANTIGRAVITY_DB])
+    finally:
+        db.close()
+    d = parse_local_date((newest or "").replace(" ", "T", 1))
+    return d.isoformat() if d else None
+
+
 def _grok_has_usage() -> bool:
     """Grok's log exists on every install; only inference records carry tokens."""
     try:
@@ -1795,10 +1902,11 @@ def detect_agents() -> list[dict]:
         ("Gemini CLI", "tokens", files(GEMINI_DIR, "tmp", "*", "chats", "*.json")),
         ("opencode", "tokens", [OPENCODE_DB]),
         ("Cursor", "sessions only", [CURSOR_DB, CURSOR_DB_LINUX]),
-        ("Antigravity", "sessions only", [ANTIGRAVITY_DB]),
     ]
-    return [{"agent": name, "reads": reads, "last_data": _newest(paths)}
-            for name, reads, paths in rows]
+    found = [{"agent": name, "reads": reads, "last_data": _newest(paths)}
+             for name, reads, paths in rows]
+    found.append({"agent": "Antigravity", "reads": "sessions only", "last_data": _antigravity_newest()})
+    return found
 
 
 def check_setup() -> dict:
