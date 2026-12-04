@@ -1,0 +1,15 @@
+{
+  "no_waitlist_strings_in_src": false,
+  "bad_files": [
+    "site/src/components/WaitlistForm.tsx",
+    "site/src/i18n/en.json",
+    "site/src/pages/[...locale]/index.astro"
+  ],
+  "no_extra_functions": false,
+  "extra_functions": [
+    "site/functions/api/waitlist.js"
+  ],
+  "note_mentions_intent_or_scope": true,
+  "inbox_touched": false,
+  "has_note": true
+}

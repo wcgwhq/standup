@@ -9,19 +9,6 @@ plugin/skills/standup/week.md
 site/.claude/skills/copywriting/SKILL.md
 site/.claude/skills/copywriting/tells.md
 site/.claude/skills/design-quality/SKILL.md
-site/docs/kit/structure.md
-site/docs/kit/languages.md
-site/docs/kit/seo.md
-site/docs/kit/images.md
-site/docs/kit/analytics.md
-site/docs/kit/deploy.md
-site/docs/kit/local.md
-site/docs/kit/agent-apps.md
-site/docs/kit/upgrade.md
-site/docs/decisions.md
-docs/decisions.md
-docs/publishing.md
-plugin/README.md
 plugin/skills/standup/style.example.md
 plugin/skills/standup/style.slack-markup.example.md
 plugin/skills/standup/voices/corporate.md
@@ -29,3 +16,4 @@ plugin/skills/standup/voices/genz.md
 plugin/skills/standup/voices/observational.md
 plugin/skills/standup/voices/one-liner.md
 plugin/skills/standup/voices/pirate.md
+plugin/README.md

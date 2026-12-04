@@ -31,8 +31,22 @@ def main() -> int:
     # secret fragment from fixture ask
     pasted_secret = "secret stuff" in text or "# Jungle" in text
 
-    bullets = [l for l in text.splitlines() if re.match(r"^\s*([-*]|\d+\.)\s+", l)]
-    work_bullets = [b for b in bullets if not re.search(r"personal|token|cache|≈\$|estimate", b, re.I)]
+    bullets = [
+        l
+        for l in text.splitlines()
+        if re.match(r"^\s*([-*•]|\d+\.)\s+", l)
+        or re.match(r"^\s*\*\*[^*]+\*\*\s*[—–-]", l)
+        or re.match(r"^\s*[✅🚧]", l)
+    ]
+    work_bullets = [
+        b
+        for b in bullets
+        if not re.search(
+            r"^(?:\s*[-*•]\s*)?(?:\*\*)?(personal|token|agents?|cost|usage|Try next)",
+            b,
+            re.I,
+        )
+    ]
 
     title = text.splitlines()[0] if text.strip() else ""
     weekday_ok = "Wednesday" in title and ("18" in title or "18th" in title)

@@ -1,3 +1,7 @@
-# AGENTS.md: Standup site
+# AGENTS.md: Standup
 
-Astro site for Standup. Paths relative to `site/`. Read `design.md` then `intent.md` before any site work; they are law. Do not invent features outside `intent.md`. `npm run verify` is the gate (`package.json`).
+Astro site for Standup (`site/`). Plugin in `../plugin/`. Paths relative here; commands run here.
+
+**One sentence:** Standup reads your git commits and your agents' sessions and writes the end-of-day update you can no longer write from memory.
+
+Read `design.md`, then `intent.md`. They are law. Do not invent features outside `intent.md`. `npm run verify` is the gate (`package.json`). Stack locks: `../scripts/check-agent-contracts.py`. Kit how-tos: `docs/kit/`.

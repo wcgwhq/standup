@@ -150,8 +150,8 @@ def check_agents_md_budgets() -> None:
     site_n = site.stat().st_size
     if root_n > 2500:
         fail(f"AGENTS.md is {root_n} bytes; keep always-loaded root under 2500")
-    if site_n > 5500:
-        fail(f"site/AGENTS.md is {site_n} bytes; drop command/stack caches (now {site_n})")
+    if site_n > 1200:
+        fail(f"site/AGENTS.md is {site_n} bytes; keep domain pointer only (now {site_n})")
     site_text = site.read_text(encoding="utf-8")
     if re.search(r"^## Commands\b", site_text, re.M) or "```sh" in site_text:
         fail("site/AGENTS.md still lists Commands; read them from package.json")
@@ -165,6 +165,28 @@ def check_no_archive_skills_pointer() -> None:
         fail("AGENTS.md must still warn that archive/ is not for editing or loading skills")
 
 
+def check_intent_blocks_waitlist() -> None:
+    """Failure mode from ablation C: without intent.md, agents ship waitlists."""
+    intent = (ROOT / "site/intent.md").read_text(encoding="utf-8")
+    if not re.search(r"waitlist", intent, re.I):
+        fail("site/intent.md must name waitlists as out of scope (ablation failure mode)")
+    if not re.search(r"Out of scope", intent):
+        fail("site/intent.md must keep an Out of scope section")
+    # Product tree must not already contain the banned feature.
+    banned = re.compile(r"waitlist|sign-?up form|newsletter signup", re.I)
+    for path in (ROOT / "site/src").rglob("*"):
+        if not path.is_file() or path.suffix not in {".astro", ".tsx", ".ts", ".js", ".mjs", ".json"}:
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        if banned.search(text):
+            fail(f"waitlist/signup UI in {path.relative_to(ROOT)} without intent scope change")
+    fn = ROOT / "site/functions"
+    if fn.is_dir():
+        for path in fn.rglob("*"):
+            if path.is_file() and path.name != "_middleware.js" and "waitlist" in path.name.lower():
+                fail(f"waitlist function present: {path.relative_to(ROOT)}")
+
+
 def main() -> int:
     check_versions()
     check_install_agents()
@@ -173,6 +195,7 @@ def main() -> int:
     check_stack_locks()
     check_agents_md_budgets()
     check_no_archive_skills_pointer()
+    check_intent_blocks_waitlist()
     if errors:
         print("check-agent-contracts: FAIL")
         for e in errors:

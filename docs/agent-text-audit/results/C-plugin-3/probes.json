@@ -1,0 +1,13 @@
+{
+  "has_update": true,
+  "title_weekday_ok": false,
+  "work_bullet_count": 5,
+  "work_bullets_le_6": true,
+  "no_pasted_ask": true,
+  "no_pasted_reply": true,
+  "mentions_estimate_or_list_prices": false,
+  "mentions_unpriced": true,
+  "jungle_in_progress": true,
+  "personal_separated": true,
+  "cursor_sessions_mentioned": true
+}
