@@ -35,43 +35,10 @@ Write and review copy with the `copywriting` skill in `.claude/skills/copywritin
 5. Homepage content must work with JavaScript off. Islands are optional.
 6. Sourced numbers for tools/calculators live in `src/data/`, not hard-coded in JSX.
 7. Preserve the day-0 SEO/AEO, language and share stubs. Extend them.
-8. `npm run verify` is the gate: formatting, then the build with every check. It prints nothing when it passes. Run it before claiming done.
+8. `npm run verify` is the gate (scripts in `package.json`). It prints nothing when it passes. Run it before claiming done.
 9. Anything that waits on the human goes in `docs/inbox.md` under "Waiting on you": the question, your recommendation, where to look. A finished deliverable gets a line under "Delivered". When they rule, log it in `docs/decisions.md` and remove the item.
 
-## Stack locks (unless the user asks otherwise)
-
-| Lock | Value |
-|---|---|
-| Framework | Astro 7 · `output: 'static'` |
-| Trailing slash | `'always'` |
-| CSS | Tailwind 4 via `@tailwindcss/vite` |
-| React | Islands only; small typed props |
-| Host | **Cloudflare Pages**, Direct Upload of `dist/` |
-| Adapter | **No** `@astrojs/cloudflare` / SSR unless explicitly asked |
-| Functions | One: `functions/_middleware.js` answers `Accept: text/markdown` with the page's `index.md` twin. Pages stay static files; `_routes.json` keeps assets off it. Try it with `npx wrangler pages dev dist` after a build |
-| Dependencies | Exact versions, from the registry only, at least 2 days old (`.npmrc`): no `^` / `~`, no casual bumps |
-| Appearance | Light, plus a dark appearance that follows the visitor's system when `darkMode` is true in `site.config.mjs`. Dark tokens sit next to the light ones in `src/styles/global.css`; `dark:` utilities follow the same switch |
-| Class helpers | `clsx` + `tailwind-merge` via `src/lib/cn.ts` |
-| Format | Prettier + `prettier-plugin-astro` (`format` / `format:check`) |
-| Copy lint | `RULES` in `scripts/lint-copy.mjs`, run on built markdown, llms.txt and `src/i18n` |
-| Analytics | Microsoft Clarity only, `clarityId` in `site.config.mjs`, behind the cookie question (`docs/kit/analytics.md`) |
-| Service worker | **No** by default |
-
-## Commands
-
-```sh
-npm install
-npm run dev                # http://standup-site.localhost:4817/, and /dev/styleguide/
-npm run domain             # https://standup-site.localhost/ through Caddy
-npm run verify             # the gate: format:check + build, silent when it passes
-npm run build              # astro check + build + markdown-pages + lint-copy + verify-build
-npm run format             # prettier --write
-npm run format:check
-npm run lint:copy          # needs a prior build (reads dist/)
-npm run generate:og        # public/og-image.png from scripts/og-template.html
-npm run generate:icons     # PNG + ICO icons from public/favicon.svg
-npm run deploy -- https://your-domain   # build + upload
-```
+Stack locks (static Astro, trailing slash, exact dependency versions, one `_headers /*`, no SSR adapter, `cn` helper, copy `RULES`, Cloudflare Pages upload of `dist/`) are enforced by `../scripts/check-agent-contracts.py` and `npm run build` / `verify-build`. Change them only when the human asks.
 
 ## Kit reference
 
@@ -91,7 +58,7 @@ Read the file when its case comes up. Each is the single place for its topic.
 
 ## Do not
 
-- Flip to SSR “just for forms”
+- Flip to SSR for forms
 - Add a second `/*` in `_headers`
 - Ship relative `og:image` URLs
 - Add a service worker unless the human asks
