@@ -165,6 +165,26 @@ paths, commit subjects, the names of changed files, short excerpts of what you a
 your agents and what they answered and, when a repo has commits by someone else, their
 email address.
 
+In Claude Code and the Claude app, the plugin also starts a small local MCP server,
+`standup_mcp.py`. It is for Claude Cowork, whose sandbox can't see your agents' session
+files: the server runs the same scripts on your computer, as you, and gives the agent
+the same report. So a Cowork session reads, through it, folders that Cowork itself does
+not share with the sandbox. It passes on only the scripts' report flags and `--init`,
+never one that writes or reads a file you name, and opens no network connection
+either. Each report also carries your `style.md`, default voice and own voices, which
+Cowork can't read. The one file it writes is `style.md`: a dated line under
+`## Learned from feedback` when you correct an update, or removing one when you say
+"forget that". Tried in Cowork on December 4, 2026: the server ran on the Mac.
+
+The same server makes Standup easy to find in apps with menus. It offers two
+prompts: **Standup update**, which suggests the period, your units and the
+voices as you fill it in, and **Set up Standup**. Claude Code lists them as
+`/mcp__plugin_standup_standup__standup` and `…__setup`, next to `/standup:standup`.
+Apps that show MCP Apps display the report as an interactive view: totals, commits
+by hour or day, each project with its commits and uncommitted files, and cost by
+model. Switch the period there, then press **Write the update**. Other apps get
+the same report as text.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).

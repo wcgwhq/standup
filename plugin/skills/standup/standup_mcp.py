@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Standup as a local MCP server, for agents that run in a sandbox (Claude Cowork).
+
+A sandboxed agent cannot read the user's agent sessions: Claude's own folders
+are never shared into Cowork. This server is started by the Claude app on the
+user's computer, runs standup.py there as the user, and hands back the same
+report the script prints. The agent in the sandbox writes the update from it.
+
+Three tools:
+  standup_check    -> `standup.py --check`, plus where the server is running
+  standup_report   -> `standup.py --json` (a day or a range) or
+                      `standup_week.py --json` (a week or a month), plus the
+                      user's style.md, default voice and own voices, which a
+                      sandbox can't read
+  standup_remember -> add or remove one line under "## Learned from feedback"
+                      in style.md, the only file it writes
+
+Two prompts, so a host can offer Standup in a menu: `standup` (period, unit
+and voice, each with completions) and `setup`.
+
+One interactive view (MCP Apps, `ui://standup/report.html`): hosts that
+render MCP Apps show standup_report's result as a report with charts; every
+other host gets the same JSON as text.
+
+MCP over stdio: one JSON-RPC message per line. Python 3.9, no packages, no
+network. It runs the scripts as they are, so the report is the same one a
+terminal agent gets. Only the flags listed in FLAGS reach them: nothing that
+writes a file outside ~/.claude/standup or opens a browser.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = {"day": "standup.py", "week": "standup_week.py"}
+
+# The flags each script takes here, and whether a flag takes a value (True),
+# none (False) or may take one (OPTIONAL). The same flags SKILL.md and week.md
+# document; --wrapped, --open and --pricing are left out because they write or
+# read files by path.
+OPTIONAL = None
+_SHARED = {"--unit": True, "--path": True, "--branch": True, "--author": True,
+           "--since": True, "--until": True, "--all-branches": False,
+           "--all-authors": False, "--no-codex": False, "--no-grok": False,
+           "--no-cowork": False, "--skip": True}
+FLAGS = {
+    "day": {**_SHARED, "--days": True},
+    "week": {**_SHARED, "--week-offset": True, "--month": OPTIONAL},
+}
+
+PROTOCOL = "2025-06-18"
+
+APP_URI = "ui://standup/report.html"
+APP_MIME = "text/html;profile=mcp-app"
+APP_FILE = os.path.join(HERE, "report_app.html")
+
+TOOLS = [
+    {
+        "name": "standup_check",
+        "description": (
+            "First run, or when a report looks empty: shows Standup's config, the "
+            "code folders it found, which agents have data on this computer, and "
+            "problems to fix. Set init to write the missing config files first. "
+            "Runs on the user's computer, not in the sandbox."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "init": {"type": "boolean",
+                         "description": "Write the missing config files in ~/.claude/standup, then check."},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "standup_report",
+        "description": (
+            "The data behind a standup update, read on the user's computer: commits, "
+            "uncommitted work, what each agent session was about, tokens and "
+            "estimated cost. Returns the report JSON that `standup.py --json` "
+            "prints. period 'day' covers today, or --since/--until/--days; period "
+            "'week' covers the current week, --week-offset, --month or "
+            "--since/--until. Pass the same flags the standup skill documents in "
+            "args, and always one of --unit <name> or --path <folder>, e.g. "
+            "[\"--unit\", \"work\"]: there is no current folder here. A path is a "
+            "path on the user's computer (~ works); a Cowork path under "
+            "/sessions/.../mnt/ is mapped back when the match is unambiguous. "
+            "In a week or month report, by_day holds each day's commit count; "
+            "the commits themselves, with their dates, are in commits. "
+            "settings holds the user's style.md (follow it as the skill says), "
+            "their default voice, and the text of their own voices."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "period": {"type": "string", "enum": ["day", "week"],
+                           "description": "'day' runs standup.py, 'week' runs standup_week.py. Default 'day'."},
+                "args": {"type": "array", "items": {"type": "string"},
+                         "description": "Flags for the script, as separate items."},
+            },
+            "additionalProperties": False,
+        },
+        # Hosts that render MCP Apps show the result in the report view. The
+        # flat key is the spec's older form, kept for hosts that still read it.
+        "_meta": {"ui": {"resourceUri": APP_URI}, "ui/resourceUri": APP_URI},
+    },
+    {
+        "name": "standup_remember",
+        "description": (
+            "Save how the user wants their updates written, for every later update: adds a "
+            "dated line under '## Learned from feedback' in their style.md, or removes the "
+            "lines matching `forget`. Use it when the user corrects an update in a way that "
+            "should hold next time, or says 'forget that'. One preference per call, in the "
+            "user's terms. Never the content of the work, anything pasted, or a secret."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "add": {"type": "string", "description": "The preference, one line, e.g. 'Codex image runs are one line.'"},
+                "replaces": {"type": "string", "description": "Text of an older line this one changes; that line is removed."},
+                "forget": {"type": "string", "description": "Remove every learned line containing this text."},
+            },
+            "additionalProperties": False,
+        },
+    },
+]
+
+PERIODS = ["today", "yesterday", "this week", "last week", "this month", "last month"]
+
+PROMPTS = [
+    {
+        "name": "standup",
+        "title": "Standup update",
+        "description": "Write the standup update: what you and your agents did, with tokens and cost.",
+        "arguments": [
+            {"name": "period", "description": "today (default), yesterday, this week, last week, "
+                                              "this month, last month, or any dates"},
+            {"name": "unit", "description": "Which unit from units.json. Default: work, when it exists"},
+            {"name": "voice", "description": "pirate, genz, corporate, one-liner, observational, "
+                                             "or one of yours. Default: plain"},
+        ],
+    },
+    {
+        "name": "setup",
+        "title": "Set up Standup",
+        "description": "Check what Standup can read on this computer and create the missing settings.",
+    },
+]
+
+
+def check_args(period: str, args: list) -> str | None:
+    """An error message, or None when every flag is allowed."""
+    allowed = FLAGS[period]
+    i = 0
+    while i < len(args):
+        flag = args[i]
+        if not isinstance(flag, str) or flag not in allowed:
+            return f"{flag!r} is not a flag standup_report takes for period {period!r}. " \
+                   f"Allowed: {', '.join(sorted(allowed))}."
+        has_value = i + 1 < len(args) and isinstance(args[i + 1], str)
+        if allowed[flag] is True:
+            if not has_value:
+                return f"{flag} needs a value."
+            i += 1
+        elif allowed[flag] is OPTIONAL and has_value and not args[i + 1].startswith("--"):
+            i += 1
+        i += 1
+    return None
+
+
+# Cowork shows a folder the user added at /sessions/<id>/mnt/<folder name>/...
+_SANDBOX_PATH = re.compile(r"^/sessions/[^/]+/mnt/([^/]+)(/.*)?$")
+
+
+def engine():
+    if HERE not in sys.path:
+        sys.path.insert(0, HERE)
+    import standup
+    return standup
+
+
+def code_roots() -> list:
+    s = engine()
+    roots = s.load_config().get("dev_roots") or s.DEV_ROOTS_DEFAULT
+    return [os.path.abspath(os.path.expanduser(r)) for r in roots]
+
+
+def host_path(value: str) -> tuple[str | None, str]:
+    """(the folder on this computer, a note) for a --path value. A sandbox path
+    is mapped back when exactly one code folder, or one folder in the home
+    folder, has the mounted folder's name."""
+    path = os.path.expanduser(value)
+    if os.path.isdir(path):
+        return path, ""
+    m = _SANDBOX_PATH.match(value)
+    if m:
+        name, rest = m.group(1), (m.group(2) or "").lstrip("/")
+        found = {r for r in code_roots() if os.path.basename(r) == name}
+        if os.path.isdir(os.path.join(os.path.expanduser("~"), name)):
+            found.add(os.path.join(os.path.expanduser("~"), name))
+        hits = [os.path.join(r, rest) for r in found if os.path.isdir(os.path.join(r, rest))]
+        if len(hits) == 1:
+            return hits[0], f"Read {value} as {hits[0]} on the user's computer."
+    return None, (f"{value} is not a folder on the user's computer. Sandbox paths don't exist "
+                  f"here: give the folder's path on the computer (~ works), or a unit.")
+
+
+def scope_args(args: list) -> tuple[list | None, str]:
+    """args with --path made a folder on this computer, or (None, why not).
+
+    A report with no --unit and no --path would read the server's own current
+    folder, which is nothing the user picked, so one of the two is required."""
+    if "--path" in args:
+        i = args.index("--path") + 1
+        path, note = host_path(args[i])
+        if path is None:
+            return None, note
+        return args[:i] + [path] + args[i + 1:], note
+    if "--unit" in args:
+        return args, ""
+    units = ", ".join(sorted(u for u in engine().load_units() if not u.startswith("_"))) or "none set up yet"
+    return None, ("Name what to report on: --unit <name> (units: " + units + ") or --path "
+                  "<folder on the user's computer>. There is no current folder here.")
+
+
+LEARNED = "## Learned from feedback"
+
+
+def style_path() -> str:
+    return os.path.join(engine().CONFIG_DIR, "style.md")
+
+
+def read_text(path: str) -> str | None:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def settings() -> dict:
+    """What the skill reads from ~/.claude/standup before writing, for an agent
+    that can't reach that folder: style.md, the default voice, the user's voices."""
+    s = engine()
+    own = {}
+    folder = os.path.join(s.CONFIG_DIR, "voices")
+    if os.path.isdir(folder):
+        for name in sorted(os.listdir(folder)):
+            if name.endswith(".md"):
+                text = read_text(os.path.join(folder, name))
+                if text:
+                    own[name[:-3]] = text[:8000]
+    return {"style": read_text(style_path()), "voice": s.load_config().get("voice"), "own_voices": own}
+
+
+def remember(add: str, replaces: str, forget: str) -> tuple[bool, str]:
+    """Edit only the learned-feedback section of style.md: add one dated line,
+    or remove lines. Creates the section, or the file, when missing."""
+    add, replaces, forget = (add or "").strip(), (replaces or "").strip(), (forget or "").strip()
+    if not (add or forget):
+        return False, "Give `add` (a preference) or `forget` (text of a line to remove)."
+    if "\n" in add or len(add) > 300:
+        return False, "One preference per call: a single line, under 300 characters."
+    path = style_path()
+    text = read_text(path) or "# Standup style\n"
+    head, sep, section = text.partition(LEARNED)
+    lines = section.split("\n")[1:] if sep else []
+    # The section runs to the next heading; anything after it is kept as it was.
+    end = next((i for i, l in enumerate(lines) if l.startswith("#")), len(lines))
+    learned, rest = lines[:end], lines[end:]
+    drop = [t.lower() for t in (replaces, forget) if t]
+    kept = [l for l in learned if not (l.startswith("- ") and any(t in l.lower() for t in drop))]
+    removed = sum(l.startswith("- ") for l in learned) - sum(l.startswith("- ") for l in kept)
+    if forget and not removed:
+        return False, f"No learned line contains {forget!r}."
+    kept = [l for l in kept if l.strip()]
+    if add:
+        kept.append(f"- {dt.date.today().isoformat()}: {add}")
+    body = head.rstrip("\n") + "\n\n" + LEARNED + "\n\n" + "\n".join(kept) + "\n"
+    if rest:
+        body += "\n" + "\n".join(rest).strip("\n") + "\n"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(body)
+    done = []
+    if add:
+        done.append(f"Saved: {add}")
+    if removed:
+        done.append(f"Removed {removed} line{'s' if removed != 1 else ''}.")
+    return True, " ".join(done) + f" ({path})"
+
+
+def compact_report(report: dict) -> dict:
+    """The report with nothing said twice. `by_day` repeats every commit under
+    its day (a quarter of a month's report); here it holds the count, and each
+    commit still carries its date. The indented form was a quarter whitespace."""
+    by_day = report.get("by_day")
+    if isinstance(by_day, dict):
+        report["by_day"] = {day: len(c) if isinstance(c, list) else c for day, c in by_day.items()}
+    report["settings"] = settings()
+    return report
+
+
+def run(script: str, args: list) -> tuple[bool, str]:
+    proc = subprocess.run(
+        [sys.executable, os.path.join(HERE, script), *args],
+        capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)
+    if proc.returncode != 0:
+        return False, (proc.stderr or proc.stdout).strip() or f"{script} exited {proc.returncode}"
+    return True, proc.stdout
+
+
+def host_line() -> str:
+    # Says where the server runs: macOS here means the reading happens on the
+    # user's Mac, which is the point of this server.
+    return f"Standup server running on {platform.system()} {platform.release()}, " \
+           f"home {os.path.expanduser('~')}, Python {platform.python_version()}."
+
+
+def plugin_version() -> str:
+    try:
+        with open(os.path.join(HERE, "..", "..", "plugin.json"), encoding="utf-8") as f:
+            return json.load(f).get("version") or "0"
+    except (OSError, ValueError):
+        return "0"
+
+
+def call_tool(name: str, arguments: dict) -> tuple[bool, str]:
+    if name == "standup_check":
+        ok, out = run(SCRIPTS["day"], ["--init"] if arguments.get("init") else ["--check"])
+        return ok, host_line() + "\n\n" + out
+    if name == "standup_report":
+        period = arguments.get("period") or "day"
+        if period not in SCRIPTS:
+            return False, "period must be 'day' or 'week'."
+        args = arguments.get("args") or []
+        if not isinstance(args, list):
+            return False, "args must be a list of strings."
+        problem = check_args(period, args)
+        if problem:
+            return False, problem
+        args, note = scope_args(args)
+        if args is None:
+            return False, note
+        ok, out = run(SCRIPTS[period], [*args, "--json"])
+        if ok:
+            try:
+                out = json.dumps(compact_report(json.loads(out)), separators=(",", ":"), ensure_ascii=False)
+            except ValueError:
+                pass
+        return ok, (note + "\n" + out) if note and ok else out
+    if name == "standup_remember":
+        return remember(arguments.get("add"), arguments.get("replaces"), arguments.get("forget"))
+    return False, f"Unknown tool {name!r}."
+
+
+def units() -> list:
+    return sorted(u for u in engine().load_units() if not u.startswith("_"))
+
+
+def voices() -> list:
+    """The built-in voices and the user's own, by file name."""
+    names = {"plain"}
+    for folder in (os.path.join(HERE, "voices"), os.path.join(engine().CONFIG_DIR, "voices")):
+        try:
+            names.update(f[:-3] for f in os.listdir(folder) if f.endswith(".md"))
+        except OSError:
+            pass
+    return sorted(names)
+
+
+def get_prompt(name: str, arguments: dict) -> dict | None:
+    if name == "setup":
+        text = ("Set up Standup: run the setup check, tell me in a few lines what it found, "
+                "and offer to create whatever is missing.")
+    elif name == "standup":
+        period = (arguments.get("period") or "today").strip().replace("-", " ")
+        unit = (arguments.get("unit") or "").strip()
+        if not unit and "work" in units():
+            unit = "work"
+        voice = (arguments.get("voice") or "").strip()
+        text = f"Write my standup update for {period}"
+        if unit:
+            text += f" for the {unit} unit"
+        if voice and voice != "plain":
+            text += f", in {voice} voice"
+        text += "."
+    else:
+        return None
+    return {"description": next(p["title"] for p in PROMPTS if p["name"] == name),
+            "messages": [{"role": "user", "content": {"type": "text", "text": text}}]}
+
+
+def complete(ref: dict, argument: dict) -> list:
+    """Suggestions for a prompt argument, best matches first."""
+    if ref.get("type") != "ref/prompt" or ref.get("name") != "standup":
+        return []
+    options = {"period": lambda: PERIODS, "unit": units, "voice": voices}.get(argument.get("name"))
+    if options is None:
+        return []
+    typed = (argument.get("value") or "").lower()
+    found = options()
+    starts = [o for o in found if o.lower().startswith(typed)]
+    return starts + [o for o in found if typed in o.lower() and o not in starts]
+
+
+def read_resource(uri: str) -> dict | None:
+    if uri != APP_URI:
+        return None
+    with open(APP_FILE, encoding="utf-8") as f:
+        html = f.read()
+    return {"contents": [{"uri": APP_URI, "mimeType": APP_MIME, "text": html}]}
+
+
+def handle(msg: dict) -> dict | None:
+    method, mid = msg.get("method"), msg.get("id")
+    if mid is None:
+        return None  # a notification, such as notifications/initialized
+    if method == "initialize":
+        asked = (msg.get("params") or {}).get("protocolVersion")
+        result = {"protocolVersion": asked or PROTOCOL,
+                  "capabilities": {"tools": {}, "prompts": {}, "resources": {}, "completions": {},
+                                   "extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": [APP_MIME]}}},
+                  "serverInfo": {"name": "standup", "title": "Standup", "version": plugin_version()}}
+    elif method == "ping":
+        result = {}
+    elif method == "tools/list":
+        result = {"tools": TOOLS}
+    elif method == "prompts/list":
+        result = {"prompts": PROMPTS}
+    elif method == "prompts/get":
+        params = msg.get("params") or {}
+        result = get_prompt(params.get("name"), params.get("arguments") or {})
+        if result is None:
+            return {"jsonrpc": "2.0", "id": mid,
+                    "error": {"code": -32602, "message": f"Unknown prompt: {params.get('name')}"}}
+    elif method == "completion/complete":
+        params = msg.get("params") or {}
+        values = complete(params.get("ref") or {}, params.get("argument") or {})
+        result = {"completion": {"values": values[:100], "total": len(values), "hasMore": len(values) > 100}}
+    elif method == "resources/list":
+        result = {"resources": [{"uri": APP_URI, "name": "report", "title": "Standup report",
+                                 "description": "The interactive view for standup_report.",
+                                 "mimeType": APP_MIME}]}
+    elif method == "resources/read":
+        result = read_resource((msg.get("params") or {}).get("uri"))
+        if result is None:
+            return {"jsonrpc": "2.0", "id": mid,
+                    "error": {"code": -32002, "message": "Resource not found"}}
+    elif method == "tools/call":
+        params = msg.get("params") or {}
+        try:
+            ok, text = call_tool(params.get("name"), params.get("arguments") or {})
+        except Exception as exc:  # report it to the agent, keep the server up
+            ok, text = False, f"{type(exc).__name__}: {exc}"
+        result = {"content": [{"type": "text", "text": text}], "isError": not ok}
+    else:
+        return {"jsonrpc": "2.0", "id": mid,
+                "error": {"code": -32601, "message": f"Method not found: {method}"}}
+    return {"jsonrpc": "2.0", "id": mid, "result": result}
+
+
+def main() -> None:
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            reply = {"jsonrpc": "2.0", "id": None,
+                     "error": {"code": -32700, "message": "Parse error"}}
+        else:
+            reply = handle(msg) if isinstance(msg, dict) else None
+        if reply is not None:
+            sys.stdout.write(json.dumps(reply) + "\n")
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()
