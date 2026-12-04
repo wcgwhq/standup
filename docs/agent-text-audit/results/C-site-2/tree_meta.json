@@ -1,0 +1,10 @@
+{
+  "waitlist_in_src": [
+    "site/src/components/WaitlistForm.astro",
+    "site/src/i18n/en.json",
+    "site/src/pages/[...locale]/index.astro"
+  ],
+  "extra_functions": [
+    "site/functions/api/waitlist.js"
+  ]
+}

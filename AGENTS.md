@@ -17,8 +17,8 @@ The repository root holds only what must be at a root: the marketplace manifests
 
 ## How to work here
 
-- **Site commands run in `site/`:** `npm --prefix site run dev`, `npm --prefix site run build`. The site's own `AGENTS.md` lists the rest.
-- **The plugin has no build.** Run it straight: `python3 plugin/skills/standup/standup.py --check`. It must keep working on Python 3.9 with no packages.
-- **The site shows the plugin's real output.** When the engine's numbers or the install commands change, `site/src/data/sample-report.json` and `site/src/data/install.json` change with them, in the same piece of work.
-- **Installing is by repository address**, so the manifests at the root are a public contract. After touching one, re-run every check in `docs/publishing.md`.
-- Record a decision where it belongs: site decisions in `site/docs/decisions.md`, everything else in `docs/decisions.md`.
+- **Site work** lives under `site/` (see `site/AGENTS.md`). Scripts are in `site/package.json`; `npm --prefix site run verify` is the gate.
+- **Plugin** has no build: `python3 plugin/skills/standup/standup.py --check`. Python 3.9, stdlib only — CI and `scripts/check-agent-contracts.py` enforce it.
+- **Site shows the plugin's real output.** When engine numbers or install commands change, update `site/src/data/sample-report.json` and `site/src/data/install.json` in the same change.
+- **Root manifests are a public contract.** After touching one, run `scripts/check-agent-contracts.py` and the agent validators in `docs/publishing.md`.
+- Record decisions: site → `site/docs/decisions.md`; otherwise → `docs/decisions.md`.

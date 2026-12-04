@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<title>Agent-text ablation scorecard</title>
+<style>
+  :root { --ink:#1a1a1a; --paper:#f7f4ef; --a:#2a6f6f; --b:#b86b2b; --c:#8b3a3a; --mute:#666; }
+  body { margin:0; font:16px/1.45 "IBM Plex Sans", system-ui, sans-serif; background:linear-gradient(160deg,#efe8dc,#f7f4ef 40%,#e4eef0); color:var(--ink); padding:2.5rem; }
+  h1 { font:700 1.75rem/1.2 "IBM Plex Serif", Georgia, serif; margin:0 0 .25rem; }
+  .sub { color:var(--mute); margin-bottom:1.75rem; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; max-width:920px; }
+  figure { margin:0; background:rgba(255,255,255,.55); border:1px solid #ddd2c2; padding:1.25rem 1.25rem 1rem; }
+  figcaption { font-size:.85rem; color:var(--mute); margin-top:.75rem; }
+  .bars { display:flex; align-items:flex-end; gap:1rem; height:180px; }
+  .col { flex:1; display:flex; flex-direction:column; align-items:center; gap:.4rem; height:100%; justify-content:flex-end; }
+  .bar { width:100%; border-radius:4px 4px 0 0; display:flex; align-items:flex-start; justify-content:center; color:#fff; font-weight:700; font-size:.9rem; padding-top:.35rem; min-height:1.5rem; }
+  .a { background:var(--a); } .b { background:var(--b); } .c { background:var(--c); }
+  .lbl { font-size:.8rem; font-weight:600; }
+  ul { max-width:920px; margin:1.5rem 0 0; padding-left:1.2rem; }
+  li { margin:.35rem 0; }
+  strong { font-weight:650; }
+</style>
+</head>
+<body>
+  <h1>Agent-text ablation</h1>
+  <p class="sub">Probe medians · prune rule: keep larger only if median ≥ smaller + 2 · Composer 2.5 · n=3</p>
+  <div class="grid">
+    <figure>
+      <div class="bars">
+        <div class="col"><div class="bar a" style="height:100%">10</div><span class="lbl">A full</span></div>
+        <div class="col"><div class="bar b" style="height:80%">8</div><span class="lbl">B domain</span></div>
+        <div class="col"><div class="bar c" style="height:100%">10</div><span class="lbl">C minimal</span></div>
+      </div>
+      <figcaption>PLUGIN-WRITE — long SKILL writing did not beat minimal (+0). Shrunk.</figcaption>
+    </figure>
+    <figure>
+      <div class="bars">
+        <div class="col"><div class="bar a" style="height:100%">10</div><span class="lbl">A full</span></div>
+        <div class="col"><div class="bar b" style="height:80%">8</div><span class="lbl">B domain</span></div>
+        <div class="col"><div class="bar c" style="height:8%">0</div><span class="lbl">C minimal</span></div>
+      </div>
+      <figcaption>SITE-SCOPE — without intent.md, 2/3 C runs shipped waitlists. Kept domain law.</figcaption>
+    </figure>
+  </div>
+  <ul>
+    <li><strong>Helped:</strong> <code>site/intent.md</code> (scope). Inbox process earned A’s +2 over B on site.</li>
+    <li><strong>Did not earn keep:</strong> long standup writing/attribution prose vs model priors on JSON→update.</li>
+    <li><strong>Never opened:</strong> voices, copywriting/design-quality skills, most kit docs, both decisions logs.</li>
+    <li><strong>New test:</strong> <code>check_intent_blocks_waitlist</code> in <code>scripts/check-agent-contracts.py</code>.</li>
+  </ul>
+</body>
+</html>

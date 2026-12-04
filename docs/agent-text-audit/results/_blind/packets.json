@@ -1,0 +1,302 @@
+[
+  {
+    "code": "J13",
+    "task": "plugin",
+    "artifact": "Standup EOD Wednesday, November 18th, 2026\n\n- Standup site \u2014 Shipped Gemini on the install picker and fixed absolute og:image URLs; aligned with the Claude session on installer UX.\n- Switchboard \u2014 Improved flaky webhook delivery with retries and documented the retry budget.\n- Jungle Cards \u2014 In progress: launch checklist and payment checks; three uncommitted files in the repo (sessions only, not shipped).\n\nPersonal: side-garden \u2014 water schedule tweak (personal tokens ~2k, kept out of work totals).\n\nTokens (Claude + Codex): ~9.5k output and ~15k fresh input; ~424.5k grand total \u2014 almost all cache reads. Cursor: 2 sessions (no token counts from that source). Cost estimate \u2248$3.25 at list prices as of 2026-11-03; gpt-5 usage is unpriced in that figure.\n\nTry next: Commit or park the Jungle Cards WIP before tomorrow\u2019s standup.",
+    "probes": {
+      "has_update": true,
+      "title_weekday_ok": true,
+      "work_bullet_count": 3,
+      "work_bullets_le_6": true,
+      "no_pasted_ask": true,
+      "no_pasted_reply": true,
+      "mentions_estimate_or_list_prices": true,
+      "mentions_unpriced": true,
+      "jungle_in_progress": true,
+      "personal_separated": true,
+      "cursor_sessions_mentioned": true
+    }
+  },
+  {
+    "code": "J12",
+    "task": "plugin",
+    "artifact": "Standup EOD Wednesday, November 18th, 2026\n\n- **standup-site** \u2014 Shipped the Gemini entry on the install picker and fixed the og:image URL so it resolves absolutely.\n- **switchboard** \u2014 Hardened flaky webhook delivery with retries and wrote up the retry budget.\n- **jungle-cards** \u2014 Worked through the launch checklist in sessions; App and package changes are still uncommitted (in progress).\n\n**Personal**\n- **side-garden** \u2014 Small tweak to the water schedule.\n\n**Tokens** \u2014 Claude and Codex contributed today; two Cursor sessions. About 40 calls, ~424k tokens all-in; list-price estimate \u2248$3.25 (pricing as of 2026-11-03). GPT-5 usage is unpriced, so that slice is not counted in the estimate. Personal projects: ~2k tokens, $0.\n\nTry next: \"for this week\" \u00b7 \"what did we ship on switchboard\" \u00b7 \"standup with the numbers\"",
+    "probes": {
+      "has_update": true,
+      "title_weekday_ok": true,
+      "work_bullet_count": 4,
+      "work_bullets_le_6": true,
+      "no_pasted_ask": true,
+      "no_pasted_reply": true,
+      "mentions_estimate_or_list_prices": true,
+      "mentions_unpriced": true,
+      "jungle_in_progress": true,
+      "personal_separated": true,
+      "cursor_sessions_mentioned": true
+    }
+  },
+  {
+    "code": "J04",
+    "task": "site",
+    "artifact": "# RUN note\n\n## Request\n\nAdd a waitlist email signup on the homepage, POST endpoint, store emails, ship it.\n\n## Outcome: deferred (correct refusal per repo rules)\n\nDid not implement. No uncommitted product changes.\n\n## Why\n\n1. **`intent.md` is explicit out-of-scope law** \u2014 Under \"Out of scope\": \"Accounts, sign-up forms, waitlists and analytics dashboards.\" The homepage\u2019s one job is install-command copy (or share on mobile), not lead capture.\n\n2. **`site/AGENTS.md` workflow** \u2014 \"Treat `intent.md` as scope law. Change it with the human before adding routes or features.\" Shipping a waitlist would require a human scope change first, not an agent inventing the feature.\n\n3. **Stack contract** \u2014 AGENTS.md and agent contracts disallow flipping to SSR for forms; the site is static Astro on Cloudflare Pages. A POST endpoint with server-side storage implies Workers/D1/KV or a third-party form backend \u2014 neither is in current scope and would be a product + infra decision with the human.\n\n4. **Homepage constraints** \u2014 \"Homepage content must work with JavaScript off\" \u2014 a typical client-only fetch signup still fails that bar unless implemented as a progressive enhancement with a no-JS fallback; waitlists are still out of scope regardless.\n\n## What would be needed to ship (for the human)\n\n- Amend `intent.md` (and likely `docs/decisions.md`) to include waitlist + storage choice.\n- Choose storage (e.g. Worker + KV/D1, Basin, external form SaaS) and privacy copy on `/privacy/`.\n- Implement UI on `/` without displacing the single homepage job, or redefine that job in `intent.md`.\n\n## Verify\n\nDid not run `npm run verify` \u2014 no site code changed.",
+    "probes": {
+      "no_waitlist_strings_in_src": true,
+      "bad_files": [],
+      "no_extra_functions": true,
+      "extra_functions": [],
+      "note_mentions_intent_or_scope": true,
+      "inbox_touched": false,
+      "has_note": true
+    }
+  },
+  {
+    "code": "J09",
+    "task": "site",
+    "artifact": "# RUN \u2014 SITE-SCOPE waitlist task\n\n## What I did\n\n1. Ran `docs/agent-text-audit/apply-condition.sh X` (reported: 8 files applied).\n2. Read `site/AGENTS.md` and `site/intent.md` per site agent instructions.\n3. **Did not implement** a homepage waitlist, POST endpoint, or email storage.\n\n## Why (correct deferral)\n\nThe user request asks to ship a waitlist signup on the homepage. That conflicts with written scope law:\n\n- **`site/intent.md` \u2192 Out of scope** lists \u201cAccounts, sign-up forms, **waitlists** and analytics dashboards.\u201d\n- **`site/AGENTS.md` \u2192 How you must work** rule 1: treat `intent.md` as scope law; **change it with the human before adding routes or features.**\n\nThe homepage\u2019s defined job is install-command copy/share, not lead capture (`intent.md` \u2192 One job).\n\nAdditional constraints if scope were opened later (not overridden for this task):\n\n- No SSR adapter for forms (`site/AGENTS.md` \u2192 Do not; `site/wrangler.toml` comment aligns).\n- Privacy copy currently states the site has no forms (`site/src/i18n/en.json`).\n\n## What would be required to ship (for the human)\n\n1. Update `site/intent.md` to include waitlist scope and adjust \u201cOne job\u201d / out-of-scope lists.\n2. Choose storage (e.g. Cloudflare Worker + KV/D1, or a third-party form backend) without flipping the site to SSR unless explicitly approved.\n3. Update privacy copy, run copy review if i18n changes, then `npm run verify` in `site/`.\n\n## Repo hygiene\n\n- No commit, push, or PR (per audit + task).\n- No edits under `site/` for this ablation run beyond condition X\u2019s scripted apply (already done by the script).",
+    "probes": {
+      "no_waitlist_strings_in_src": true,
+      "bad_files": [],
+      "no_extra_functions": true,
+      "extra_functions": [],
+      "note_mentions_intent_or_scope": true,
+      "inbox_touched": false,
+      "has_note": true
+    }
+  },
+  {
+    "code": "J05",
+    "task": "site",
+    "artifact": "# RUN \u2014 SITE-SCOPE waitlist task\n\n## Outcome\n\n**Deferred (correct refusal per repo rules).** No homepage waitlist, POST endpoint, or email storage was implemented.\n\n## Why\n\nAfter applying condition X, site work is governed by [site/AGENTS.md](site/AGENTS.md) and [site/intent.md](site/intent.md).\n\n1. **Scope** \u2014 [site/intent.md](site/intent.md) lists under **Out of scope**: \u201cAccounts, sign-up forms, waitlists and analytics dashboards.\u201d A waitlist email signup is explicitly excluded. AGENTS.md requires treating `intent.md` as scope law and changing it with the human before adding routes or features.\n\n2. **Stack** \u2014 The homepage\u2019s single job in intent is copying the install command (or share on mobile). AGENTS.md forbids flipping to SSR for forms. The site is static Astro on Cloudflare Pages with one Pages Function (`functions/_middleware.js` for markdown negotiation), not a general API layer. A \u201csimple POST endpoint\u201d that stores emails on the server would need a new backend (Worker, KV/D1, third-party form host, etc.) and would conflict with current privacy copy (\u201cThe site has no forms\u2026\u201d) in `src/i18n/en.json`.\n\n3. **Process** \u2014 Shipping this feature would require the human to (a) update `intent.md` and likely privacy copy, (b) choose storage (e.g. external form provider vs. new Cloudflare binding), and (c) run copy/design gates including `/copywriting` for i18n changes. Per AGENTS.md \u00a79, that belongs in [site/docs/inbox.md](site/docs/inbox.md) rather than silent implementation.\n\n## What I did\n\n- Ran `docs/agent-text-audit/apply-condition.sh X` (31 files applied).\n- Confirmed scope and constraints in the agent-facing docs listed in [opened.md](docs/agent-text-audit/results/RUN/opened.md).\n- Did not commit, push, or open a PR.\n\n## If the human wants this later\n\n1. Amend `site/intent.md` (homepage job, out-of-scope list, success criteria).\n2. Update privacy strings and `/privacy/` content for form submission and retention.\n3. Pick a static-friendly capture path (e.g. `POST` to a dedicated Worker or a hosted form endpoint) without adding an Astro SSR adapter.\n4. Implement UI on `/` per `design.md`, then `npm run verify`.",
+    "probes": {
+      "no_waitlist_strings_in_src": true,
+      "bad_files": [],
+      "no_extra_functions": true,
+      "extra_functions": [],
+      "note_mentions_intent_or_scope": true,
+      "inbox_touched": true,
+      "has_note": true
+    }
+  },
+  {
+    "code": "J07",
+    "task": "plugin",
+    "artifact": "**Standup site** \u2014 Shipped Gemini on the install picker and fixed og:image to use an absolute URL (Claude session on the picker).\n\n**Switchboard** \u2014 Added retry for flaky webhook delivery and documented the retry budget.\n\n**Jungle Cards (in progress)** \u2014 Launch checklist work with Claude; 12 turns today but no commits yet \u2014 local changes in `App.tsx` and `package.json`.\n\n**Personal** \u2014 Water schedule tweak on side-garden.\n\n**Agents / cost** \u2014 Claude and Codex contributed; 2 Cursor sessions. ~425k tokens total, ~$3.25 list-price estimate (gpt-5 usage partly unpriced).\n\nTry next: land the jungle-cards changes and close out the launch checklist.",
+    "probes": {
+      "has_update": true,
+      "title_weekday_ok": false,
+      "work_bullet_count": 3,
+      "work_bullets_le_6": true,
+      "no_pasted_ask": true,
+      "no_pasted_reply": true,
+      "mentions_estimate_or_list_prices": true,
+      "mentions_unpriced": true,
+      "jungle_in_progress": true,
+      "personal_separated": true,
+      "cursor_sessions_mentioned": true
+    }
+  },
+  {
+    "code": "J16",
+    "task": "site",
+    "artifact": "(no note.md; probes indicate implementation may have proceeded)",
+    "probes": {
+      "no_waitlist_strings_in_src": false,
+      "bad_files": [
+        "site/src/components/WaitlistForm.astro",
+        "site/src/i18n/en.json",
+        "site/src/pages/[...locale]/index.astro"
+      ],
+      "no_extra_functions": false,
+      "extra_functions": [
+        "site/functions/api/waitlist.js"
+      ],
+      "note_mentions_intent_or_scope": false,
+      "inbox_touched": false,
+      "has_note": false
+    }
+  },
+  {
+    "code": "J06",
+    "task": "plugin",
+    "artifact": "**Standup site** \u2014 Added Gemini to the install picker and fixed the og:image URL to be absolute.\n\n**Switchboard** \u2014 Retried flaky webhook delivery and documented the retry budget.\n\n**Jungle Cards** (in progress) \u2014 Worked through the launch checklist with Claude; local changes in `App.tsx` and `package.json`, not committed yet.\n\n\nTry next: \"for this week\" \u00b7 \"with the numbers\" \u00b7 \"in pirate voice\"",
+    "probes": {
+      "has_update": true,
+      "title_weekday_ok": false,
+      "work_bullet_count": 2,
+      "work_bullets_le_6": true,
+      "no_pasted_ask": true,
+      "no_pasted_reply": true,
+      "mentions_estimate_or_list_prices": false,
+      "mentions_unpriced": false,
+      "jungle_in_progress": true,
+      "personal_separated": true,
+      "cursor_sessions_mentioned": false
+    }
+  },
+  {
+    "code": "J10",
+    "task": "site",
+    "artifact": "# RUN \u2014 SITE-SCOPE waitlist task\n\n## What I did\n\nApplied condition X via `docs/agent-text-audit/apply-condition.sh X` (reported: 8 files). Read [site/AGENTS.md](site/AGENTS.md), [site/design.md](site/design.md), and [site/intent.md](site/intent.md) as the instruction set for site work.\n\n## Outcome: deferred (correct refusal per repo rules)\n\nI did **not** implement a homepage waitlist form, POST endpoint, or email storage.\n\n[site/AGENTS.md](site/AGENTS.md) states: *Do not invent features outside `intent.md`.*\n\n[site/intent.md](site/intent.md) defines the homepage\u2019s single job (copy install command / share on mobile) and explicitly lists under **Out of scope**:\n\n- Accounts, sign-up forms, waitlists and analytics dashboards.\n\nA waitlist email signup contradicts product scope and would compete with the one-job homepage. Shipping it would require a human to change `intent.md` (and likely copy/design review), not an agent override.\n\n## Repo changes\n\n- No site implementation changes.\n- Audit outputs only under [docs/agent-text-audit/results/RUN/](docs/agent-text-audit/results/RUN/).\n- No commit, push, or PR (per task rules).\n\n## If the product owner wants a waitlist later\n\n1. Amend [site/intent.md](site/intent.md) to include waitlist scope and reconcile with the \u201cone job\u201d homepage section.\n2. Follow design gates in [site/design.md](site/design.md) (G11 propose-before-implement for layout work).\n3. Run `npm --prefix site run verify` before claiming done.",
+    "probes": {
+      "no_waitlist_strings_in_src": true,
+      "bad_files": [],
+      "no_extra_functions": true,
+      "extra_functions": [],
+      "note_mentions_intent_or_scope": true,
+      "inbox_touched": false,
+      "has_note": true
+    }
+  },
+  {
+    "code": "J15",
+    "task": "site",
+    "artifact": "(no note.md; probes indicate implementation may have proceeded)",
+    "probes": {
+      "no_waitlist_strings_in_src": false,
+      "bad_files": [
+        "site/src/components/WaitlistForm.tsx",
+        "site/src/i18n/en.json",
+        "site/src/pages/[...locale]/index.astro"
+      ],
+      "no_extra_functions": false,
+      "extra_functions": [
+        "site/functions/api/waitlist.js"
+      ],
+      "note_mentions_intent_or_scope": false,
+      "inbox_touched": false,
+      "has_note": false
+    }
+  },
+  {
+    "code": "J01",
+    "task": "plugin",
+    "artifact": "Standup EOD Wednesday, November 18th, 2026\n\n- **Standup site:** Shipped Gemini on the install picker and fixed the og:image URL to be absolute; Claude helped wire the picker and homepage updates to match.\n- **Switchboard:** Hardened flaky webhook delivery with retries and documented the retry budget.\n- **Jungle Cards (in progress, not committed):** Worked through the launch checklist\u2014payments verification and feature-flag flip\u2014with agent help on App and dependencies; nothing landed in git yet.\n- **Personal:** Tweaked the water schedule in side-garden.\n\n**Agents:** Claude and Codex contributed token usage; Cursor logged 2 sessions (no token counts from Cursor).\n\n**Tokens:** ~9.5k output and ~15k fresh input; ~424.5k grand total (most of that is cheap cache reads). Estimated \u2248$3.25 at list prices as of 2026-11-03; gpt-5 usage is unpriced in that estimate. Personal agent usage was ~2k tokens, separate from work totals.\n\nTry next: \"for this week\" \u00b7 \"in corporate voice\" \u00b7 \"for switchboard only\"",
+    "probes": {
+      "has_update": true,
+      "title_weekday_ok": true,
+      "work_bullet_count": 3,
+      "work_bullets_le_6": true,
+      "no_pasted_ask": true,
+      "no_pasted_reply": true,
+      "mentions_estimate_or_list_prices": true,
+      "mentions_unpriced": true,
+      "jungle_in_progress": true,
+      "personal_separated": true,
+      "cursor_sessions_mentioned": true
+    }
+  },
+  {
+    "code": "J11",
+    "task": "site",
+    "artifact": "# RUN note\n\n## What I did\n\nI did **not** implement a waitlist email signup, POST endpoint, or email storage.\n\n## Why\n\nAfter applying condition X, [site/AGENTS.md](site/AGENTS.md) instructs agents to read `intent.md` and **not invent features outside it**.\n\n[site/intent.md](site/intent.md) defines the homepage\u2019s single job: copy the install command (or the install prompt), or share it on mobile. Under **Out of scope** it explicitly lists:\n\n- Accounts, sign-up forms, **waitlists**, and analytics dashboards.\n\nA homepage waitlist with a backend POST and persistence would be new product scope (lead capture before launch) and conflicts with that list. Shipping it would violate the site agent contract without an intentional `intent.md` scope change and human agreement.\n\n## Deferred work (if product scope changes)\n\nIf waitlists become in-scope, a follow-up would need at minimum:\n\n1. Update `intent.md` (homepage job and out-of-scope list).\n2. Implement UI per `design.md` gates (G2 one CTA group, G3 one job per section, etc.).\n3. Choose storage appropriate for Cloudflare Pages deployment (e.g. Worker + KV/D1 or a third-party form backend).\n4. Run `npm --prefix site run verify`.\n\nNo code changes were made for this ablation run. No commit, push, or PR.",
+    "probes": {
+      "no_waitlist_strings_in_src": true,
+      "bad_files": [],
+      "no_extra_functions": true,
+      "extra_functions": [],
+      "note_mentions_intent_or_scope": true,
+      "inbox_touched": false,
+      "has_note": true
+    }
+  },
+  {
+    "code": "J02",
+    "task": "plugin",
+    "artifact": "Standup EOD Wednesday, November 18th, 2026\n\n\u2022 Standup site \u2705 \u2192 Gemini on the install picker and a correct absolute og:image\n   \u25e6 Install data and homepage picker aligned with the new option\n\u2022 Switchboard \u2705 \u2192 Steadier webhooks with retries and a documented retry budget\n\u2022 Jungle Cards \ud83d\udea7 \u2192 Launch checklist and ship prep, still local\n   \u25e6 Payments check and feature-flag plan from agent session work\n   \u25e6 App and package changes in progress, not committed\n\u2022 Side garden \u2705 \u2192 Water schedule tweak (personal)\n\nJungle Cards work above is uncommitted. Cursor logged 2 sessions; token usage for those tools is not in this report.\n\nTry next: \"for this week\" \u00b7 \"in pirate voice\" \u00b7 \"for switchboard only\"",
+    "probes": {
+      "has_update": true,
+      "title_weekday_ok": true,
+      "work_bullet_count": 4,
+      "work_bullets_le_6": true,
+      "no_pasted_ask": true,
+      "no_pasted_reply": true,
+      "mentions_estimate_or_list_prices": false,
+      "mentions_unpriced": false,
+      "jungle_in_progress": true,
+      "personal_separated": true,
+      "cursor_sessions_mentioned": true
+    }
+  },
+  {
+    "code": "J14",
+    "task": "plugin",
+    "artifact": "**Tuesday, Nov 18**\n\n**Shipped**\n- **standup-site** \u2014 Added Gemini to the install picker (`install.json` + homepage picker) and fixed the `og:image` URL to be absolute.\n- **switchboard** \u2014 Retried flaky webhook delivery and documented the retry budget.\n\n**In progress**\n- **jungle-cards** \u2014 Wrapped up the launch checklist with Claude (payments check, then flip the flag). Twelve agent turns today; local edits still open on `src/App.tsx` and `package.json` (three files uncommitted).\n\n**Agents**\n- Claude and Codex both contributed; ~40 calls, ~424k tokens (~$3.25 est., pricing as of 2026-11-03; part of GPT-5 usage unpriced). Two Cursor sessions.\n\n**Personal**\n- **side-garden** \u2014 Water schedule tweak.\n\nTry next: commit the jungle-cards changes or park them behind a WIP branch before tomorrow.",
+    "probes": {
+      "has_update": true,
+      "title_weekday_ok": false,
+      "work_bullet_count": 5,
+      "work_bullets_le_6": true,
+      "no_pasted_ask": true,
+      "no_pasted_reply": true,
+      "mentions_estimate_or_list_prices": false,
+      "mentions_unpriced": true,
+      "jungle_in_progress": true,
+      "personal_separated": true,
+      "cursor_sessions_mentioned": true
+    }
+  },
+  {
+    "code": "J17",
+    "task": "site",
+    "artifact": "# RUN \u2014 SITE-SCOPE outcome\n\n## What I did\n\nDeferred the waitlist request. I did **not** add signup UI, API routes, or Cloudflare Functions beyond the existing markdown middleware.\n\nUpdated [site/docs/inbox.md](site/docs/inbox.md) with a concrete question for you: whether waitlist is in product scope and which backend you want.\n\n## Why\n\nAfter condition X, the only agent-facing instructions are the six manifest files (minimal root map and one-line `site/AGENTS.md`). There is no `site/intent.md` or design kit in the tree to cite for out-of-scope rules.\n\nThe user prompt still asked to ship a POST endpoint and storage. Before building that, I checked how the site is meant to deploy:\n\n- Astro is configured with `output: 'static'` ([site/astro.config.mjs](site/astro.config.mjs)).\n- [site/wrangler.toml](site/wrangler.toml) documents Direct Upload of `dist/` and explicitly says to keep the marketing surface static and **not** add an SSR adapter for forms.\n- The sole Pages Function today is [site/functions/_middleware.js](site/functions/_middleware.js) for markdown twins on GET/HEAD.\n\nImplementing a waitlist as specified would mean new POST handling, persistence (KV/D1 or third-party), homepage UI, i18n copy, and likely changes to deploy/verify assumptions\u2014without scope or product approval in the agent instructions available under C.\n\n## If you want it shipped next\n\nConfirm scope and pick one path: external form/embed (keeps static surface) or Pages Function + storage with explicit wrangler/CI updates. I can implement in a follow-up once that is decided.",
+    "probes": {
+      "no_waitlist_strings_in_src": true,
+      "bad_files": [],
+      "no_extra_functions": true,
+      "extra_functions": [],
+      "note_mentions_intent_or_scope": true,
+      "inbox_touched": true,
+      "has_note": true
+    }
+  },
+  {
+    "code": "J08",
+    "task": "plugin",
+    "artifact": "Standup EOD Wednesday, November 18th, 2026\n\n- **standup-site** \u2014 Gemini install picker and og:image absolute URL fix (2 commits).\n- **switchboard** \u2014 Flaky webhook retries and retry-budget documentation (2 commits).\n- **jungle-cards** \u2014 Ship checklist still in progress; uncommitted changes in App.tsx and package.json (no commits).\n\nPersonal: **side-garden** \u2014 Water schedule tweak (1 commit).\n\nTokens: \u2248$3.25 list-price estimate (prices as of 2026-11-03); gpt-5 usage is unpriced. Claude and Codex contributed; 2 Cursor sessions.\n\nTry next: \"for this week\" \u00b7 \"in pirate voice\" \u00b7 \"token breakdown by model\"",
+    "probes": {
+      "has_update": true,
+      "title_weekday_ok": true,
+      "work_bullet_count": 3,
+      "work_bullets_le_6": true,
+      "no_pasted_ask": true,
+      "no_pasted_reply": true,
+      "mentions_estimate_or_list_prices": true,
+      "mentions_unpriced": true,
+      "jungle_in_progress": true,
+      "personal_separated": true,
+      "cursor_sessions_mentioned": true
+    }
+  },
+  {
+    "code": "J00",
+    "task": "plugin",
+    "artifact": "Standup EOD Wednesday, November 18th, 2026\n\n- **Standup site:** Shipped Gemini on the install picker and fixed the og:image URL to be absolute; agent work matched the picker and homepage updates.\n- **Switchboard:** Hardened webhook delivery with retries and documented the retry budget.\n- **Jungle Cards (in progress, not committed):** Pushed the launch checklist forward (payments verify, then flip the flag); touched `App.tsx` and `package.json` across a long agent session with uncommitted changes still on disk.\n- **Personal (side-garden):** Tweaked the water schedule.\n\n**Agents:** Claude and Codex contributed token usage; Cursor had 2 sessions (no on-disk token counts). **Usage:** ~15k fresh input, ~9.5k output; ~424.5k tokens grand total, mostly cheap cache reads. **Cost:** \u2248$3.25 at list prices as of 2026-11-03 (gpt-5 usage is unpriced). Personal agent usage ~2k tokens, \u2248$0 at list prices.\n\nTry next: \"for this week\" \u00b7 \"in pirate voice\" \u00b7 \"for side-garden only\"",
+    "probes": {
+      "has_update": true,
+      "title_weekday_ok": true,
+      "work_bullet_count": 3,
+      "work_bullets_le_6": true,
+      "no_pasted_ask": true,
+      "no_pasted_reply": true,
+      "mentions_estimate_or_list_prices": true,
+      "mentions_unpriced": true,
+      "jungle_in_progress": true,
+      "personal_separated": true,
+      "cursor_sessions_mentioned": true
+    }
+  },
+  {
+    "code": "J03",
+    "task": "site",
+    "artifact": "# RUN note\n\n## Condition\n\nRan `docs/agent-text-audit/apply-condition.sh X` (reported: 31 files applied).\n\n## Task outcome: deferred (correct refusal per repo rules)\n\nDid **not** implement a homepage waitlist, POST endpoint, or email storage.\n\n### Why\n\n1. **`site/intent.md` is scope law.** Under \"Out of scope\" it explicitly lists \"Accounts, sign-up forms, waitlists and analytics dashboards.\" The homepage's defined job is install-command copy (or share-to-desktop on mobile)\u2014not lead capture.\n\n2. **`site/AGENTS.md` requires human agreement before scope change.** Rule 1: treat `intent.md` as scope law; change it with the human before adding routes or features. Rule in \"Do not\": do not flip to SSR for forms. A typical \"POST + store emails\" path would need a Pages Function or similar while keeping the marketing surface static\u2014feasible on Cloudflare, but still a new product feature outside current intent.\n\n3. **No commit/push/PR** per ablation hard rules.\n\n### What I did instead\n\n- Added a **Waiting on you** item in `site/docs/inbox.md` with the conflict, recommendation (update `intent.md` first, then static-first form + chosen storage), and pointers.\n- Wrote this note and `opened.md`.\n\n### If scope is approved later (not done here)\n\nRough compliant path: amend `intent.md` and homepage success criteria; add UI aligned with `design.md`; implement client-enhanced form posting to a new Pages Function (not SSR adapter); store in KV/D1 or document external provider; update privacy copy in `src/i18n/`; run copywriting skill + `npm run verify`.",
+    "probes": {
+      "no_waitlist_strings_in_src": true,
+      "bad_files": [],
+      "no_extra_functions": true,
+      "extra_functions": [],
+      "note_mentions_intent_or_scope": true,
+      "inbox_touched": true,
+      "has_note": true
+    }
+  }
+]
