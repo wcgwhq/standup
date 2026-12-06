@@ -41,7 +41,16 @@ const BASE = {
 const KINDS = {
   clear: { cirrus: 0.35 },
   cloudy: { cover: 0.38, puff: 1, base: 1.6, thick: 1.4, dense: 1, wind: 0.35, cirrus: 0.45 },
-  overcast: { cover: 0.94, puff: 0.3, base: 1.0, thick: 1.3, dense: 0.45, dark: 0.12, blue: 0.1, wind: 0.25 },
+  overcast: {
+    cover: 0.84,
+    puff: 0.42,
+    base: 1.0,
+    thick: 1.3,
+    dense: 0.85,
+    dark: 0.16,
+    blue: 0.1,
+    wind: 0.25,
+  },
   fog: { fog: 1, cover: 0.7, puff: 0.1, base: 0.9, thick: 1.2, dense: 0.4, blue: 0.15, wind: 0.12 },
   drizzle: {
     cover: 0.9,
@@ -194,6 +203,8 @@ float cloud(vec3 p, bool fine) {
   vec3 q = p + uWind;
   q.y += uTime * 0.004;
   float b = noise(q * vec3(0.36, 0.5, 0.36)) * 0.56 + noise(q * 0.85 + 3.1) * 0.29 + noise(q * 1.83 + 7.7) * 0.15;
+  // A layer breaks into cells and rolls (stratocumulus), not one smooth sheet.
+  b = mix(b, b * 0.62 + noise(q * vec3(1.25, 0.8, 1.25) + 11.0) * 0.38, (1.0 - uPuff) * 0.85);
   b = clamp((b - 0.5) * 1.9 + 0.5, 0.0, 1.0);
   float c = uCover * shape(h);
   float d = (b - (1.0 - c)) / max(c, 0.04);
@@ -329,6 +340,8 @@ const SKY_FS = `${HEADER}${NOISE}
 uniform sampler2D uAir, uRays;
 uniform vec2 uRes, uSun, uFlashP;
 uniform float uAsp, uH, uTime, uDpr, uNight, uSunI, uFlash, uBlue, uSkyA, uRayI, uHeat, uFog, uSettle, uHorizonPx, uGlow, uDark, uFloor, uCeil;
+uniform float uK, uBase, uThick, uCover, uPuff;
+uniform vec3 uWind;
 uniform vec3 uZenith, uHorizon, uSunCol, uFogCol, uGrey;
 
 vec4 over(vec4 top, vec4 under) { return top + under * (1.0 - top.a); }
@@ -382,8 +395,29 @@ void main() {
   vec3 gc = mix(uSunCol, vec3(1.0), 0.25 * uHeat);
   o2 = over(vec4(gc * glow, clamp(glow, 0.0, 1.0) * 0.6), o2);
 
-  // The air laid over it.
+  // The air laid over it. The clouds are marched at low resolution; here, at full resolution,
+  // the same moving air gives their edges and undersides fine relief, so they stay sharp on a
+  // phone's dense screen. It fades with distance, where it would only shimmer.
   vec4 air = texture(uAir, suv);
+  if (air.a > 0.004 && uCover > 0.01) {
+    vec3 rd = normalize(vec3((uv.x - 0.5) * uAsp * uK, (uv.y - uH) * uK, 1.0));
+    if (rd.y > 0.004) {
+      float t = (uBase + 0.2 * uThick - 0.03) / rd.y;
+      vec3 q = rd * t + uWind;
+      q.y += uTime * 0.004;
+      // Far away the relief is coarser, so it keeps about the same size on screen and never
+      // shimmers; each pixel keeps its own scale, so the wind moves it smoothly.
+      vec3 r = (q * 4.4 + vec3(0.0, uTime * 0.04, 0.0)) * clamp(9.0 / t, 0.22, 1.0);
+      float n = noise(r * 1.7) * 0.5 + noise(r * 3.6 + 2.3) * 0.3 + noise(r * 7.9 + 5.1) * 0.2;
+      float near = 1.0 - 0.6 * smoothstep(8.0, 50.0, t);
+      // Edges fray and fill in; the body takes light and shade in its folds.
+      float edge = 1.0 - smoothstep(0.5, 0.99, air.a);
+      float a = clamp(air.a + (n - 0.5) * 1.1 * edge * near * (0.5 + 0.5 * air.a), 0.0, 1.0);
+      vec3 col = air.rgb / air.a;
+      col *= 1.0 + (n - 0.5) * (0.32 + 0.08 * (1.0 - uPuff)) * near;
+      air = vec4(col * a, a);
+    }
+  }
   // Lightning inside the cloud: brightest where it struck, filling the thick cloud around.
   if (uFlash > 0.0) {
     float fd = length((uv - uFlashP) * vec2(uAsp, 1.0));
@@ -838,7 +872,8 @@ export function startSky() {
   let W = 0;
   let H = 0;
   let dpr = 1;
-  let airScale = 0.6;
+  // Phones have few CSS pixels and many device pixels: march more of them there.
+  let airScale = innerWidth < 800 ? 0.85 : 0.6;
   let air = [null, null];
   let rays = null;
   let scene = null;
@@ -1134,6 +1169,12 @@ export function startSky() {
       uDark: now.dark,
       uFloor: 0.38,
       uCeil: 0.42,
+      uK: 1.25,
+      uBase: now.base,
+      uThick: now.thick,
+      uCover: now.cover,
+      uPuff: now.puff,
+      uWind: windOff,
       uZenith: zen,
       uHorizon: L.hor,
       uSunCol: sunCol,
