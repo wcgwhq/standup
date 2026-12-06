@@ -22,8 +22,8 @@ Each report combines:
 | Grok CLI | Tokens and estimated cost |
 | Gemini CLI | Tokens and estimated cost |
 | opencode | Tokens and estimated cost |
-| Cursor | Session count only. Cursor keeps no token counts on disk. |
-| Antigravity | Session and step count only. Its transcripts are not readable. |
+| Cursor | Tokens and estimated cost. Editor chats keep no counts, so their output is estimated from the text. |
+| Antigravity | Tokens and estimated cost |
 | Copilot CLI, Droid, Kiro, Windsurf, Qwen | Not read yet |
 
 Commits come from git, so the list of what shipped covers every agent, read or not.
@@ -79,7 +79,7 @@ report on the folder and branch you are in.
 | `units.json` | Named targets for `--unit <name>`: a repo, a branch, or a folder of repos. Start from `skills/eod-review/units.example.json`. |
 | `config.json` | `dev_roots` (where your repos live), `groups` (named sets of repos, each reported separately), `personal` (repo names kept out of the totals), `worktree_roots`, `oneshot_roots`. |
 | `style.md` | How the written report should look. Start from `skills/eod-review/style.example.md`, which pastes cleanly into Slack. |
-| `pricing.json` | USD per 1M tokens, per model family. Overrides the built-in table. |
+| `pricing.json` | USD per 1M tokens, per model. Adds to and overrides the built-in table. |
 
 Example `config.json`:
 
@@ -106,12 +106,12 @@ repos stay out of the totals. An update for one group never includes another's w
 - **Tokens are attributed by folder, branch and day, not by commit.** They
   include exploration that produced no commit.
 - **Cost is an estimate at API list prices.** On a subscription plan there is
-  no per-token charge. The built-in prices for Codex, Grok and Gemini are placeholders;
-  set your own in `pricing.json`.
+  no per-token charge. Models from Anthropic, OpenAI, Google, xAI and Cursor are
+  priced out of the box; set your own rates in `pricing.json`.
 - **Codex, Grok, Gemini CLI and opencode record no branch**, so their usage
   matches by folder and day.
-- **Cursor and Antigravity contribute no tokens or cost**, only session counts.
-  Totals are lower than the truth on days you used them.
+- **Cursor's editor chats are estimated**: about 4 characters of what the agent
+  wrote to a token, output only. The report says how much is estimated.
 - **History is only as long as your transcripts.** Claude Code deletes
   transcripts after 30 days unless you raise `cleanupPeriodDays` in
   `~/.claude/settings.json`.

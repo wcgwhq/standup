@@ -324,7 +324,7 @@
     const G0 = CALL + HIST + SEP, H = G0 + gridH + AX;
     const X = (h) => labelW + h * colW;
     const fs = rowH - HEAD < 14 ? 10.5 : 12.5;
-    const grid = rows.map((r) => { const g = Array.from({ length: 24 }, () => ({ asks: 0, agent: 0, out: 0, commits: 0, projects: new Map() })); r.cells.forEach((c) => { const x = g[c.hour]; x.asks += c.asks; x.agent += c.agent; x.out += c.out; x.commits += c.commits; if (c.agent || c.asks) x.projects.set(c.project, (x.projects.get(c.project) || 0) + c.agent); }); return g; });
+    const grid = rows.map((r) => { const g = Array.from({ length: 24 }, () => ({ asks: 0, agent: 0, out: 0, commits: 0, projects: new Map(), agents: new Map() })); r.cells.forEach((c) => { const x = g[c.hour]; x.asks += c.asks; x.agent += c.agent; x.out += c.out; x.commits += c.commits; if (c.agent || c.asks) x.projects.set(c.project, (x.projects.get(c.project) || 0) + c.agent); for (const [a, m] of Object.entries(c.agents || {})) x.agents.set(a, (x.agents.get(a) || 0) + m); }); return g; });
     const maxA = Math.max(1, ...grid.flat().map((x) => x.agent)), maxQ = Math.max(1, ...grid.flat().map((x) => x.asks));
     const totals = grid.map((g) => g.reduce((a, x) => a + x.agent, 0)), maxT = Math.max(1, ...totals);
     const gid = 'su-sky-' + (barcode.n = (barcode.n || 0) + 1), H8 = hatch();
@@ -374,7 +374,8 @@
         }
         if (!x.agent && !x.asks && !x.commits) return;
         const head = d.kind === 'day' ? `${hourName(h)} · ${r.label}` : `${DOW[date(r.day).getDay()]} ${date(r.day).getDate()} ${MON[date(r.day).getMonth()]} · ${hourName(h)}`;
-        const bits = [x.agent && `${dur(x.agent)} of agent work`, x.asks && plural(x.asks, 'ask'), x.commits && plural(x.commits, 'commit'), x.out && `${compact(x.out)} tokens out`].filter(Boolean);
+        const who = [...x.agents.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a]) => a).join(', ');
+        const bits = [x.agent && `${dur(x.agent)} of agent work${who ? ` (${esc(who)})` : ''}`, x.asks && plural(x.asks, 'ask'), x.commits && plural(x.commits, 'commit'), x.out && `${compact(x.out)} tokens out`].filter(Boolean);
         const where = d.kind === 'day' ? '' : [...x.projects.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([p]) => p).join(', ');
         s += `<rect class="hit" data-col="${h}" data-row="${i}" x="${X(h).toFixed(1)}" y="${y}" width="${colW.toFixed(1)}" height="${rowH}" data-tip="${esc(`<b>${head}</b>${bits.join('<br>')}${where ? `<br><span class=dim>${esc(where)}</span>` : ''}`)}"/>`;
       });

@@ -39,15 +39,7 @@ try:
         parse_day,
         load_pricing,
         collect_commits,
-        collect_tokens,
-        collect_codex_tokens,
-        collect_grok_tokens,
-        collect_cowork_tokens,
-        collect_other_agents,
-        CONTRIBUTED_OTHER,
-        has_tokens,
-        parse_skip,
-        merge_split,
+        collect_agents,
         summarize_tokens,
         summarize_groups,
         human,
@@ -229,24 +221,8 @@ def main() -> None:
 
     commits, personal_commits = collect_commits(unit, start, end)
     by_day = group_commits_by_day(commits, start, end)
-    split = collect_tokens(unit, start, end)
-    includes_codex = not args.no_codex
-    includes_grok = not args.no_grok
-    includes_cowork = not args.no_cowork
-    contributed = []
-    for wanted, label, collect in ((includes_codex, "Codex", collect_codex_tokens),
-                                   (includes_grok, "Grok", collect_grok_tokens),
-                                   (includes_cowork, "Cowork", collect_cowork_tokens)):
-        if not wanted:
-            continue
-        found = collect(unit, start, end)
-        if has_tokens(found):
-            contributed.append(label)
-        split = merge_split(split, found)
-    other_split, sessions, includes_other = collect_other_agents(
-        unit, start, end, parse_skip(args.skip))
-    split = merge_split(split, other_split)
-    work_bm, personal_bm = split
+    agents = collect_agents(unit, start, end, args)
+    work_bm, personal_bm = agents["split"]
     tokens, by_group = summarize_groups(unit, work_bm, commits, pricing)
     personal_tokens = summarize_tokens(personal_bm, pricing) if personal_bm else None
 
@@ -269,14 +245,15 @@ def main() -> None:
         "by_day": by_day,
         "tokens": tokens,
         "personal_tokens": personal_tokens,
-        "includes_codex": includes_codex,
-        "includes_grok": includes_grok,
-        "includes_cowork": includes_cowork,
-        "includes_other": includes_other,
+        "includes_codex": not args.no_codex,
+        "includes_grok": not args.no_grok,
+        "includes_cowork": not args.no_cowork,
+        "includes_other": agents["includes_other"],
         # Sources that actually put tokens in this report (the includes_* flags
-        # only say which were looked at).
-        "contributed": contributed + list(CONTRIBUTED_OTHER),
-        "sessions": sessions,
+        # only say which were looked at), and those whose tokens are estimated.
+        "contributed": agents["contributed"],
+        "estimated": agents["estimated"],
+        "sessions": agents["sessions"],
         "activity": summarize_activity(unit, commits, personal_commits, start, end),
     }
     report["worked_on"], report["worked_on_trimmed"] = collect_worked_on(
@@ -286,7 +263,8 @@ def main() -> None:
         report["by_group"] = by_group
 
     if args.json:
-        report["hours"] = collect_hours(unit, start, end, commits, includes_codex)
+        report["hours"] = collect_hours(unit, start, end, commits, agents["turns"],
+                                        not args.no_codex, not args.no_cowork)
         print(json.dumps(report, indent=2))
     else:
         print(render_text(report))
