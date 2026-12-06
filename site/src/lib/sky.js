@@ -14,7 +14,7 @@
 //      each refracting the sky behind.
 // The horizon haze in front of the page (#sky-haze-weather) gets a copy of the band near the dial.
 // Without WebGL2 nothing is drawn and the CSS sky (glow, rays, stars) stays. Reduced motion draws
-// one still frame; a hidden tab stops.
+// one still frame; a hidden tab stops. The eye turns a degree or two toward the mouse.
 
 import { FULLSCREEN_VS, bindTex, createProgram, dropTarget, fullscreen, target } from './gl.js';
 
@@ -188,6 +188,7 @@ const AIR_FS = `${HEADER}${NOISE}
 uniform sampler2D uPrev;
 uniform vec2 uRes;
 uniform float uAsp, uH, uK, uTime, uFrame, uBlend, uSteps;
+uniform vec2 uLook;
 uniform vec3 uSunDir, uSunCol, uAmbTop, uAmbBot, uHaze, uFogCol, uWind;
 uniform float uCover, uPuff, uBase, uThick, uDense, uDark, uFog, uCirrus, uSunI;
 
@@ -224,7 +225,7 @@ float hg(float mu, float g) { float g2 = g * g; return (1.0 - g2) / pow(1.0 + g2
 
 void main() {
   vec2 uv = vUv;
-  vec3 rd = normalize(vec3((uv.x - 0.5) * uAsp * uK, (uv.y - uH) * uK, 1.0));
+  vec3 rd = normalize(vec3((uv.x - 0.5) * uAsp * uK + uLook.x, (uv.y - uH) * uK + uLook.y, 1.0));
   vec3 ro = vec3(0.0, 0.03, 0.0);
   float jit = fract(ign(gl_FragCoord.xy) + uFrame * 0.618034);
   float mu = dot(rd, uSunDir);
@@ -341,6 +342,7 @@ uniform sampler2D uAir, uRays;
 uniform vec2 uRes, uSun, uFlashP;
 uniform float uAsp, uH, uTime, uDpr, uNight, uSunI, uFlash, uBlue, uSkyA, uRayI, uHeat, uFog, uSettle, uHorizonPx, uGlow, uDark, uFloor, uCeil;
 uniform float uK, uBase, uThick, uCover, uPuff;
+uniform vec2 uLook;
 uniform vec3 uWind;
 uniform vec3 uZenith, uHorizon, uSunCol, uFogCol, uGrey;
 
@@ -381,10 +383,14 @@ void main() {
 
   // Stars, then the sun's (or moon's) glow.
   if (uNight > 0.0) {
-    float s = star(px, 7.0 * uDpr, 0.0, 1.0) + star(px, 13.0 * uDpr, 17.0, 1.0) + star(px, 3.5 * uDpr, 41.0, 0.45);
-    float band = exp(-pow(dot(uv - vec2(0.5, 0.7), normalize(vec2(0.6, -1.0))) * 3.2, 2.0));
-    float milky = band * fbm2(px / uDpr * 0.012) * 0.22;
-    s += star(px, 2.5 * uDpr, 93.0, 0.5) * band;
+    // They turn with the eye, as the clouds do.
+    vec2 turn = uLook / uK;
+    vec2 sp = px + turn * uRes.y;
+    vec2 suv2 = uv + turn * vec2(1.0 / uAsp, 1.0);
+    float s = star(sp, 7.0 * uDpr, 0.0, 1.0) + star(sp, 13.0 * uDpr, 17.0, 1.0) + star(sp, 3.5 * uDpr, 41.0, 0.45);
+    float band = exp(-pow(dot(suv2 - vec2(0.5, 0.7), normalize(vec2(0.6, -1.0))) * 3.2, 2.0));
+    float milky = band * fbm2(sp / uDpr * 0.012) * 0.22;
+    s += star(sp, 2.5 * uDpr, 93.0, 0.5) * band;
     float a = (s + milky) * uNight * smoothstep(0.0, 0.25, up) * uBlue;
     o2 = over(vec4(vec3(0.92, 0.95, 1.0) * a, a * 0.9), o2);
   }
@@ -400,7 +406,7 @@ void main() {
   // phone's dense screen. It fades with distance, where it would only shimmer.
   vec4 air = texture(uAir, suv);
   if (air.a > 0.004 && uCover > 0.01) {
-    vec3 rd = normalize(vec3((uv.x - 0.5) * uAsp * uK, (uv.y - uH) * uK, 1.0));
+    vec3 rd = normalize(vec3((uv.x - 0.5) * uAsp * uK + uLook.x, (uv.y - uH) * uK + uLook.y, 1.0));
     if (rd.y > 0.004) {
       float t = (uBase + 0.2 * uThick - 0.03) / rd.y;
       vec3 q = rd * t + uWind;
@@ -1036,6 +1042,19 @@ export function startSky() {
     }
   };
 
+  // Where the mouse is, from -1 to 1 across the window (up is positive). Touch leaves it centred.
+  const aim = [0, 0];
+  const look = [0, 0];
+  addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerType !== 'mouse') return;
+      aim[0] = (e.clientX / innerWidth) * 2 - 1;
+      aim[1] = 1 - (e.clientY / innerHeight) * 2;
+    },
+    { passive: true },
+  );
+
   const render = (ms) => {
     raf = 0;
     const moving = !still.matches;
@@ -1044,6 +1063,10 @@ export function startSky() {
     last = ms;
     frame++;
 
+    // The eye turns a degree or two toward the mouse, slowly, so the clouds shift against the page.
+    const m = moving ? 1 - Math.exp(-dt / 0.8) : 1;
+    look[0] = lerp(look[0], moving ? aim[0] * 0.035 : 0, m);
+    look[1] = lerp(look[1], moving ? aim[1] * 0.018 : 0, m);
     // Ease toward the weather asked for, about three seconds from one kind to the next.
     const k = moving ? 1 - Math.exp(-dt / 0.9) : 1;
     for (const key of KEYS) now[key] = lerp(now[key], goal[key], k);
@@ -1109,6 +1132,7 @@ export function startSky() {
       uAsp: W / H,
       uH: 1 - horizon / H,
       uK: 1.25,
+      uLook: look,
       uTime: time,
       uFrame: frame % 64,
       uBlend: blend,
@@ -1172,6 +1196,7 @@ export function startSky() {
       uFloor: 0.38,
       uCeil: 0.42,
       uK: 1.25,
+      uLook: look,
       uBase: now.base,
       uThick: now.thick,
       uCover: now.cover,
