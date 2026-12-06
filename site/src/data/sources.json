@@ -1,5 +1,5 @@
 {
-  "_note": "What eod-review and eow-review read, and what each source gives. kind: commits | tokens | sessions. Source: the collectors in the plugin's eod_review.py.",
+  "_note": "What the standup skill reads, and what each source gives. kind: commits | tokens. Source: the collectors in the plugin's standup.py.",
   "sources": [
     {
       "name": "git",
@@ -31,11 +31,11 @@
     },
     {
       "name": "Cursor",
-      "kind": "sessions"
+      "kind": "tokens"
     },
     {
       "name": "Antigravity",
-      "kind": "sessions"
+      "kind": "tokens"
     }
   ]
 }

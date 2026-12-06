@@ -91,7 +91,6 @@ const installs = install.agents.map((agent) => ({
 const sourceKind = {
   commits: ui.sourceCommits,
   tokens: ui.sourceTokens,
-  sessions: ui.sourceSessions,
 } as Record<string, string>;
 
 // The week this page was built, as bars. A day that has not happened has no bar.
@@ -1283,7 +1282,7 @@ const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFi
     background: rgb(0 0 0 / 0.35);
     box-shadow: 0 1px 0 rgb(255 255 255 / 0.08);
   }
-  /* A lamp per source: white for commits, green for tokens, amber where only sessions can be counted. */
+  /* A lamp per source: white for commits, green for tokens. */
   .lamp {
     width: 0.55rem;
     height: 0.55rem;
@@ -1300,19 +1299,10 @@ const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFi
       0 0 6px 1px #fff,
       inset 0 -1px 1px rgb(0 0 0 / 0.3);
   }
-  .lamp[data-kind='sessions'] {
-    background: var(--color-lamp-amber);
-    box-shadow:
-      0 0 6px 1px var(--color-lamp-amber),
-      inset 0 -1px 1px rgb(0 0 0 / 0.3);
-  }
-  /* The lamps flicker like activity lights, each on its own beat. Amber ones are slower. */
+  /* The lamps flicker like activity lights, each on its own beat. */
   .lamp {
     animation: flicker 3.1s steps(1, end) infinite;
     animation-delay: calc(var(--i, 0) * -0.43s);
-  }
-  .lamp[data-kind='sessions'] {
-    animation-duration: 5.3s;
   }
   .lamp[data-kind='commits'] {
     animation: none;

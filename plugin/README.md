@@ -23,12 +23,12 @@ Each report combines:
 | Agent | What is read |
 | --- | --- |
 | Claude Code, Claude Cowork | Tokens and estimated cost |
-| Codex CLI | Tokens. Cost once you add its rates (see Cost) |
-| Grok CLI | Tokens, when its log holds usage records. Recent versions may not write them; `--check` says. Cost once you add its rates |
-| Gemini CLI | Tokens. Cost once you add its rates |
-| opencode | Tokens. Cost for Claude models; others once you add their rates |
-| Cursor | Session count only. Cursor keeps no token counts on disk. |
-| Antigravity | Session and step count only. Its transcripts are not readable. |
+| Codex CLI | Tokens and estimated cost |
+| Grok CLI | Tokens and estimated cost, from each session's folder |
+| Gemini CLI | Tokens and estimated cost |
+| opencode | Tokens and estimated cost for the models in the price table (see Cost) |
+| Cursor | Agent runs (its CLI and SDK, as T3 Code drives them): tokens and estimated cost. Editor chats: output tokens estimated from the text, as Cursor keeps no counts for them |
+| Antigravity | Tokens, model and estimated cost, from every store (the app, its CLI, T3 Code) |
 | Copilot CLI, Droid, Kiro, Windsurf, Qwen | Not read yet |
 
 Commits come from git, so the list of what shipped covers every agent, read or not.
@@ -94,7 +94,7 @@ report on the folder and branch you are in.
 | `style.md` | How the written report should look. Start from `skills/standup/style.example.md`, which pastes cleanly into Slack. When you correct an update ("shorter", "never mention sign-ins"), the skill adds a dated line under `## Learned from feedback` and tells you; "forget that" removes it. |
 | (Slack markup) | Say "with Slack markup" for bold names, identifiers in inline code and, when you ask for the numbers, a code block. It needs Slack's "Format messages with markup" setting. To make it your default, start `style.md` from `skills/standup/style.slack-markup.example.md`. |
 | `voices/<name>.md` | Your own writing voices. Built in: `pirate`, `genz`, `corporate`, `one-liner`, `observational`. Ask for one ("eod in pirate voice") or set `"voice"` in `config.json`. Facts and numbers never change, only the wording. |
-| `pricing.json` | USD per 1M tokens, per model family. Overrides the built-in table. |
+| `pricing.json` | USD per 1M tokens, per model. Adds to and overrides the built-in table. |
 
 Example `config.json`:
 
@@ -123,11 +123,14 @@ repos stay out of the totals. An update for one group never includes another's w
 - **Tokens are attributed by folder, branch and day, not by commit.** They
   include exploration that produced no commit.
 - **Cost is an estimate at API list prices.** On a subscription plan there is
-  no per-token charge. Only Anthropic models are priced out of the box; see Cost.
-- **Codex, Grok, Gemini CLI and opencode record no branch**, so their usage
+  no per-token charge. See Cost for which models are priced.
+- **Codex, Grok, Gemini CLI, opencode, Cursor and Antigravity record no branch**, so their usage
   matches by folder and day.
-- **Cursor and Antigravity contribute no tokens or cost**, only session counts.
-  Totals are lower than the truth on days you used them.
+- **Cursor's editor chats are estimated**: about 4 characters of what the agent
+  wrote to a token, output only. The report says how much is estimated.
+- **A task one agent hands another is not your ask.** When T3 Code delegates
+  to Cursor, Antigravity or Grok, that session's minutes and tokens count, its
+  prompts do not count as yours.
 - **History is only as long as your transcripts.** Claude Code deletes
   transcripts after 30 days unless you raise `cleanupPeriodDays` in
   `~/.claude/settings.json`.
@@ -152,18 +155,35 @@ repos stay out of the totals. An update for one group never includes another's w
 
 ## Cost
 
-The estimate uses Anthropic's API list prices, one row per model, as read on the date the
-report prints. On a subscription you pay none of it per token.
+The estimate uses each vendor's API list price, standard tier, one row per model,
+as read on the date the report prints. On a subscription you pay none of it per token.
 
-Models with no row are **unpriced**: their tokens are counted and their cost is left out,
-and the report says which. That is every non-Anthropic model (Codex, Grok, Gemini,
-opencode's providers) until you add rates to `~/.claude/standup/pricing.json`:
+Priced out of the box:
+
+| Vendor | Models |
+| --- | --- |
+| Anthropic | Fable, Mythos, Opus, Sonnet and Haiku, 4.5 and later |
+| OpenAI | GPT-6 Sol, Astra, Terra and Luna (Codex) |
+| Google | Gemini 4, 3.1, 3 and 2.5 (Gemini CLI, Antigravity) |
+| xAI | Grok 4.5 to 4.7, with Fast and 500k context (Grok, Cursor) |
+| Cursor | Composer 2.5. Auto is priced as Composer 2.5, because Cursor bills Auto as its own model and does not record which model served it. |
+
+Thinking levels and provider prefixes (`gemini-4-neon-high`, `google/…`, Grok
+Build's `grok-4.7-build`) are priced as their model. Long-prompt surcharges
+(Gemini 3.1 Pro and Grok above 200k tokens, GPT above 272k) are left out, because
+the logs do not say how long each prompt was, so those rows can run low.
+
+A model with no row is **unpriced**: its tokens are counted and its cost is left out,
+and the report says which. Antigravity conversations that record no model are
+unpriced for that reason. To price a model, or to use your own rates, add a row to
+`~/.claude/standup/pricing.json`:
 
 ```json
-{ "gpt": { "input": 1.25, "output": 10, "read": 0.125 } }
+{ "kimi": { "input": 0.6, "output": 3, "read": 0.1 } }
 ```
 
-A key prices every model id that starts with it. Rates are USD per million tokens.
+A key prices every model id that starts with it, and overrides the built-in row.
+Rates are USD per million tokens.
 
 ## What leaves your machine
 

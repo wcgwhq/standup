@@ -112,14 +112,14 @@ What shipped comes from git, whoever wrote it, you or an agent. What you worked 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/sources-dark.png">
-    <img src="docs/readme/sources-light.png" width="520" alt="git: every commit. Claude Code, Codex, Grok, Gemini CLI, opencode and Cowork: tokens and cost. Cursor and Antigravity: sessions counted.">
+    <img src="docs/readme/sources-light.png" width="520" alt="git: every commit. Claude Code, Codex, Grok, Gemini CLI, opencode, Cowork, Cursor and Antigravity: tokens and cost.">
   </picture>
 </p>
 
 - **Work, consulting and side projects stay apart.** Point it at the folder that holds all your repos, name your groups, and each gets its own commits and its own cost.
 - **Agents that work elsewhere count.** A commit Claude, Cursor, Codex, Copilot, Jules or Devin made on its own counts in your repos. Turn on GitHub and the pull requests agents opened for you in the cloud or on a server are listed too.
 - **Worktrees are followed home.** A session that T3 Code, Superconductor, Conductor or any other tool ran in a separate worktree is counted under its real repo.
-- **Cost is an estimate.** Anthropic models are priced out of the box at API list prices. Other models are counted and marked unpriced until you add their rates. On a subscription you pay none of it per token.
+- **Cost is an estimate.** Models from Anthropic, OpenAI, Google, xAI and Cursor are priced out of the box at API list prices. Any other model is counted and marked unpriced until you add its rates. Cursor's editor chats keep no token counts, so their output is estimated from the text. On a subscription you pay none of it per token.
 
 ## What leaves your machine
 
