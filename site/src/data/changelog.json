@@ -17,7 +17,7 @@
       "fixed": [
         "The setup check dated Antigravity by its index file, which the app rewrites whenever it opens; it now uses the newest conversation.",
         "An unknown unit’s error no longer lists `_comment` as a unit.",
-        "Work your agents did in a worktree from T3 Code, super.engineering or any other tool is counted under its project. Before, only Superconductor and Conductor worktrees were followed, and the rest of that work was missing from the report."
+        "Work your agents did in a worktree from T3 Code, super.engineering or any other tool is counted under its project. That covers the Codex app, Cursor, Windsurf, Claude Squad, Conductor, Superconductor, Superset, Emdash, Vibe Kanban, uzi, Jean, Mux and Nimbalyst. Before, only Superconductor and Conductor worktrees were followed, and the rest of that work was missing from the report."
       ]
     },
     {

@@ -30,6 +30,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import tempfile
 
 HOME = os.path.expanduser("~")
 # Claude Code's own folder; CLAUDE_CONFIG_DIR moves it.
@@ -62,7 +63,23 @@ WORKTREE_ROOTS_DEFAULT = [
     os.path.join(HOME, ".t3", "worktrees"),               # T3 Code
     os.path.join(HOME, ".superconductor", "worktrees"),   # Superconductor, super.engineering
     os.path.join(HOME, "conductor", "workspaces"),        # Conductor.app
+    os.path.join(HOME, ".codex", "worktrees"),            # Codex app
+    os.path.join(HOME, ".cursor", "worktrees"),           # Cursor agents
+    os.path.join(HOME, ".windsurf", "worktrees"),         # Windsurf
+    os.path.join(HOME, ".claude-squad", "worktrees"),     # Claude Squad
+    os.path.join(HOME, ".superset", "worktrees"),         # Superset
+    os.path.join(HOME, "emdash", "worktrees"),            # Emdash
+    os.path.join(HOME, "emdash-worktrees"),
+    os.path.join(HOME, ".local", "share", "uzi", "worktrees"),  # uzi
+    os.path.join(HOME, ".mux", "src"),                    # Mux
+    os.path.join(HOME, "jean"),                           # Jean
+    os.path.join(tempfile.gettempdir(), "vibe-kanban", "worktrees"),  # Vibe Kanban (macOS)
+    "/var/tmp/vibe-kanban/worktrees",                     # Vibe Kanban (Linux)
 ]
+# Tools that keep worktrees inside or beside the repo (Claude Code's .claude/worktrees,
+# Gemini's .gemini/worktrees, Hermes and Agent Deck's .worktrees, Crystal's worktrees/)
+# need no root: the path already starts with the repo. Nimbalyst's sibling
+# <project>_worktrees/<name> is mapped back to <project> in normalize_cwd().
 # Throwaway runs that aren't a repo checkout; attributed to the dev root.
 ONESHOT_ROOTS_DEFAULT = [
     os.path.join(HOME, ".superconductor", "one-shot"),    # /<name>/... (no repo)
@@ -359,9 +376,19 @@ def normalize_cwd(cwd: str | None, dev_roots: list) -> str | None:
             return dev_roots[0] if dev_roots else p
     for base in WORKTREE_ROOTS:
         if p.startswith(base + "/"):
-            repo = p[len(base) + 1:].split("/", 1)[0]
-            if repo:
-                return resolve_repo_dir(repo, dev_roots) or p
+            # While the worktree exists its .git file names the repo exactly.
+            main = main_checkout(p)
+            if main:
+                return main
+            # Once deleted, guess from its folder names: <root>/<repo>/<slug> for most
+            # tools, <root>/<id>/<repo> for some, and a trailing -<hash> on others.
+            parts = [re.sub(r"-[0-9a-f]{6,}$", "", x) for x in p[len(base) + 1:].split("/")[:2] if x]
+            for name in parts:
+                found = resolve_repo_dir(name, dev_roots)
+                if found and os.path.isdir(found):
+                    return found
+            if parts:
+                return resolve_repo_dir(parts[0], dev_roots) or p
     m = _SCRATCH_RE.match(p)
     if m:
         known = _encoded_dirs(dev_roots)
@@ -375,6 +402,10 @@ def normalize_cwd(cwd: str | None, dev_roots: list) -> str | None:
         main = main_checkout(p)
         if main:
             return main
+    # Nimbalyst: <project>_worktrees/<name> beside <project>.
+    m = re.match(r"^(.*)/([^/]+)_worktrees(?:/|$)", p)
+    if m and os.path.isdir(os.path.join(m.group(1), m.group(2))):
+        return os.path.join(m.group(1), m.group(2))
     return p
 
 
