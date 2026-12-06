@@ -12,7 +12,8 @@ Each report combines:
 
 1. **Commits** from `git log`, filtered by branch, author and date.
 2. **Agent usage** for the same work, read from each agent's local files. Work
-   run in Superconductor or Conductor worktrees is attributed to its real repo.
+   run in a worktree (T3 Code, Superconductor, Conductor or any other tool) is
+   attributed to its real repo.
 
 | Agent | What is read |
 | --- | --- |

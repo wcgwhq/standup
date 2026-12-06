@@ -53,6 +53,9 @@ try:
         human,
         sources_note,
         render_commit,
+        commits_header,
+        render_agent_prs,
+        add_agent_prs,
         render_token_block,
         render_personal,
         render_sessions,
@@ -62,6 +65,7 @@ try:
         worked_on_agents,
         render_worked_on,
         render_activity,
+        collect_hours,
     )
 except Exception as exc:  # pragma: no cover - import guard
     sys.exit(
@@ -133,7 +137,7 @@ def render_text(report: dict) -> str:
     lines.append("=" * 64)
 
     commits = report["commits"]
-    lines.append(f"\nCOMMITS ({len(commits)})  by day")
+    lines.append("\n" + commits_header(commits) + "  by day")
     lines_week = None
     for day, day_commits in report["by_day"].items():
         # A week shows all seven days. A month or a range shows the days with commits,
@@ -152,12 +156,14 @@ def render_text(report: dict) -> str:
             repo = f"[{c['repo']}] " if c.get("repo") else ""
             if c.get("group"):
                 repo = f"({c['group']}) {repo}"
-            lines.append(f"    {time}  {c['hash']}  {repo}{c['subject']}")
+            by = f"  [by {c['agent']}]" if c.get("by_agent") else ""
+            lines.append(f"    {time}  {c['hash']}  {repo}{c['subject']}{by}")
         if not day_commits:
             lines.append("    (none)")
     if not commits:
         lines.append("  (none in window)")
 
+    render_agent_prs(lines, report)
     render_token_block(lines, report["tokens"], "TOKENS", sources_note(report))
     render_activity(lines, report)
     render_worked_on(lines, report)
@@ -275,10 +281,12 @@ def main() -> None:
     }
     report["worked_on"], report["worked_on_trimmed"] = collect_worked_on(
         unit, start, end, worked_on_agents(args))
+    add_agent_prs(report, unit, start, end)
     if by_group:
         report["by_group"] = by_group
 
     if args.json:
+        report["hours"] = collect_hours(unit, start, end, commits, includes_codex)
         print(json.dumps(report, indent=2))
     else:
         print(render_text(report))

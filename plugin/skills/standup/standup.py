@@ -30,6 +30,7 @@ import re
 import sqlite3
 import subprocess
 import sys
+import tempfile
 
 HOME = os.path.expanduser("~")
 # Claude Code's own folder; CLAUDE_CONFIG_DIR moves it.
@@ -51,15 +52,34 @@ CURSOR_DB = os.path.join(HOME, "Library", "Application Support", "Cursor", "User
 CURSOR_DB_LINUX = os.path.join(HOME, ".config", "Cursor", "User", "globalStorage", "state.vscdb")
 ANTIGRAVITY_DB = os.path.join(GEMINI_DIR, "antigravity", "conversation_summaries.db")
 OTHER_AGENTS = ("gemini", "opencode", "cursor", "antigravity")
-# Agent orchestrators (Superconductor, Conductor) check worktrees out OUTSIDE the
-# repo tree, so Claude/Codex/Grok run there record an external cwd shaped like
-# <root>/<repo>/<slug>[/subdir]. normalize_cwd() maps those back to the real repo,
-# so worktree-based agent work is attributed to the repo it belongs to. Extend via
+# Agent orchestrators (T3 Code, Superconductor and super.engineering, Conductor)
+# check worktrees out OUTSIDE the repo tree, so Claude/Codex/Grok run there record an
+# external cwd shaped like <root>/<repo>/<slug>[/subdir]. normalize_cwd() maps those
+# back to the real repo, so worktree-based agent work is attributed to the repo it
+# belongs to. A worktree from any other tool is found by its .git file while it
+# still exists; these roots also catch the ones already deleted. Extend via
 # config.json {"worktree_roots": [...], "oneshot_roots": [...]}.
 WORKTREE_ROOTS_DEFAULT = [
-    os.path.join(HOME, ".superconductor", "worktrees"),   # Superconductor
+    os.path.join(HOME, ".t3", "worktrees"),               # T3 Code
+    os.path.join(HOME, ".superconductor", "worktrees"),   # Superconductor, super.engineering
     os.path.join(HOME, "conductor", "workspaces"),        # Conductor.app
+    os.path.join(HOME, ".codex", "worktrees"),            # Codex app
+    os.path.join(HOME, ".cursor", "worktrees"),           # Cursor agents
+    os.path.join(HOME, ".windsurf", "worktrees"),         # Windsurf
+    os.path.join(HOME, ".claude-squad", "worktrees"),     # Claude Squad
+    os.path.join(HOME, ".superset", "worktrees"),         # Superset
+    os.path.join(HOME, "emdash", "worktrees"),            # Emdash
+    os.path.join(HOME, "emdash-worktrees"),
+    os.path.join(HOME, ".local", "share", "uzi", "worktrees"),  # uzi
+    os.path.join(HOME, ".mux", "src"),                    # Mux
+    os.path.join(HOME, "jean"),                           # Jean
+    os.path.join(tempfile.gettempdir(), "vibe-kanban", "worktrees"),  # Vibe Kanban (macOS)
+    "/var/tmp/vibe-kanban/worktrees",                     # Vibe Kanban (Linux)
 ]
+# Tools that keep worktrees inside or beside the repo (Claude Code's .claude/worktrees,
+# Gemini's .gemini/worktrees, Hermes and Agent Deck's .worktrees, Crystal's worktrees/)
+# need no root: the path already starts with the repo. Nimbalyst's sibling
+# <project>_worktrees/<name> is mapped back to <project> in normalize_cwd().
 # Throwaway runs that aren't a repo checkout; attributed to the dev root.
 ONESHOT_ROOTS_DEFAULT = [
     os.path.join(HOME, ".superconductor", "one-shot"),    # /<name>/... (no repo)
@@ -75,6 +95,36 @@ COWORK_ROOTS = (
 )
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_DIR = os.path.join(CLAUDE_DIR, "standup")
+
+# How an agent signs work it did away from this machine's session logs (cloud
+# agents, bots, another computer). "authors": text in a commit's author or
+# Co-authored-by line ("Name <email>"). "branches": the branch prefix its pull
+# requests use. "logins": its GitHub account. Add your own in config.json
+# {"agents": {"Hermes": {"authors": ["hermes@my.vps"], "branches": ["hermes/"]}}}.
+AGENT_IDS_DEFAULT = {
+    "Claude": {"authors": ["noreply@anthropic.com"], "branches": ["claude/"],
+               "logins": ["claude"]},
+    "Cursor": {"authors": ["cursoragent@cursor.com"], "branches": ["cursor/"],
+               "logins": ["cursor"]},
+    "Codex": {"authors": ["codex@openai.com"], "branches": ["codex/"],
+              "logins": ["chatgpt-codex-connector"]},
+    "Copilot": {"authors": ["Copilot@users.noreply.github.com", "copilot-swe-agent"],
+                "branches": ["copilot/"], "logins": ["Copilot", "copilot-swe-agent"]},
+    "Jules": {"authors": ["google-labs-jules"], "branches": [],
+              "logins": ["google-labs-jules"]},
+    "Devin": {"authors": ["devin-ai-integration"], "branches": ["devin/"],
+              "logins": ["devin-ai-integration"]},
+}
+AGENT_IDS = dict(AGENT_IDS_DEFAULT)  # resolve_unit() adds config.json "agents"
+
+
+def agent_named(text: str) -> str | None:
+    """The agent whose author text appears in `text` ("Name <email>"), if any."""
+    low = (text or "").lower()
+    for name, ids in AGENT_IDS.items():
+        if any(a.lower() in low for a in ids.get("authors") or []):
+            return name
+    return None
 
 # Where real repos live, so an orchestrator worktree <repo> can be resolved to a
 # real checkout AND so an aggregate can auto-discover repos (incl. brand-new ones).
@@ -239,17 +289,84 @@ def resolve_repo_dir(repo: str, dev_roots: list) -> str | None:
     return result
 
 
+_MAIN_CHECKOUT_CACHE: dict = {}
+
+
+def main_checkout(path: str) -> str | None:
+    """The main checkout a linked git worktree belongs to, or None.
+
+    A linked worktree holds a ``.git`` FILE reading ``gitdir: <repo>/.git/worktrees/<name>``.
+    That works for a worktree made by any tool, wherever it lives, as long as it
+    still exists on disk.
+    """
+    if path in _MAIN_CHECKOUT_CACHE:
+        return _MAIN_CHECKOUT_CACHE[path]
+    result, cur = None, path
+    while cur and cur != os.path.dirname(cur):
+        dot_git = os.path.join(cur, ".git")
+        if os.path.isdir(dot_git):
+            break
+        if os.path.isfile(dot_git):
+            try:
+                with open(dot_git) as f:
+                    line = f.readline().strip()
+            except OSError:
+                break
+            if line.startswith("gitdir:"):
+                gitdir = os.path.normpath(os.path.join(cur, line[len("gitdir:"):].strip()))
+                marker = os.sep + os.path.join(".git", "worktrees") + os.sep
+                if marker in gitdir:
+                    result = gitdir.split(marker, 1)[0]
+            break
+        cur = os.path.dirname(cur)
+    _MAIN_CHECKOUT_CACHE[path] = result
+    return result
+
+
+# Claude Code keeps a scratchpad per project at /tmp/claude-<uid>/<encoded project
+# path>/…, where the project path has "/" and "." turned into "-". Subagents and
+# background tasks often run there.
+_SCRATCH_RE = re.compile(r"^(?:/private)?/tmp/claude-\d+/([^/]+)")
+_ENCODED_CACHE: dict = {}
+
+
+def _encoded_dirs(dev_roots: list) -> dict:
+    """Encoded path -> real path, for every repo and orchestrator worktree we know."""
+    key = (tuple(dev_roots), tuple(WORKTREE_ROOTS))
+    if key not in _ENCODED_CACHE:
+        found = {}
+        for root in list(dev_roots) + list(WORKTREE_ROOTS):
+            found[re.sub(r"[/.]", "-", root)] = root
+            try:
+                names = os.listdir(root)
+            except OSError:
+                continue
+            for name in names:
+                full = os.path.join(root, name)
+                found[re.sub(r"[/.]", "-", full)] = full
+                if root in WORKTREE_ROOTS:
+                    try:
+                        for slug in os.listdir(full):
+                            found[re.sub(r"[/.]", "-", os.path.join(full, slug))] = os.path.join(full, slug)
+                    except OSError:
+                        pass
+        _ENCODED_CACHE[key] = found
+    return _ENCODED_CACHE[key]
+
+
 def normalize_cwd(cwd: str | None, dev_roots: list) -> str | None:
     """Map a recorded cwd to the real repo path it belongs to.
 
-    Claude/Codex/Grok launched by an orchestrator (Superconductor, Conductor)
-    run in worktrees checked out *outside* the repo tree
+    Claude/Codex/Grok launched by an orchestrator (T3 Code, Superconductor,
+    Conductor) run in worktrees checked out *outside* the repo tree
     (``<worktree_root>/<repo>/<slug>/…``), so their logged cwd would otherwise
     never match a repo scan. We collapse such a cwd to the real ``<repo>``
-    checkout. ``one-shot`` runs aren't tied to a repo, so they attribute to the
-    first dev root — counted in a dev-wide aggregate, owned by no single repo.
-    In-repo worktrees (``<repo>/.worktrees/…``) already sit under the repo, so
-    prefix matching catches them without remapping. Everything else is unchanged.
+    checkout. A worktree under no known root is traced through its ``.git`` file.
+    A Claude Code scratchpad folder is decoded back to its project. ``one-shot``
+    runs aren't tied to a repo, so they attribute to the first dev root — counted
+    in a dev-wide aggregate, owned by no single repo. In-repo worktrees
+    (``<repo>/.worktrees/…``) already sit under the repo, so prefix matching
+    catches them without remapping. Everything else is unchanged.
     """
     if not cwd:
         return cwd
@@ -259,9 +376,36 @@ def normalize_cwd(cwd: str | None, dev_roots: list) -> str | None:
             return dev_roots[0] if dev_roots else p
     for base in WORKTREE_ROOTS:
         if p.startswith(base + "/"):
-            repo = p[len(base) + 1:].split("/", 1)[0]
-            if repo:
-                return resolve_repo_dir(repo, dev_roots) or p
+            # While the worktree exists its .git file names the repo exactly.
+            main = main_checkout(p)
+            if main:
+                return main
+            # Once deleted, guess from its folder names: <root>/<repo>/<slug> for most
+            # tools, <root>/<id>/<repo> for some, and a trailing -<hash> on others.
+            parts = [re.sub(r"-[0-9a-f]{6,}$", "", x) for x in p[len(base) + 1:].split("/")[:2] if x]
+            for name in parts:
+                found = resolve_repo_dir(name, dev_roots)
+                if found and os.path.isdir(found):
+                    return found
+            if parts:
+                return resolve_repo_dir(parts[0], dev_roots) or p
+    m = _SCRATCH_RE.match(p)
+    if m:
+        known = _encoded_dirs(dev_roots)
+        enc = m.group(1)
+        # The longest known path whose encoding is the folder name, or its start.
+        hits = [k for k in known if enc == k or enc.startswith(k + "-")]
+        if hits:
+            return normalize_cwd(known[max(hits, key=len)], dev_roots)
+        return p
+    if not any(p == r or p.startswith(r.rstrip("/") + "/") for r in dev_roots):
+        main = main_checkout(p)
+        if main:
+            return main
+    # Nimbalyst: <project>_worktrees/<name> beside <project>.
+    m = re.match(r"^(.*)/([^/]+)_worktrees(?:/|$)", p)
+    if m and os.path.isdir(os.path.join(m.group(1), m.group(2))):
+        return os.path.join(m.group(1), m.group(2))
     return p
 
 
@@ -308,7 +452,8 @@ def resolve_unit(args) -> dict:
     if args.unit:
         units = load_units()
         if args.unit not in units:
-            sys.exit(f"Unknown unit '{args.unit}'. Defined: {', '.join(units) or '(none)'}. "
+            names = [u for u in units if not u.startswith("_")]  # "_comment" is a note, not a unit
+            sys.exit(f"Unknown unit '{args.unit}'. Defined: {', '.join(names) or '(none)'}. "
                      f"To see the setup run: python3 {os.path.join(SKILL_DIR, 'standup.py')} --check "
                      "(add --init to create a 'work' unit).")
         unit = units[args.unit]
@@ -340,8 +485,12 @@ def resolve_unit(args) -> dict:
     # Each group gets its own section in the report; repos in no group are "work".
     groups = {str(name): list(repos) for name, repos in (cfg.get("groups") or {}).items()
               if isinstance(repos, list) and repos}
-    # Let config extend the orchestrator worktree roots (Superconductor/Conductor).
+    # Let config replace the orchestrator worktree roots (T3 Code, Superconductor, Conductor).
     global WORKTREE_ROOTS, ONESHOT_ROOTS
+    for name, ids in (cfg.get("agents") or {}).items():
+        if isinstance(ids, dict):
+            AGENT_IDS[str(name)] = {k: [str(v) for v in ids.get(k) or []]
+                                    for k in ("authors", "branches", "logins")}
     if cfg.get("worktree_roots"):
         WORKTREE_ROOTS = [os.path.abspath(os.path.expanduser(r)) for r in cfg["worktree_roots"]]
     if cfg.get("oneshot_roots"):
@@ -354,7 +503,7 @@ def resolve_unit(args) -> dict:
             "authors": authors,
             "all_branches": all_branches, "all_authors": all_authors,
             "dev_roots": dev_roots, "personal": personal, "groups": groups,
-            "unit_is_personal": unit_is_personal}
+            "unit_is_personal": unit_is_personal, "github": cfg.get("github") is True}
 
 
 # ------------------------------- commits ----------------------------------- #
@@ -392,7 +541,7 @@ def discover_repos(root: str, max_depth: int = 3) -> list[str]:
 
 
 def _log_repo(repo: str, unit: dict, start: dt.date, end: dt.date) -> list[dict]:
-    fmt = "%h%x1f%ad%x1f%an%x1f%s"
+    fmt = "%h%x1f%ad%x1f%an%x1f%ae%x1f%s%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1e)"
     # "Every branch" means local and remote branches. Not --all: that also walks
     # refs/stash and tool-private refs (agent checkpoints), which are not commits
     # anyone made.
@@ -411,19 +560,46 @@ def _log_repo(repo: str, unit: dict, start: dt.date, end: dt.date) -> list[dict]
         f"--since={start.isoformat()} 00:00:00",
         f"--pretty=format:{fmt}", "--date=format-local:%Y-%m-%d %H:%M",
     ]
-    for who in unit.get("authors") or []:
-        cmd.append(f"--author={who}")
+    # Your commits, and commits an agent made on its own (git ORs the --author
+    # patterns). An agent's commit in a repo other people commit to may be
+    # theirs, so collect_commits() keeps those only in repos that are yours alone.
+    who = list(unit.get("authors") or [])
+    if who:
+        who += [a for ids in AGENT_IDS.values() for a in ids.get("authors") or []]
+    cmd += [f"--author={a}" for a in who]
     cmd += rev_args
     tag = os.path.basename(repo.rstrip("/"))
     commits = []
     for line in run_git(repo, *cmd).splitlines():
         if not line.strip():
             continue
-        h, d, a, s = (line.split("\x1f") + ["", "", "", ""])[:4]
+        h, d, a, e, s, co = (line.split("\x1f") + [""] * 6)[:6]
         if not start.isoformat() <= d[:10] <= end.isoformat():
             continue
-        commits.append({"hash": h, "date": d, "author": a, "subject": s, "repo": tag})
+        c = {"hash": h, "date": d, "author": a, "subject": s, "repo": tag}
+        # Which agent made it ("by_agent": it is the author) or helped (a co-author).
+        by = agent_named(f"{a} <{e}>")
+        helped = by or next(filter(None, (agent_named(x) for x in co.split("\x1e"))), None)
+        if helped:
+            c["agent"] = helped
+        if by:
+            c["by_agent"] = True
+        commits.append(c)
     return commits
+
+
+def _shared_repo(repo: str, unit: dict, start: dt.date) -> bool:
+    """True when someone other than you and your agents committed here in the
+    90 days before `start`, so an agent's commit could be theirs."""
+    since = (start - dt.timedelta(days=90)).isoformat()
+    mine = [a.lower() for a in unit.get("authors") or []]
+    for line in run_git(repo, "log", "--branches", "--remotes", f"--since={since}",
+                        "--pretty=format:%an <%ae>").splitlines():
+        low = line.lower()
+        if not line or any(m in low for m in mine) or agent_named(line) or "[bot]" in low:
+            continue
+        return True
+    return False
 
 
 def dedupe_commits(commits: list[dict]) -> list[dict]:
@@ -456,6 +632,9 @@ def collect_commits(unit: dict, start: dt.date, end: dt.date) -> tuple[list, lis
     personal: list[dict] = []
     for repo in repos:
         commits = _log_repo(repo, unit, start, end)
+        if unit.get("authors") and any(c.get("by_agent") for c in commits) \
+                and _shared_repo(repo, unit, start):
+            commits = [c for c in commits if not c.get("by_agent")]
         if (not unit["unit_is_personal"]
                 and is_personal(normalize_cwd(repo, unit["dev_roots"]),
                                 unit["personal"], unit["dev_roots"])):
@@ -466,6 +645,255 @@ def collect_commits(unit: dict, start: dt.date, end: dt.date) -> tuple[list, lis
                 commits = [{**c, "group": group} for c in commits]
             work.extend(commits)
     return dedupe_commits(work), dedupe_commits(personal)
+
+
+# ------------------------- cloud agents, via GitHub ------------------------- #
+
+# Off unless config.json says {"github": true}. Cloud agents (Codex, Claude on
+# the web, Cursor's background agents, Copilot, Jules, a bot on a server) leave
+# no session on this machine; their pull requests are how their work shows.
+# One request through the user's own `gh`, carrying only the window's first day.
+_PRS_QUERY = """query($q: String!, $after: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest {
+      number title url state createdAt mergedAt headRefName
+      author { login }
+      repository { name nameWithOwner }
+    } }
+  }
+}"""
+
+
+def agent_of_pr(branch: str, login: str) -> str | None:
+    for name, ids in AGENT_IDS.items():
+        if any(branch.startswith(b) for b in ids.get("branches") or []):
+            return name
+        if any(login.lower().startswith(x.lower()) for x in ids.get("logins") or []):
+            return name
+    return None
+
+
+def _github_slugs(path: str) -> set:
+    """owner/name of each GitHub remote of the repo at `path`."""
+    slugs = set()
+    for url in run_git(path, "remote", "-v").split():
+        m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?$", url)
+        if m:
+            slugs.add(m.group(1).lower())
+    return slugs
+
+
+def collect_agent_prs(unit: dict, start: dt.date, end: dt.date) -> tuple[list, str | None]:
+    """(pull requests an agent opened, error). Those that involve you, opened or
+    merged in the window. A unit that is one repo keeps that repo's only."""
+    gh = shutil.which("gh")
+    if not gh:
+        return [], "the GitHub CLI (gh) is not installed"
+    only = _github_slugs(unit["path"]) if is_git_repo(unit["path"]) else None
+    q = f"is:pr involves:@me updated:>={start.isoformat()}"
+    prs, after = [], None
+    for _ in range(10):
+        cmd = [gh, "api", "graphql", "-f", f"query={_PRS_QUERY}", "-f", f"q={q}"]
+        if after:
+            cmd += ["-f", f"after={after}"]
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        except Exception as exc:
+            return prs, str(exc)
+        if out.returncode != 0:
+            return prs, (out.stderr.strip().splitlines() or ["gh failed"])[-1]
+        try:
+            page = json.loads(out.stdout)["data"]["search"]
+        except Exception:
+            return prs, "gh returned something that is not a search result"
+        for n in page.get("nodes") or []:
+            if not n:
+                continue
+            slug = (n.get("repository") or {}).get("nameWithOwner", "")
+            if only is not None and slug.lower() not in only:
+                continue
+            agent = agent_of_pr(n.get("headRefName") or "", (n.get("author") or {}).get("login") or "")
+            opened = parse_local_date(n.get("createdAt"))
+            merged = parse_local_date(n.get("mergedAt"))
+            if not agent or not any(d and start <= d <= end for d in (opened, merged)):
+                continue
+            row = {"repo": slug, "number": n["number"], "title": n["title"], "url": n["url"],
+                   "agent": agent, "state": n["state"].lower(), "opened": opened.isoformat(),
+                   "merged": merged.isoformat() if merged else None}
+            name = (n.get("repository") or {}).get("name", "")
+            if not unit["unit_is_personal"] and name in unit["personal"]:
+                row["personal"] = True
+            prs.append(row)
+        info = page.get("pageInfo") or {}
+        if not info.get("hasNextPage"):
+            break
+        after = info.get("endCursor")
+    prs.sort(key=lambda p: p.get("merged") or p["opened"])
+    return prs, None
+
+
+# ------------------------------ hour by hour ------------------------------- #
+
+HOUR_GAP = 3  # minutes: events closer than this in one session count as continuous work
+
+
+def _local_time(ts) -> dt.datetime | None:
+    """A log timestamp (ISO text or epoch milliseconds) as naive local time."""
+    try:
+        if isinstance(ts, (int, float)):
+            return dt.datetime.fromtimestamp(ts / 1000)
+        return dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def collect_hours(unit: dict, start: dt.date, end: dt.date, commits: list,
+                  codex: bool = True) -> dict:
+    """The report's hour-by-hour map, for the report view. One cell per local
+    date, hour and project:
+      asks     the user's messages to an agent
+      agent    agent-minutes: minutes an agent was working, summed over
+               sessions, so three agents busy for the same 20 minutes give 60
+      out      output tokens the agents wrote
+      commits  the user's commits
+    Read from Claude Code (with subagents) and Codex. Personal projects are
+    left out, as in the totals."""
+    cells: dict = {}
+
+    def cell(t: dt.datetime, proj: str) -> dict:
+        return cells.setdefault((t.date().isoformat(), t.hour, proj),
+                                {"asks": 0, "agent": 0, "out": 0, "commits": 0})
+
+    def wanted(ncwd):
+        return bool(ncwd) and path_matches(ncwd, unit["path"]) \
+            and not is_personal(ncwd, unit["personal"], unit["dev_roots"])
+
+    def project(ncwd) -> str | None:
+        repo = repo_of(ncwd, unit["dev_roots"]) or ncwd or ""
+        return os.path.basename(repo.rstrip("/")) or None
+
+    def busy(stamps: list, proj: str) -> None:
+        minutes = set()
+        stamps.sort()
+        for a, b in zip(stamps, stamps[1:] + [None]):
+            m = a.replace(second=0, microsecond=0)
+            minutes.add(m)
+            if b and (b - a).total_seconds() <= HOUR_GAP * 60:
+                last = b.replace(second=0, microsecond=0)
+                while m < last:
+                    m += dt.timedelta(minutes=1)
+                    minutes.add(m)
+        for m in minutes:
+            if start <= m.date() <= end:
+                cell(m, proj)["agent"] += 1
+
+    def lines(path: str):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    try:
+                        yield json.loads(line)
+                    except ValueError:
+                        continue
+        except OSError:
+            return
+
+    # Claude Code and its subagents.
+    seen_ask, seen_reply = set(), set()
+    for path in glob.glob(os.path.join(PROJECTS_DIR, "**", "*.jsonl"), recursive=True):
+        if not changed_since(path, start):
+            continue
+        stamps, proj = [], None
+        for o in lines(path):
+            msg = o.get("message")
+            if not isinstance(msg, dict):
+                continue
+            t = _local_time(o.get("timestamp"))
+            if not t or not (start - dt.timedelta(days=1) <= t.date() <= end):
+                continue
+            ncwd = normalize_cwd(o.get("cwd"), unit["dev_roots"])
+            if not wanted(ncwd):
+                continue
+            proj = project(ncwd)
+            if not proj:
+                continue
+            content = msg.get("content")
+            if o.get("type") == "user" and not o.get("isSidechain") \
+                    and not o.get("isMeta") and not o.get("isCompactSummary"):
+                if isinstance(content, list) and any(
+                        isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+                    stamps.append(t)
+                    continue
+                if isinstance(content, list):
+                    content = " ".join(b.get("text", "") for b in content
+                                       if isinstance(b, dict) and b.get("type") == "text")
+                ask = clean_ask(content)
+                key = (o.get("timestamp"), ask)
+                if ask and not is_standup_ask(ask) and key not in seen_ask and start <= t.date() <= end:
+                    seen_ask.add(key)
+                    cell(t, proj)["asks"] += 1
+            elif o.get("type") == "assistant":
+                stamps.append(t)
+                key = (msg.get("id"), o.get("requestId"))
+                if key != (None, None) and key not in seen_reply and start <= t.date() <= end:
+                    seen_reply.add(key)
+                    cell(t, proj)["out"] += (msg.get("usage") or {}).get("output_tokens") or 0
+        if stamps and proj:
+            busy(stamps, proj)
+
+    # Codex rollouts: asks, token deltas and event times.
+    for root in ("sessions", "archived_sessions") if codex else ():
+        for path in glob.glob(os.path.join(CODEX_DIR, root, "**", "rollout-*.jsonl"), recursive=True):
+            if not changed_since(path, start):
+                continue
+            stamps, proj, ncwd = [], None, None
+            for o in lines(path):
+                p = o.get("payload") or {}
+                if not isinstance(p, dict):
+                    continue
+                if p.get("cwd"):
+                    ncwd = normalize_cwd(p["cwd"], unit["dev_roots"])
+                if not wanted(ncwd):
+                    continue
+                proj = project(ncwd)
+                t = _local_time(o.get("timestamp"))
+                if not t or not proj:
+                    continue
+                kind = p.get("type")
+                if kind == "user_message":
+                    ask = clean_ask(p.get("message"))
+                    if ask and not is_standup_ask(ask) and start <= t.date() <= end:
+                        cell(t, proj)["asks"] += 1
+                elif kind == "token_count":
+                    last = (p.get("info") or {}).get("last_token_usage") or {}
+                    if start <= t.date() <= end:
+                        cell(t, proj)["out"] += last.get("output_tokens") or 0
+                    stamps.append(t)
+                elif o.get("type") in ("response_item", "event_msg"):
+                    stamps.append(t)
+            if stamps and proj:
+                busy(stamps, proj)
+
+    # Commits, at the minute they landed (git already gives local time).
+    for c in commits:
+        try:
+            t = dt.datetime.strptime(c.get("date", "")[:16], "%Y-%m-%d %H:%M")
+        except ValueError:
+            continue
+        cell(t, c.get("repo") or "?")["commits"] += 1
+
+    return {"cells": [{"date": d, "hour": h, "project": p, **v}
+                      for (d, h, p), v in sorted(cells.items())]}
+
+
+def add_agent_prs(report: dict, unit: dict, start: dt.date, end: dt.date) -> None:
+    """Adds "agent_prs" (and "agent_prs_error") when GitHub is turned on."""
+    if not unit.get("github"):
+        return
+    report["agent_prs"], error = collect_agent_prs(unit, start, end)
+    if error:
+        report["agent_prs_error"] = error
 
 
 # -------------------------------- tokens ----------------------------------- #
@@ -646,24 +1074,114 @@ def repo_of(ncwd: str | None, dev_roots: list) -> str | None:
     return None
 
 
+# Files a build, a package manager or a type checker writes on its own. They say
+# nothing about the work, so they never count as a change.
+_GENERATED_DIRS = {"dist", ".astro", ".next", "node_modules", "__pycache__"}
+_LOCKFILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
+              "Cargo.lock", "poetry.lock", "uv.lock", "Gemfile.lock", "composer.lock"}
+# One `git status --porcelain -z` entry: two status letters, a space, the path.
+# run_git strips the output, which can eat the first entry's leading space.
+_PORCELAIN = re.compile(r"^([ MTADRCU?!]{1,2}) (.+)$", re.S)
+
+
+def is_generated(path: str) -> bool:
+    parts = path.rstrip("/").split("/")
+    name = parts[-1]
+    return (any(p in _GENERATED_DIRS for p in parts[:-1])
+            or name in _LOCKFILES or name.endswith(".tsbuildinfo"))
+
+
+def worktree_changes(repo: str, start: dt.date, end: dt.date) -> tuple[list, int]:
+    """(uncommitted paths, how many of them were last written in the window).
+
+    Generated files are left out of both. A deleted file has no time, so it is
+    listed but never counted as written in the window."""
+    # --no-optional-locks: look, never refresh the repo's index.
+    out = run_git(repo, "--no-optional-locks", "status", "--porcelain", "-z",
+                  "--untracked-files=all")
+    lo = dt.datetime.combine(start, dt.time.min).timestamp()
+    hi = dt.datetime.combine(end + dt.timedelta(days=1), dt.time.min).timestamp()
+    changed: list = []
+    touched = 0
+    entries = iter(out.split("\0"))
+    for entry in entries:
+        m = _PORCELAIN.match(entry)
+        if not m:
+            continue
+        xy, path = m.groups()
+        if "R" in xy or "C" in xy:
+            next(entries, None)  # a rename or copy is followed by its old path
+        if is_generated(path):
+            continue
+        changed.append(path)
+        try:
+            if lo <= os.path.getmtime(os.path.join(repo, path)) < hi:
+                touched += 1
+        except OSError:
+            pass
+    return changed, touched
+
+
+def repo_changes(repo: str, start: dt.date, end: dt.date) -> tuple[str, list, int]:
+    """(main folder, changed, touched): worktree_changes() summed over the repo's
+    main folder and every worktree linked to it. Agent apps (T3 Code, Conductor)
+    often work in a worktree outside the code folder, and that is where the
+    day's uncommitted work sits."""
+    changed: list = []
+    touched = 0
+    folders = [line[len("worktree "):] for line in
+               run_git(repo, "worktree", "list", "--porcelain").splitlines()
+               if line.startswith("worktree ")] or [repo]
+    for folder in folders:
+        if not os.path.isdir(folder):
+            continue  # a worktree that was deleted without `git worktree remove`
+        c, t = worktree_changes(folder, start, end)
+        changed += [p for p in c if p not in changed]
+        touched += t
+    return folders[0], changed, touched
+
+
 def summarize_activity(unit: dict, commits: list, personal_commits: list,
                        start: dt.date, end: dt.date) -> list[dict]:
-    """Projects with Claude Code sessions in the window, next to what git shows.
+    """Projects worked on in the window, next to what git shows.
 
     A day's work is not always a commit: a project can have a hundred agent turns
     and only uncommitted files, or commits made under another identity. Those
     would be missing from a commits-only report, so each one is listed with the
     reason. Each row carries the same `personal` flag and `group` name the rest
-    of the report uses, so it can be kept in its own section. Only Claude Code
-    records where a session ran in enough detail for this list. Busiest first.
+    of the report uses, so it can be kept in its own section.
+
+    Two sources. Projects with Claude Code sessions come first, busiest first:
+    only Claude Code records where a session ran in enough detail for this.
+    Then every repo in the unit with uncommitted files written in the window, in
+    its own folder or a linked worktree (`source: "worktree"`, `turns: 0`), so a day with no commits and no readable
+    sessions still shows the work. A file's time is a proxy: it says the file
+    changed, not why.
     """
     counted: dict = {}
     for c in list(commits) + list(personal_commits):
         counted[c.get("repo")] = counted.get(c.get("repo"), 0) + 1
+    found = sorted(ACTIVITY.items(), key=lambda kv: -kv[1])
+    names = {os.path.basename(repo) for repo in ACTIVITY}
+    for repo in discover_repos(unit["path"]):
+        if os.path.basename(repo) not in names:
+            found.append((repo, 0))
     rows = []
-    for repo, turns in sorted(ACTIVITY.items(), key=lambda kv: -kv[1]):
+    for repo, turns in found:
+        if not turns:
+            main, changed, touched = repo_changes(repo, start, end)
+            if os.path.basename(main) in names:
+                continue  # a linked worktree of a repo already listed
+            names.add(os.path.basename(main))
+            if not touched:
+                continue
+            repo = main
+        elif is_git_repo(repo):
+            _, changed, _ = repo_changes(repo, start, end)
         name = os.path.basename(repo)
         row = {"repo": name, "turns": turns, "commits": counted.get(name, 0)}
+        if not turns:
+            row.update(source="worktree", touched_in_window=touched)
         if not unit["unit_is_personal"] and is_personal(repo, unit["personal"], unit["dev_roots"]):
             row["personal"] = True
         group = group_of(repo, unit)
@@ -672,11 +1190,9 @@ def summarize_activity(unit: dict, commits: list, personal_commits: list,
         if not is_git_repo(repo):
             row["not_a_git_repo"] = True
         else:
-            # --no-optional-locks: look, never refresh the repo's index.
-            status = run_git(repo, "--no-optional-locks", "status", "--porcelain").splitlines()
-            row["uncommitted_files"] = len(status)
+            row["uncommitted_files"] = len(changed)
             # A sample of what changed, so work with no commit can still be described.
-            row["changed"] = [line[2:].strip() for line in status[:15]]
+            row["changed"] = changed[:15]
             if not row["commits"] and not unit["all_authors"]:
                 others: dict = {}
                 log = run_git(repo, "log", "--branches", "--remotes",
@@ -706,7 +1222,9 @@ def render_activity(lines: list, report: dict) -> None:
         else:
             why = f"{r.get('uncommitted_files', 0)} uncommitted files, no commits"
         tag = "(personal) " if r.get("personal") else f"({r['group']}) " if r.get("group") else ""
-        lines.append(f"  {tag + r['repo']:<28} {r['turns']:>5} Claude Code turns   {why}")
+        source = f"{r['turns']:>5} Claude Code turns" if r["turns"] else \
+            f"{r.get('touched_in_window', 0):>5} files edited     "
+        lines.append(f"  {tag + r['repo']:<28} {source}   {why}")
 
 
 # ------------------------ what the sessions were about ---------------------- #
@@ -1668,14 +2186,38 @@ def sources_note(report: dict) -> str:
     # Worktree normalization always runs (incl. for Claude Code), so orchestrator
     # worktree usage is folded into every report regardless of the Codex/Grok flags.
     return ("incl. subagents + workflows" + "".join(" + " + e for e in extra)
-            + " (incl. Superconductor/Conductor worktrees)")
+            + " (incl. orchestrator worktrees)")
 
 
 def render_commit(c: dict) -> str:
     repo = f"[{c['repo']}] " if c.get("repo") else ""
     if c.get("group"):
         repo = f"({c['group']}) {repo}"
-    return f"  {c['date']}  {c['hash']}  {repo}{c['subject']}"
+    by = f"  [by {c['agent']}]" if c.get("by_agent") else ""
+    return f"  {c['date']}  {c['hash']}  {repo}{c['subject']}{by}"
+
+
+def commits_header(commits: list) -> str:
+    """The commits heading, e.g. COMMITS (24, 3 by an agent, 18 with one)."""
+    by = sum(1 for c in commits if c.get("by_agent"))
+    helped = sum(1 for c in commits if c.get("agent") and not c.get("by_agent"))
+    extra = "".join(f", {n} {what}" for n, what in ((by, "by an agent"), (helped, "with one")) if n)
+    return f"COMMITS ({len(commits)}{extra})"
+
+
+def render_agent_prs(lines: list, report: dict) -> None:
+    if "agent_prs" not in report:
+        return
+    prs = report["agent_prs"]
+    lines.append(f"\nPULL REQUESTS BY AGENTS, from GitHub ({len(prs)})")
+    if report.get("agent_prs_error"):
+        lines.append(f"  could not read GitHub: {report['agent_prs_error']}")
+    for p in prs:
+        when = p.get("merged") or p["opened"]
+        tag = "(personal) " if p.get("personal") else ""
+        lines.append(f"  {when}  {p['agent']:<8} {p['state']:<6} {tag}{p['repo']}#{p['number']}  {p['title']}")
+    if not prs and not report.get("agent_prs_error"):
+        lines.append("  (none in window)")
 
 
 def render_token_block(lines: list, tk: dict, header: str, note: str) -> None:
@@ -1748,12 +2290,13 @@ def render_text(report: dict) -> str:
     lines.append("=" * 64)
 
     commits = report["commits"]
-    lines.append(f"\nCOMMITS ({len(commits)})")
+    lines.append("\n" + commits_header(commits))
     for c in commits:
         lines.append(render_commit(c))
     if not commits:
         lines.append("  (none in window)")
 
+    render_agent_prs(lines, report)
     render_token_block(lines, report["tokens"], "TOKENS", sources_note(report))
     render_activity(lines, report)
     render_worked_on(lines, report)
@@ -1771,6 +2314,22 @@ def _newest(paths: list) -> str | None:
     """ISO date of the most recently changed file among `paths`, if any exist."""
     stamps = [os.path.getmtime(p) for p in paths if os.path.exists(p)]
     return dt.date.fromtimestamp(max(stamps)).isoformat() if stamps else None
+
+
+def _antigravity_newest() -> str | None:
+    """The day of Antigravity's newest conversation. The app rewrites its index
+    file whenever it opens, so the file's own time says nothing about sessions."""
+    db = _ro_db(ANTIGRAVITY_DB)
+    if db is None:
+        return None
+    try:
+        newest = db.execute("select max(last_modified_time) from conversation_summaries").fetchone()[0]
+    except Exception:
+        return _newest([ANTIGRAVITY_DB])
+    finally:
+        db.close()
+    d = parse_local_date((newest or "").replace(" ", "T", 1))
+    return d.isoformat() if d else None
 
 
 def _grok_has_usage() -> bool:
@@ -1795,10 +2354,11 @@ def detect_agents() -> list[dict]:
         ("Gemini CLI", "tokens", files(GEMINI_DIR, "tmp", "*", "chats", "*.json")),
         ("opencode", "tokens", [OPENCODE_DB]),
         ("Cursor", "sessions only", [CURSOR_DB, CURSOR_DB_LINUX]),
-        ("Antigravity", "sessions only", [ANTIGRAVITY_DB]),
     ]
-    return [{"agent": name, "reads": reads, "last_data": _newest(paths)}
-            for name, reads, paths in rows]
+    found = [{"agent": name, "reads": reads, "last_data": _newest(paths)}
+             for name, reads, paths in rows]
+    found.append({"agent": "Antigravity", "reads": "sessions only", "last_data": _antigravity_newest()})
+    return found
 
 
 def check_setup() -> dict:
@@ -1827,7 +2387,7 @@ def check_setup() -> dict:
     for a in agents:
         if a["last_data"] and a["last_data"] < cutoff:
             a["stale"] = True
-    return {"config_dir": CONFIG_DIR, "files": files, "dev_roots": roots,
+    return {"config_dir": CONFIG_DIR, "github": cfg.get("github") is True, "files": files, "dev_roots": roots,
             "author": email, "units": sorted(k for k in load_units() if not k.startswith("_")),
             "voice": cfg.get("voice"), "agents": agents, "problems": problems,
             "ready": all(files[n] for n in ("config.json", "units.json")) and not problems}
@@ -1842,6 +2402,8 @@ def render_check(c: dict) -> str:
     for r in c["dev_roots"]:
         lines.append(f"    {r['path']}  " + (f"{r['repos']} repos" if r["exists"] else "does not exist"))
     lines.append(f"  units:         {', '.join(c['units']) or '(none)'}")
+    lines.append("  github:        " + ("on: lists agents' pull requests" if c.get("github")
+                                     else 'off. "github": true in config.json lists agents\' pull requests'))
     lines.append("  agents:")
     for a in c["agents"]:
         state = (f"last data {a['last_data']}" + (" (over 30 days old)" if a.get("stale") else "")
@@ -1967,10 +2529,12 @@ def main() -> None:
     }
     report["worked_on"], report["worked_on_trimmed"] = collect_worked_on(
         unit, start, end, worked_on_agents(args))
+    add_agent_prs(report, unit, start, end)
     if by_group:
         report["by_group"] = by_group
 
     if args.json:
+        report["hours"] = collect_hours(unit, start, end, commits, includes_codex)
         print(json.dumps(report, indent=2))
     else:
         print(render_text(report))
