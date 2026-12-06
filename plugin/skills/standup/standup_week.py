@@ -65,6 +65,7 @@ try:
         worked_on_agents,
         render_worked_on,
         render_activity,
+        collect_hours,
     )
 except Exception as exc:  # pragma: no cover - import guard
     sys.exit(
@@ -285,6 +286,7 @@ def main() -> None:
         report["by_group"] = by_group
 
     if args.json:
+        report["hours"] = collect_hours(unit, start, end, commits, includes_codex)
         print(json.dumps(report, indent=2))
     else:
         print(render_text(report))

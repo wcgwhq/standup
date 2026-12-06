@@ -18,9 +18,12 @@ Three tools:
 Two prompts, so a host can offer Standup in a menu: `standup` (period, unit
 and voice, each with completions) and `setup`.
 
-One interactive view (MCP Apps, `ui://standup/report.html`): hosts that
-render MCP Apps show standup_report's result as a report with charts; every
-other host gets the same JSON as text.
+One interactive view (MCP Apps, `ui://standup/report.html`), put together
+from app/ when a host asks for it: hosts that render MCP Apps show
+standup_report's result as report cards (a poster, the update, an hour-by-hour
+map and a receipt), and its nav asks this server for other periods. The view
+gets the whole report as structuredContent; the text the agent reads leaves out
+the hour-by-hour map, which only the view draws.
 
 MCP over stdio: one JSON-RPC message per line. Python 3.9, no packages, no
 network. It runs the scripts as they are, so the report is the same one a
@@ -30,6 +33,7 @@ writes a file outside ~/.claude/standup or opens a browser.
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import json
 import os
@@ -59,7 +63,14 @@ PROTOCOL = "2025-06-18"
 
 APP_URI = "ui://standup/report.html"
 APP_MIME = "text/html;profile=mcp-app"
-APP_FILE = os.path.join(HERE, "report_app.html")
+APP_DIR = os.path.join(HERE, "app")
+APP_FONTS = [  # (file, weight, extra descriptors)
+    ("bricolage-grotesque-latin-standard-normal.woff2", "200 800", "font-stretch:75% 100%;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;"),
+    ("bricolage-grotesque-latin-ext-wght-normal.woff2", "200 800", "unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;"),
+    ("jetbrains-mono-latin-400-normal.woff2", "400", ""),
+    ("jetbrains-mono-latin-700-normal.woff2", "700", ""),
+]
+VOICES = ["plain", "pirate", "genz", "corporate", "oneliner", "observational"]
 
 TOOLS = [
     {
@@ -97,7 +108,11 @@ TOOLS = [
             "In a week or month report, by_day holds each day's commit count; "
             "the commits themselves, with their dates, are in commits. "
             "settings holds the user's style.md (follow it as the skill says), "
-            "their default voice, and the text of their own voices."),
+            "their default voice, and the text of their own voices. Hosts that "
+            "show the report view: once the update is written, call again with "
+            "the same period and args and set update to the texts by voice "
+            "(plain, pirate, genz, corporate, one-liner, observational), so the "
+            "view shows them."),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -105,6 +120,9 @@ TOOLS = [
                            "description": "'day' runs standup.py, 'week' runs standup_week.py. Default 'day'."},
                 "args": {"type": "array", "items": {"type": "string"},
                          "description": "Flags for the script, as separate items."},
+                "update": {"type": "object", "additionalProperties": {"type": "string"},
+                           "description": "The written update by voice, for the report view, e.g. "
+                                          "{\"plain\": \"...\", \"pirate\": \"...\"}."},
             },
             "additionalProperties": False,
         },
@@ -336,34 +354,55 @@ def plugin_version() -> str:
         return "0"
 
 
-def call_tool(name: str, arguments: dict) -> tuple[bool, str]:
+def voice_texts(update) -> dict:
+    """The update's texts keyed the way the view names voices ("one-liner" is "oneliner")."""
+    if not isinstance(update, dict):
+        return {}
+    out = {}
+    for key, text in update.items():
+        voice = re.sub(r"[^a-z]", "", str(key).lower())
+        if voice in VOICES and isinstance(text, str) and text.strip():
+            out[voice] = text.strip()
+    return out
+
+
+def call_tool(name: str, arguments: dict) -> tuple[bool, str, dict | None]:
+    """(ok, the text the agent reads, the report for the view or None)."""
     if name == "standup_check":
         ok, out = run(SCRIPTS["day"], ["--init"] if arguments.get("init") else ["--check"])
-        return ok, host_line() + "\n\n" + out
+        return ok, host_line() + "\n\n" + out, None
     if name == "standup_report":
         period = arguments.get("period") or "day"
         if period not in SCRIPTS:
-            return False, "period must be 'day' or 'week'."
+            return False, "period must be 'day' or 'week'.", None
         args = arguments.get("args") or []
         if not isinstance(args, list):
-            return False, "args must be a list of strings."
+            return False, "args must be a list of strings.", None
         args = [a for a in args if a != "--json"]  # the report is always JSON
         problem = check_args(period, args)
         if problem:
-            return False, problem
+            return False, problem, None
         args, note = scope_args(args)
         if args is None:
-            return False, note
+            return False, note, None
         ok, out = run(SCRIPTS[period], [*args, "--json"])
-        if ok:
-            try:
-                out = json.dumps(compact_report(json.loads(out)), separators=(",", ":"), ensure_ascii=False)
-            except ValueError:
-                pass
-        return ok, (note + "\n" + out) if note and ok else out
+        if not ok:
+            return False, out, None
+        try:
+            report = compact_report(json.loads(out))
+        except ValueError:
+            return True, out, None
+        # The agent reads the report without the hour-by-hour map; the view gets all of it.
+        text = json.dumps({k: v for k, v in report.items() if k != "hours"}, separators=(",", ":"), ensure_ascii=False)
+        updates = voice_texts(arguments.get("update"))
+        if updates:
+            report["updates"] = updates
+            note = (note + "\n" if note else "") + f"The view shows the update in {len(updates)} voice{'s' if len(updates) != 1 else ''}."
+        return True, (note + "\n" + text) if note else text, report
     if name == "standup_remember":
-        return remember(arguments.get("add"), arguments.get("replaces"), arguments.get("forget"))
-    return False, f"Unknown tool {name!r}."
+        ok, text = remember(arguments.get("add"), arguments.get("replaces"), arguments.get("forget"))
+        return ok, text, None
+    return False, f"Unknown tool {name!r}.", None
 
 
 def units() -> list:
@@ -416,11 +455,31 @@ def complete(ref: dict, argument: dict) -> list:
     return starts + [o for o in found if typed in o.lower() and o not in starts]
 
 
+def app_html() -> str:
+    """The view as one file: app/index.html with its fonts, styles and scripts put in."""
+    def read(name: str) -> str:
+        with open(os.path.join(APP_DIR, name), encoding="utf-8") as f:
+            return f.read()
+
+    faces = []
+    for name, weight, extra in APP_FONTS:
+        family = "JetBrains Mono" if name.startswith("jetbrains") else "Bricolage Grotesque"
+        with open(os.path.join(APP_DIR, "fonts", name), "rb") as f:
+            data = base64.b64encode(f.read()).decode("ascii")
+        faces.append(f"@font-face{{font-family:'{family}';font-style:normal;font-display:block;"
+                     f"font-weight:{weight};src:url(data:font/woff2;base64,{data}) format('woff2');{extra}}}")
+    slots = {"/*FONTS*/": "\n".join(faces), "/*CSS*/": read("view.css"), "/*GSAP*/": read("gsap.min.js"),
+             "/*JS*/": read("voices.js") + "\n" + read("view.js") + "\n" + read("bridge.js")}
+    html = read("index.html")
+    for slot, text in slots.items():
+        html = html.replace(slot, text.replace("</script", "<\\/script"), 1)
+    return html
+
+
 def read_resource(uri: str) -> dict | None:
     if uri != APP_URI:
         return None
-    with open(APP_FILE, encoding="utf-8") as f:
-        html = f.read()
+    html = app_html()
     return {"contents": [{"uri": APP_URI, "mimeType": APP_MIME, "text": html}]}
 
 
@@ -462,10 +521,12 @@ def handle(msg: dict) -> dict | None:
     elif method == "tools/call":
         params = msg.get("params") or {}
         try:
-            ok, text = call_tool(params.get("name"), params.get("arguments") or {})
+            ok, text, view = call_tool(params.get("name"), params.get("arguments") or {})
         except Exception as exc:  # report it to the agent, keep the server up
-            ok, text = False, f"{type(exc).__name__}: {exc}"
+            ok, text, view = False, f"{type(exc).__name__}: {exc}", None
         result = {"content": [{"type": "text", "text": text}], "isError": not ok}
+        if view is not None:
+            result["structuredContent"] = view
     else:
         return {"jsonrpc": "2.0", "id": mid,
                 "error": {"code": -32601, "message": f"Method not found: {method}"}}

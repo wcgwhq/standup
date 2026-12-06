@@ -733,6 +733,160 @@ def collect_agent_prs(unit: dict, start: dt.date, end: dt.date) -> tuple[list, s
     return prs, None
 
 
+# ------------------------------ hour by hour ------------------------------- #
+
+HOUR_GAP = 3  # minutes: events closer than this in one session count as continuous work
+
+
+def _local_time(ts) -> dt.datetime | None:
+    """A log timestamp (ISO text or epoch milliseconds) as naive local time."""
+    try:
+        if isinstance(ts, (int, float)):
+            return dt.datetime.fromtimestamp(ts / 1000)
+        return dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def collect_hours(unit: dict, start: dt.date, end: dt.date, commits: list,
+                  codex: bool = True) -> dict:
+    """The report's hour-by-hour map, for the report view. One cell per local
+    date, hour and project:
+      asks     the user's messages to an agent
+      agent    agent-minutes: minutes an agent was working, summed over
+               sessions, so three agents busy for the same 20 minutes give 60
+      out      output tokens the agents wrote
+      commits  the user's commits
+    Read from Claude Code (with subagents) and Codex. Personal projects are
+    left out, as in the totals."""
+    cells: dict = {}
+
+    def cell(t: dt.datetime, proj: str) -> dict:
+        return cells.setdefault((t.date().isoformat(), t.hour, proj),
+                                {"asks": 0, "agent": 0, "out": 0, "commits": 0})
+
+    def wanted(ncwd):
+        return bool(ncwd) and path_matches(ncwd, unit["path"]) \
+            and not is_personal(ncwd, unit["personal"], unit["dev_roots"])
+
+    def project(ncwd) -> str | None:
+        repo = repo_of(ncwd, unit["dev_roots"]) or ncwd or ""
+        return os.path.basename(repo.rstrip("/")) or None
+
+    def busy(stamps: list, proj: str) -> None:
+        minutes = set()
+        stamps.sort()
+        for a, b in zip(stamps, stamps[1:] + [None]):
+            m = a.replace(second=0, microsecond=0)
+            minutes.add(m)
+            if b and (b - a).total_seconds() <= HOUR_GAP * 60:
+                last = b.replace(second=0, microsecond=0)
+                while m < last:
+                    m += dt.timedelta(minutes=1)
+                    minutes.add(m)
+        for m in minutes:
+            if start <= m.date() <= end:
+                cell(m, proj)["agent"] += 1
+
+    def lines(path: str):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    try:
+                        yield json.loads(line)
+                    except ValueError:
+                        continue
+        except OSError:
+            return
+
+    # Claude Code and its subagents.
+    seen_ask, seen_reply = set(), set()
+    for path in glob.glob(os.path.join(PROJECTS_DIR, "**", "*.jsonl"), recursive=True):
+        if not changed_since(path, start):
+            continue
+        stamps, proj = [], None
+        for o in lines(path):
+            msg = o.get("message")
+            if not isinstance(msg, dict):
+                continue
+            t = _local_time(o.get("timestamp"))
+            if not t or not (start - dt.timedelta(days=1) <= t.date() <= end):
+                continue
+            ncwd = normalize_cwd(o.get("cwd"), unit["dev_roots"])
+            if not wanted(ncwd):
+                continue
+            proj = project(ncwd)
+            if not proj:
+                continue
+            content = msg.get("content")
+            if o.get("type") == "user" and not o.get("isSidechain") \
+                    and not o.get("isMeta") and not o.get("isCompactSummary"):
+                if isinstance(content, list) and any(
+                        isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+                    stamps.append(t)
+                    continue
+                if isinstance(content, list):
+                    content = " ".join(b.get("text", "") for b in content
+                                       if isinstance(b, dict) and b.get("type") == "text")
+                ask = clean_ask(content)
+                key = (o.get("timestamp"), ask)
+                if ask and not is_standup_ask(ask) and key not in seen_ask and start <= t.date() <= end:
+                    seen_ask.add(key)
+                    cell(t, proj)["asks"] += 1
+            elif o.get("type") == "assistant":
+                stamps.append(t)
+                key = (msg.get("id"), o.get("requestId"))
+                if key != (None, None) and key not in seen_reply and start <= t.date() <= end:
+                    seen_reply.add(key)
+                    cell(t, proj)["out"] += (msg.get("usage") or {}).get("output_tokens") or 0
+        if stamps and proj:
+            busy(stamps, proj)
+
+    # Codex rollouts: asks, token deltas and event times.
+    for root in ("sessions", "archived_sessions") if codex else ():
+        for path in glob.glob(os.path.join(CODEX_DIR, root, "**", "rollout-*.jsonl"), recursive=True):
+            if not changed_since(path, start):
+                continue
+            stamps, proj, ncwd = [], None, None
+            for o in lines(path):
+                p = o.get("payload") or {}
+                if not isinstance(p, dict):
+                    continue
+                if p.get("cwd"):
+                    ncwd = normalize_cwd(p["cwd"], unit["dev_roots"])
+                if not wanted(ncwd):
+                    continue
+                proj = project(ncwd)
+                t = _local_time(o.get("timestamp"))
+                if not t or not proj:
+                    continue
+                kind = p.get("type")
+                if kind == "user_message":
+                    ask = clean_ask(p.get("message"))
+                    if ask and not is_standup_ask(ask) and start <= t.date() <= end:
+                        cell(t, proj)["asks"] += 1
+                elif kind == "token_count":
+                    last = (p.get("info") or {}).get("last_token_usage") or {}
+                    if start <= t.date() <= end:
+                        cell(t, proj)["out"] += last.get("output_tokens") or 0
+                    stamps.append(t)
+                elif o.get("type") in ("response_item", "event_msg"):
+                    stamps.append(t)
+            if stamps and proj:
+                busy(stamps, proj)
+
+    # Commits, at the minute they landed (git already gives local time).
+    for c in commits:
+        try:
+            t = dt.datetime.strptime(c.get("date", "")[:16], "%Y-%m-%d %H:%M")
+        except ValueError:
+            continue
+        cell(t, c.get("repo") or "?")["commits"] += 1
+
+    return {"cells": [{"date": d, "hour": h, "project": p, **v}
+                      for (d, h, p), v in sorted(cells.items())]}
+
+
 def add_agent_prs(report: dict, unit: dict, start: dt.date, end: dt.date) -> None:
     """Adds "agent_prs" (and "agent_prs_error") when GitHub is turned on."""
     if not unit.get("github"):
@@ -2380,6 +2534,7 @@ def main() -> None:
         report["by_group"] = by_group
 
     if args.json:
+        report["hours"] = collect_hours(unit, start, end, commits, includes_codex)
         print(json.dumps(report, indent=2))
     else:
         print(render_text(report))

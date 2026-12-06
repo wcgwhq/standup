@@ -191,10 +191,15 @@ The same server makes Standup easy to find in apps with menus. It offers two
 prompts: **Standup update**, which suggests the period, your units and the
 voices as you fill it in, and **Set up Standup**. Claude Code lists them as
 `/mcp__plugin_standup_standup__standup` and `…__setup`, next to `/standup:standup`.
-Apps that show MCP Apps display the report as an interactive view: totals, commits
-by hour or day, each project with its commits and uncommitted files, and cost by
-model. Switch the period there, then press **Write the update**. Other apps get
-the same report as text.
+Apps that show MCP Apps display the report as four cards: a poster of the
+period, the update in six voices, an hour-by-hour map of agent work, your asks
+and commits, and a receipt of tokens and cost. Pick a day, week, month or all of
+it in the view's header; **Write the update** asks your agent, and the text it
+writes appears in the update card. Other apps get the same report as text. The
+view lives in `skills/standup/app/` and the server puts it together into one
+file when an app asks for it: GSAP (its Standard licence) and the fonts
+Bricolage Grotesque and JetBrains Mono (SIL Open Font License, in `app/fonts/`)
+are inlined, so the view makes no network requests.
 
 ## License
 
