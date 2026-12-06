@@ -266,8 +266,31 @@
     cursor: pointer;
     animation: lede-place-in 400ms ease both;
   }
+  /* A tap target of 44px around a word in running text. */
+  .lede-place {
+    position: relative;
+  }
+  .lede-place::after {
+    position: absolute;
+    inset: 50% -0.25rem auto;
+    height: 44px;
+    translate: 0 -50%;
+    content: '';
+  }
   .lede-place:hover {
     text-decoration-style: solid;
+  }
+  .lede-place[data-refused] {
+    animation: lede-place-no 360ms ease;
+  }
+  @keyframes lede-place-no {
+    25%,
+    75% {
+      translate: -3px;
+    }
+    50% {
+      translate: 3px;
+    }
   }
   .lede-place[aria-busy='true'] {
     animation: lede-place-wait 1s ease-in-out infinite alternate;

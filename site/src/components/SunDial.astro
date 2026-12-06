@@ -892,6 +892,7 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
         if (piece === '{day}') return day;
         if (piece !== '{place}') return piece;
         where.textContent = place || table.when.nowhere;
+        if (where.role) where.ariaLabel = `${where.textContent}. ${table.when.ask}`;
         return where;
       });
       slots[1].replaceChildren(...nodes);
@@ -906,17 +907,20 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
         time.className = 'lede-time';
         // A span acting as a button, not a <button>: a button is a box, and the line could break
         // between it and the comma after it.
+        // A browser that cannot share a location gets the town as plain words.
         where = document.createElement('span');
-        where.role = 'button';
-        where.tabIndex = 0;
-        where.className = 'lede-place';
-        where.title = table.when.ask;
-        where.addEventListener('click', locate);
-        where.addEventListener('keydown', (e) => {
-          if (e.key !== 'Enter' && e.key !== ' ') return;
-          e.preventDefault();
-          locate();
-        });
+        if (navigator.geolocation) {
+          where.role = 'button';
+          where.tabIndex = 0;
+          where.className = 'lede-place';
+          where.title = table.when.ask;
+          where.addEventListener('click', locate);
+          where.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            locate();
+          });
+        }
         el.replaceChildren(...slots);
       }
       const key = table.days[new Date().getDay()][Math.floor(m / 60)];
@@ -1106,8 +1110,8 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     live();
     // Rounded to about 1 km before it leaves the browser.
     function locate() {
-      if (!navigator.geolocation) return;
       where.setAttribute('aria-busy', 'true');
+      where.removeAttribute('data-refused');
       navigator.geolocation.getCurrentPosition(
         (position) => {
           at = [position.coords.latitude, position.coords.longitude].map((v) => v.toFixed(2));
@@ -1116,7 +1120,11 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
           } catch {}
           live().then(() => where.removeAttribute('aria-busy'));
         },
-        () => where.removeAttribute('aria-busy'),
+        // Refused or timed out: the town shakes its head, and the browser's own setting decides.
+        () => {
+          where.removeAttribute('aria-busy');
+          where.setAttribute('data-refused', '');
+        },
         { maximumAge: 600000, timeout: 15000 },
       );
     }

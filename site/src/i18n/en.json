@@ -174,7 +174,7 @@
     "requirements": "Needs Python 3.9 or later and git. Runs on macOS and Linux.",
     "askTitle": "\"What did you work on today?\" is a hard question now.",
     "askBody": "You start three things before lunch, an agent finishes two of them, and another runs in a worktree you forgot about.",
-    "agentsTitle": "It reads git and eight agents.",
+    "agentsTitle": "It reads git and eight agents, wherever they run.",
     "installOther": "Then say “write my standup update”.",
     "dialLabel": "Time of day",
     "dialReset": "Back to the current time",
