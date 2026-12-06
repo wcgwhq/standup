@@ -43,7 +43,18 @@ const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, d) => {
 const ledes = {
   days,
   text: Object.fromEntries([...new Set(days.flat())].map((key) => [key, lines[key]])),
-  when: { words: ui.ledeWhen, nowhere: ui.ledeHere, ask: ui.ledePlace },
+  when: {
+    words: ui.ledeWhen,
+    weather: ui.ledeWhenWeather,
+    // One word for each sky the dial draws: "on a rainy Sunday".
+    sky: Object.fromEntries(
+      Object.keys(lines)
+        .filter((key) => key.startsWith('ledeSky'))
+        .map((key) => [key.slice(7).toLowerCase(), lines[key]]),
+    ),
+    nowhere: ui.ledeHere,
+    ask: ui.ledePlace,
+  },
 };
 // Without JavaScript the page shows the 6pm one.
 const [ledeBefore, ledeAfter] = lines.lede18.split('{time}');

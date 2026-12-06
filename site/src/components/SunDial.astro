@@ -965,15 +965,36 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     let time = null;
     let where = null;
     let whenShown = null;
+    // The weather outside, from /weather: "9:00pm and 1°C on a rainy Sunday in Bucharest". The
+    // temperature shows only while the dial draws the real sky, not one picked from the picker.
+    let outside = null;
+    try {
+      outside = JSON.parse(sessionStorage.getItem('sun-dial-outside'));
+    } catch {}
+    const fahrenheit = /-(US|LR|MM)\b/i.test(navigator.language);
+    const degrees = (c) =>
+      `${Math.round(fahrenheit ? (c * 9) / 5 + 32 : c)}°${fahrenheit ? 'F' : 'C'}`.replace('-', '\u2212');
+    let temp = null;
     const when = () => {
       const day = new Intl.DateTimeFormat(root.lang || 'en', { weekday: 'long' }).format(new Date());
+      const kind = root.dataset.weather;
+      const sky = kind && table.when.sky[kind];
+      const real = Boolean(outside && kind === outside.sky && Number.isFinite(outside.temp));
+      let words = sky ? table.when.weather : table.when.words;
+      if (!real) words = words.replace(/\s*\S+\s*\{temp\}/, '');
       // Until /weather answers, no town: "12:22pm on Sunday".
-      const words = told ? table.when.words : table.when.words.replace(/\s*\S+\s*\{place\}/, '');
-      const signature = `${words}|${day}|${place}`;
+      if (!told) words = words.replace(/\s*\S+\s*\{place\}/, '');
+      const signature = `${words}|${day}|${place}|${sky}|${real && outside.temp}`;
       if (signature === whenShown) return;
       whenShown = signature;
-      const nodes = words.split(/(\{time\}|\{day\}|\{place\})/).map((piece) => {
+      const nodes = words.split(/(\{time\}|\{temp\}|\{sky\}|\{day\}|\{place\})/).map((piece) => {
         if (piece === '{time}') return time;
+        if (piece === '{temp}') {
+          temp ??= Object.assign(document.createElement('span'), { className: 'lede-time' });
+          temp.textContent = degrees(outside.temp);
+          return temp;
+        }
+        if (piece === '{sky}') return sky;
         if (piece === '{day}') return day;
         if (piece !== '{place}') return piece;
         where.textContent = place || table.when.nowhere;
@@ -1171,6 +1192,7 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     ];
     const weather = (kind) => {
       if (kinds.includes(kind)) dial.dataset.weather = root.dataset.weather = kind;
+      if (slots) when();
     };
     let asked = new URLSearchParams(location.search).get('weather');
     if (!kinds.includes(asked)) asked = null;
@@ -1178,8 +1200,14 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       fetch(at ? `/weather?lat=${at[0]}&lon=${at[1]}` : '/weather')
         .then((response) => (response.ok ? response.json() : null))
         .then((data) => {
-          if (!asked) weather(data && data.sky);
           told = true;
+          if (data && kinds.includes(data.sky)) {
+            outside = { sky: data.sky, temp: data.temp };
+            try {
+              sessionStorage.setItem('sun-dial-outside', JSON.stringify(outside));
+            } catch {}
+          }
+          if (!asked) weather(data && data.sky);
           if (data && Number.isFinite(data.lat) && Number.isFinite(data.lon)) {
             placeSun(data.lat, data.lon);
             try {

@@ -6,7 +6,8 @@
 // Those coordinates are rounded to about 1 km, and OpenStreetMap's Nominatim names the town.
 // The browser talks to no one else, and nothing is stored.
 
-// The current weather, as Open-Meteo reports it (a WMO weather code, the temperature in °C and
+// The current weather, as Open-Meteo reports it, for the dial and the lede ("1°C on a rainy
+// Sunday") (a WMO weather code, the temperature in °C and
 // the wind's gusts in km/h), folded into the eleven skies the dial can draw.
 const HEAT = 32; // °C, clear or nearly
 const GALE = 50; // km/h of gusts that turn rain into a storm and snow into a snowstorm
@@ -47,11 +48,15 @@ const weather = async (lat, lon) => {
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&current=weather_code,temperature_2m,wind_gusts_10m`;
   try {
     const response = await fetch(url, { cf: { cacheTtl: 900, cacheEverything: true } });
-    if (!response.ok) return null;
+    if (!response.ok) return {};
     const now = (await response.json())?.current ?? {};
-    return sky(Number(now.weather_code), Number(now.temperature_2m), Number(now.wind_gusts_10m));
+    const temp = Number(now.temperature_2m);
+    return {
+      sky: sky(Number(now.weather_code), temp, Number(now.wind_gusts_10m)),
+      temp: Number.isFinite(temp) ? Math.round(temp * 10) / 10 : null,
+    };
   } catch {
-    return null;
+    return {};
   }
 };
 
@@ -71,7 +76,7 @@ export async function onRequestGet({ request }) {
   if (given) {
     const [lat, lon] = asked.map((v) => Math.round(v * 100) / 100);
     const [now, place] = await Promise.all([weather(lat, lon), town(lat, lon, new URL(request.url).origin)]);
-    return answer({ sky: now, place, lat, lon });
+    return answer({ sky: now.sky ?? null, temp: now.temp ?? null, place, lat, lon });
   }
   const lat = Number(request.cf?.latitude);
   const lon = Number(request.cf?.longitude);
@@ -79,5 +84,6 @@ export async function onRequestGet({ request }) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return answer({ sky: null, place });
   // Rounded to about 10 km, enough to know when the sun rises.
   const near = [lat, lon].map((v) => Math.round(v * 10) / 10);
-  return answer({ sky: await weather(lat, lon), place, lat: near[0], lon: near[1] });
+  const now = await weather(lat, lon);
+  return answer({ sky: now.sky ?? null, temp: now.temp ?? null, place, lat: near[0], lon: near[1] });
 }
