@@ -31,13 +31,19 @@
   --color-accent-soft: #dbeafe;
   /* The sun on the dial (src/components/SunDial.astro). Not used for text. */
   --color-sun: #d98a00;
-  /* The receipt printer: moulded orange, a sibling of the sun. Fixed, so the object keeps its own light. */
+  /* The receipt: thermal paper and its ink. Fixed, so the slip keeps its own paper at every hour. */
+  --color-receipt: #fbfcfb;
+  --color-receipt-ink: #262826;
+  --color-receipt-muted: #5f6663;
+  --color-receipt-rule: #a9b0ad;
+  --color-receipt-mark: #dbeafe;
+  /* Moulded orange, a sibling of the sun: the voice characters, the slab and the dial's rail. Fixed,
+     so these objects keep their own light. (Named for the printer that first wore it.) */
   --color-printer: #ff5a2b;
   --color-printer-light: #ff8d5e;
   --color-printer-dark: #c8380f;
-  --color-printer-deep: #4a1405;
   --color-printer-led: #7dffa6;
-  /* The intake panel and the bulk of the token slab: moulded graphite, the printer's quiet sibling. */
+  /* The intake panel and the bulk of the token slab: moulded graphite, the orange's quiet sibling. */
   --color-gear: #2e3038;
   --color-gear-light: #555965;
   --color-gear-dark: #17181c;
@@ -250,6 +256,31 @@
     font-weight: 500;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  /* The town in the lede. Pressing it asks the browser for the visitor's exact location. */
+  .lede-place {
+    text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent);
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.22em;
+    cursor: pointer;
+    animation: lede-place-in 400ms ease both;
+  }
+  .lede-place:hover {
+    text-decoration-style: solid;
+  }
+  .lede-place[aria-busy='true'] {
+    animation: lede-place-wait 1s ease-in-out infinite alternate;
+  }
+  @keyframes lede-place-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes lede-place-wait {
+    to {
+      opacity: 0.4;
+    }
   }
 
   /* Every picker accent is at least 3:1 against paper (orange is the lowest at 3.19). */

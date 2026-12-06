@@ -13,7 +13,7 @@ const { locale } = Astro.props;
 const ui = copy(locale);
 
 /** The page's last change of substance; bump it with the text. */
-const updated = '2026-11-18';
+const updated = '2026-12-06';
 const updatedLabel = new Date(`${updated}T12:00:00Z`).toLocaleDateString(locale, {
   day: 'numeric',
   month: 'long',
@@ -45,6 +45,7 @@ const cookies = [
 
       <h2>{ui.privacySiteTitle}</h2>
       <p>{ui.privacySiteBody}</p>
+      <p>{ui.privacySiteWeather}</p>
       <p>{ui.privacySiteNever}</p>
 
       <h2>{ui.privacyCookiesTitle}</h2>

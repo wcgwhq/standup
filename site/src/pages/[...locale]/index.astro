@@ -21,13 +21,32 @@ interface Props {
 const { locale } = Astro.props;
 const ui = copy(locale);
 
-// One lede per hour of the day, a day in a life; SunDial.astro picks by the hour on the dial.
-const hours = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));
-const ledes: Record<string, string> = Object.fromEntries(
-  hours.map((hour) => [hour, (ui as Record<string, string>)[`lede${hour}`]]),
-);
+// Which lede shows when, a day in a life. Weekdays follow a working day, one lede an hour
+// (lede00 to lede23); Saturday and Sunday follow the weekend (ledeWeekend…). A day can have its
+// own for some hours (ledeSun17, ledeMon08, ledeFri16). Each holds until the next one starts.
+// SunDial.astro picks by today's day and the hour on the dial.
+const lines = ui as Record<string, string>;
+const hourOf = (key: string) => Number(key.slice(-2));
+const ledeKeys = Object.keys(lines).filter((key) => /^lede[A-Za-z]*\d\d$/.test(key));
+const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, d) => {
+  const own = `lede${day}`;
+  const base = d === 0 || d === 6 ? 'ledeWeekend' : 'lede';
+  const keys = ledeKeys
+    .filter((key) => [own, base].includes(key.slice(0, -2)))
+    .sort((a, b) => hourOf(a) - hourOf(b) || (a.startsWith(own) ? 1 : -1));
+  return Array.from({ length: 24 }, (_, hour) => {
+    const key = keys.filter((k) => hourOf(k) <= hour).at(-1);
+    if (!key) throw new Error(`No lede for ${day} at ${hour}:00`);
+    return key;
+  });
+});
+const ledes = {
+  days,
+  text: Object.fromEntries([...new Set(days.flat())].map((key) => [key, lines[key]])),
+  when: { words: ui.ledeWhen, nowhere: ui.ledeHere, ask: ui.ledePlace },
+};
 // Without JavaScript the page shows the 6pm one.
-const [ledeBefore, ledeAfter] = ledes['18'].split('{time}');
+const [ledeBefore, ledeAfter] = lines.lede18.split('{time}');
 
 const site = Astro.site!;
 const llms = new URL('/llms.txt', site).href;
@@ -88,12 +107,6 @@ const installs = install.agents.map((agent) => ({
           : ui.installOther,
 }));
 
-const sourceKind = {
-  commits: ui.sourceCommits,
-  tokens: ui.sourceTokens,
-  sessions: ui.sourceSessions,
-} as Record<string, string>;
-
 // The week this page was built, as bars. A day that has not happened has no bar.
 const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
 const busiest = Math.max(...report.week_days.map((day) => day.commits ?? 0));
@@ -113,6 +126,64 @@ const parts = [
   { key: 'output', label: ui.receiptOutput, share: share(split.output) },
 ];
 const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFixed(1)) + '%';
+
+// The receipt's header: what kind of slip it is, then the dates from the update's own title.
+const receiptKind: Record<string, string> = {
+  day: ui.receiptDay,
+  week: ui.receiptWeek,
+  month: ui.receiptMonth,
+};
+const receiptDate = (title: string) => title.replace(/^Standup (EOD |EOW )?/, '');
+
+// A torn edge, as a mask. A tear bar leaves teeth that are never quite even: each a little wider
+// or deeper than the last, the odd one torn deeper. Seeded, so every build tears the same way.
+function tear(seed: number, flip = false) {
+  let s = seed * 7919 + 104729;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const W = 384,
+    H = 8;
+  const y = (v: number) => (flip ? H - v : v).toFixed(2);
+  let x = 0;
+  let d = `M0 ${y(H)} L0 ${y(4)}`;
+  while (x < W) {
+    const step = 2.2 + r() * 2.6,
+      tip = 0.4 + r() * 1.5,
+      low = 3.4 + r() * 2.6 + (r() < 0.05 ? 1.8 : 0);
+    d += ` L${(x + step * 0.25).toFixed(2)} ${y(tip + (low - tip) * (0.5 + r() * 0.2))} L${(x + step * 0.5).toFixed(2)} ${y(tip)}`;
+    d += ` L${(x + step * 0.74).toFixed(2)} ${y(tip + (low - tip) * (0.45 + r() * 0.2))} L${(x + step).toFixed(2)} ${y(low)}`;
+    x += step;
+  }
+  d += ` L${W} ${y(H)} Z`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d}"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+const tearEdges = `--tear-top: ${tear(3)}; --tear-bot: ${tear(11, true)}`;
+
+// The receipt's barcode, printed from the hours: midnight to midnight, ten units an hour. Each hour
+// gets a bar for every share of agent time (up to six at the busiest hour) and a long bar for every
+// share of your asks (up to three). Bar widths vary like a real barcode's, seeded so they never move.
+function barcode(hours: { agent: number[]; asks: number[] }) {
+  const most = (list: number[]) => Math.max(1, ...list);
+  const count = (value: number, top: number, bars: number) =>
+    value ? Math.max(1, Math.round((value / top) * bars)) : 0;
+  const topAgent = most(hours.agent),
+    topAsks = most(hours.asks);
+  let seed = 7;
+  const width = () => [0.5, 0.8, 1.2][(seed = (seed * 16807) % 2147483647) % 3];
+  let bars = '';
+  hours.agent.forEach((minutes, hour) => {
+    const a = count(minutes, topAgent, 6),
+      q = count(hours.asks[hour], topAsks, 3),
+      k = a + q;
+    const long = new Set(Array.from({ length: q }, (_, j) => Math.floor(((j + 0.5) * k) / q)));
+    for (let i = 0; i < k; i++) {
+      const w = width(),
+        x = (hour * 10 + 0.5 + ((i + 0.5) * 9) / k - w / 2).toFixed(2);
+      bars += `M${x} 0h${w}v${long.has(i) ? 40 : 31}h-${w}Z`;
+    }
+  });
+  return bars;
+}
 ---
 
 <BaseLayout locale={locale} title={ui.homeTitle} description={ui.description} graph={[software]}>
@@ -194,7 +265,7 @@ const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFi
         {ui.exampleTitle}
       </h2>
 
-      {/* The printer's paint, shared by the three printers below. */}
+      {/* The moulded paint the voice characters share. */}
       <svg class="absolute h-0 w-0" aria-hidden="true">
         <defs>
           <linearGradient id="printer-top" x1="0" y1="0" x2="0" y2="1">
@@ -212,10 +283,6 @@ const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFi
           <linearGradient id="gear-front" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="var(--color-gear)"></stop>
             <stop offset="1" stop-color="var(--color-gear-dark)"></stop>
-          </linearGradient>
-          <linearGradient id="printer-slot" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#000"></stop>
-            <stop offset="1" stop-color="var(--color-printer-deep)"></stop>
           </linearGradient>
         </defs>
       </svg>
@@ -346,144 +413,118 @@ const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFi
 
             <figure class="receipt mt-10">
               <figcaption class="text-sm text-[var(--color-muted)]">{ui.receiptCaption}</figcaption>
-              {/* A chunky thermal printer seen from a little above: lid on top, slot on the front. The receipt feeds out of the slot. */}
-              <div class="printer-wrap relative mt-3">
-                {/* The feed key is a real button: press it and the receipt prints again. */}
-                <button
-                  class="printer-press"
-                  type="button"
-                  aria-label={ui.printAgain}
-                  title={ui.printAgain}
-                  hidden
-                ></button>
-                <svg class="printer block w-full" viewBox="0 0 320 150" aria-hidden="true">
-                  <ellipse class="printer-shadow" cx="160" cy="133" rx="156" ry="12"></ellipse>
-                  {/* front face */}
-                  <path
-                    class="printer-front"
-                    d="M6 68H314V112a18 18 0 0 1-18 18H24a18 18 0 0 1-18-18Z"
-                  ></path>
-                  {/* lid */}
-                  <path
-                    class="printer-top"
-                    d="M44 14H276a12 12 0 0 1 11 7L314 68H6L33 21a12 12 0 0 1 11-7Z"
-                  ></path>
-                  <path class="printer-edge" d="M7 68H313"></path>
-                  {/* smoked window over the paper roll */}
-                  <path class="printer-window" d="M92 24H228l10 30H82Z"></path>
-                  <path class="printer-roll" d="M100 46q60-16 120 0"></path>
-                  <path class="printer-glint" d="M100 28h44l-6 22H93Z"></path>
-                  {/* feed key and light */}
-                  <ellipse class="printer-key-side" cx="268" cy="43" rx="15" ry="6.5"></ellipse>
-                  <ellipse class="printer-key" cx="268" cy="40" rx="15" ry="6.5"></ellipse>
-                  <circle class="printer-halo" cx="50" cy="42" r="7"></circle>
-                  <ellipse class="printer-led" cx="50" cy="42" rx="4" ry="2.6"></ellipse>
-                  {/* tear bar, slot, and the name on the lid's front lip */}
-                  <path
-                    class="printer-teeth"
-                    d="M24 82l4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4 4-4 4 4"
-                  ></path>
-                  <rect class="printer-slot" x="20" y="82" width="280" height="14" rx="5"></rect>
-                  <text class="printer-name" x="160" y="63.5" text-anchor="middle">
-                    ALIBI 3000
-                  </text>
-                </svg>
-              </div>
-              <div class="receipt-feed">
-                <div class="receipt-paper px-3 pt-7 pb-2 sm:px-4 font-mono text-xs tabular-nums min-[400px]:text-[0.8125rem]">
-                  <p class="font-bold">{period.title}</p>
+              {/* A strip of thermal paper, torn top and bottom: one column, dotted leaders, the total in big type. */}
+              <div class="receipt-strip mt-3">
+                <div class="receipt-paper font-mono tabular-nums" style={tearEdges}>
+                  <header class="rc-top">
+                    <p class="rc-brand">{siteName}</p>
+                    <p class="rc-kind">{receiptKind[period.id]}</p>
+                    <p>{receiptDate(period.title)}</p>
+                  </header>
 
-                  <table class="mt-5 w-full">
-                    <caption class="text-start font-medium">{ui.receiptCommits}</caption>
-                    <tbody>
-                      {period.commits.repos.map((repo) => (
-                        <tr>
-                          <th scope="row" class="py-0.5 ps-4 text-start font-normal">
-                            {repo.name}
-                          </th>
-                          <td class="py-0.5 text-end">{repo.count}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <p class="rc-head">{ui.receiptCommits}</p>
+                  <dl>
+                    {period.commits.repos.map((repo) => (
+                      <div>
+                        <dt>
+                          <span>{repo.name}</span>
+                        </dt>
+                        <dd>{repo.count}</dd>
+                      </div>
+                    ))}
+                  </dl>
 
-                  <table class="mt-5 w-full">
-                    <caption class="text-start font-medium">{ui.receiptUncommitted}</caption>
-                    <tbody>
-                      {period.uncommitted.map((repo) => (
-                        <tr>
-                          <th scope="row" class="py-0.5 ps-4 text-start font-normal">
-                            {repo.name}
-                          </th>
-                          <td class="py-0.5 text-end">{repo.count}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <p class="rc-head">{ui.receiptUncommitted}</p>
+                  <dl>
+                    {period.uncommitted.map((repo) => (
+                      <div>
+                        <dt>
+                          <span>{repo.name}</span>
+                        </dt>
+                        <dd>{repo.count}</dd>
+                      </div>
+                    ))}
+                  </dl>
 
-                  <table class="mt-5 w-full">
-                    <caption class="text-start font-medium">{ui.receiptTokens}</caption>
-                    <tbody>
-                      <tr>
-                        <th scope="row" class="py-0.5 ps-4 text-start font-normal">
-                          {ui.receiptOutput}
-                        </th>
-                        <td class="py-0.5 text-end">{period.tokens.output}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row" class="py-0.5 ps-4 text-start font-normal">
-                          {ui.receiptFresh}
-                        </th>
-                        <td class="py-0.5 text-end">{period.tokens.fresh}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row" class="py-0.5 ps-4 text-start font-normal">
+                  <p class="rc-head">{ui.receiptTokens}</p>
+                  <dl>
+                    <div>
+                      <dt>
+                        <span>{ui.receiptOutput}</span>
+                      </dt>
+                      <dd>{period.tokens.output}</dd>
+                    </div>
+                    <div>
+                      <dt>
+                        <span>{ui.receiptFresh}</span>
+                      </dt>
+                      <dd>{period.tokens.fresh}</dd>
+                    </div>
+                    <div>
+                      <dt>
+                        <span>
                           <Hi>{ui.receiptCache}</Hi>
                           {n(2)}
-                        </th>
-                        <td class="py-0.5 text-end">{period.tokens.cache}</td>
-                      </tr>
-                      <tr>
-                        <th scope="row" class="py-0.5 ps-4 text-start font-normal text-[var(--color-muted)]">
-                          {ui.receiptAll}
-                        </th>
-                        <td class="py-0.5 text-end text-[var(--color-muted)]">{period.tokens.total}</td>
-                      </tr>
-                    </tbody>
-                  </table>
+                        </span>
+                      </dt>
+                      <dd>{period.tokens.cache}</dd>
+                    </div>
+                    <div class="rc-dim">
+                      <dt>
+                        <span>{ui.receiptAll}</span>
+                      </dt>
+                      <dd>{period.tokens.total}</dd>
+                    </div>
+                  </dl>
 
-                  <table class="mt-5 w-full">
-                    <caption class="text-start font-medium">{ui.receiptModels}</caption>
-                    <tbody>
-                      {period.models.map((row) => (
-                        <tr>
-                          <th scope="row" class="py-0.5 ps-4 text-start font-normal whitespace-nowrap">
-                            {row.model}
-                          </th>
-                          <td class="py-0.5 ps-2 text-end text-[var(--color-muted)]">
-                            {row.output} {ui.receiptOutput}
-                          </td>
-                          <td class="w-16 py-0.5 ps-2 text-end whitespace-nowrap">{row.cost}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                  <p class="rc-head">{ui.receiptModels}</p>
+                  <dl>
+                    {period.models.map((row) => (
+                      <div>
+                        <dt>
+                          <span>
+                            {row.model} <span class="rc-muted">{row.output}</span>
+                          </span>
+                        </dt>
+                        <dd>{row.cost}</dd>
+                      </div>
+                    ))}
+                  </dl>
 
-                  <p class="mt-5 flex justify-between gap-4 border-t border-dashed border-[var(--color-rule)] pt-4">
-                    <span class="text-[var(--color-muted)]">{ui.receiptTotal}</span>
-                    <span class="font-bold whitespace-nowrap">
+                  <p class="rc-total">
+                    <span>{ui.receiptTotal}</span>
+                    <b>
                       <Hi>{period.cost}</Hi>
                       {n(3)}
-                    </span>
+                    </b>
                   </p>
+                  {/* The day's note 3 says this at the foot, so only the week and the month print it here. */}
+                  {!noted && <p class="rc-muted rc-small">{ui.receiptEstimate}</p>}
+
+                  {/* The barcode is the hours: bars where an agent worked, long bars where you asked. */}
+                  <figure class="rc-code">
+                    <svg viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true">
+                      <path d={barcode(period.hours)}></path>
+                    </svg>
+                    <p class="rc-clock" aria-hidden="true">
+                      <span>00</span>
+                      <span>06</span>
+                      <span>12</span>
+                      <span>18</span>
+                      <span>24</span>
+                    </p>
+                    <figcaption class="rc-muted">{ui.receiptBarcode}</figcaption>
+                  </figure>
+
+                  {noted && (
+                    <ol start="2" class="rc-notes rc-muted">
+                      <li>{ui.noteCache}</li>
+                      <li>{ui.noteCost}</li>
+                    </ol>
+                  )}
+                  <p class="rc-bye">{ui.receiptBye}</p>
                 </div>
               </div>
-              {noted && (
-                <ol start="2" class="notes mt-3 space-y-1 text-sm text-[var(--color-muted)]">
-                  <li>{ui.noteCache}</li>
-                  <li>{ui.noteCost}</li>
-                </ol>
-              )}
             </figure>
           </div>
         );
@@ -500,31 +541,23 @@ const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFi
       <h2 id="sources-title" class="text-lg text-balance">
         {ui.agentsTitle}
       </h2>
-      {/* The intake: a graphite panel seen from the printer's angle, one lamp per source. */}
-      <div class="intake mt-5">
-        <svg class="block w-full" viewBox="0 0 320 34" aria-hidden="true">
-          <path class="intake-top" d="M40 4H280a10 10 0 0 1 9 5L314 34H6L31 9a10 10 0 0 1 9-5Z"></path>
-          <path class="intake-vents" d="M120 14h80M114 20h92M108 26h104"></path>
-        </svg>
-        <ul class="intake-face font-mono text-xs min-[400px]:text-sm">
-          {sources.sources.map((source) => (
-            <li
-              class="flex items-center gap-3 py-2"
-              data-md-text={`${source.name}: ${sourceKind[source.kind]}`}
-            >
-              <span
-                class="lamp"
-                data-kind={source.kind}
-                style={`--i: ${sources.sources.indexOf(source)}`}
-                aria-hidden="true"
-              />
-              <span class:list={[source.kind === 'commits' && 'font-bold']}>{source.name}</span>
-              <span class="intake-groove flex-1" aria-hidden="true" />
-              <span class="intake-kind">{sourceKind[source.kind]}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {[
+        { label: null, items: sources.agents },
+        { label: ui.sourcesApps, items: sources.apps },
+        { label: ui.sourcesAnywhere, items: sources.anywhere },
+      ].map((group) => (
+        <Fragment>
+          {group.label && <h3 class="mt-8 text-sm font-normal text-[var(--color-muted)]">{group.label}</h3>}
+          <ul class="sources mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm min-[400px]:grid-cols-3">
+            {group.items.map((item) => (
+              <li class="flex items-center gap-2.5">
+                <AgentIcon agent={item.icon} size={18} />
+                {item.name}
+              </li>
+            ))}
+          </ul>
+        </Fragment>
+      ))}
       <p class="mt-6 max-w-prose text-sm text-pretty text-[var(--color-muted)]">{ui.sourcesNote}</p>
     </section>
 
@@ -1017,328 +1050,202 @@ const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFi
       animation: none;
     }
   }
-  /* The printer is the one loud object on the page: a moulded orange box with its own light,
-     so it reads as a thing on the desk at every hour the sun dial paints. */
-  .printer {
-    overflow: visible;
-  }
-  .printer-shadow {
-    fill: var(--color-ink);
-    opacity: 0.22;
-    filter: blur(6px);
-  }
-  .printer-front {
-    fill: url(#printer-front);
-  }
-  .printer-top {
-    fill: url(#printer-top);
-  }
-  .printer-edge {
-    fill: none;
-    stroke: var(--color-printer-light);
-    stroke-width: 1.5;
-    stroke-linecap: round;
-    opacity: 0.9;
-  }
-  .printer-window {
-    fill: var(--color-printer-deep);
-    opacity: 0.85;
-  }
-  /* The feed key: an invisible 44px button over the drawn key, which sinks when pressed. */
-  .printer-press {
-    position: absolute;
-    top: 6%;
-    left: 74%;
-    z-index: 1;
-    width: 20%;
-    height: 42%;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    cursor: pointer;
-  }
-  .printer-key {
-    transition: transform 80ms ease-out;
-  }
-  .printer-press:hover + .printer .printer-key {
-    transform: translateY(-1px);
-  }
-  .printer-press:active + .printer .printer-key {
-    transform: translateY(2.5px);
-  }
-  /* The roll turns while it prints, and the light breathes when it does not. */
-  .printer-roll {
-    stroke-dasharray: 7 4;
-  }
-  .examples.is-printing .printer-roll {
-    animation: roll 1.6s linear;
-  }
-  @keyframes roll {
-    to {
-      stroke-dashoffset: -88;
-    }
-  }
-  .printer-halo {
-    animation: breathe 2.4s ease-in-out infinite alternate;
-  }
-  @keyframes breathe {
-    to {
-      opacity: 0.75;
-    }
-  }
-  .printer-roll {
-    fill: none;
-    stroke: #fff;
-    stroke-width: 9;
-    stroke-linecap: round;
-    opacity: 0.16;
-  }
-  .printer-glint {
-    fill: #fff;
-    opacity: 0.12;
-  }
-  .printer-key-side {
-    fill: var(--color-printer-dark);
-  }
-  .printer-key {
-    fill: var(--color-printer-light);
-  }
-  .printer-led {
-    fill: var(--color-printer-led);
-  }
-  .printer-halo {
-    fill: var(--color-printer-led);
-    opacity: 0.3;
-    filter: blur(2.5px);
-  }
-  .printer-teeth {
-    fill: none;
-    stroke: #fff;
-    stroke-width: 1.2;
-    stroke-linejoin: round;
-    opacity: 0.55;
-  }
-  .printer-slot {
-    fill: url(#printer-slot);
-  }
-  .printer-name {
-    fill: var(--color-printer-dark);
-    font-family: var(--font-mono);
-    font-size: 8.5px;
-    font-weight: 700;
-    letter-spacing: 0.22em;
-  }
-  /* While it prints, the box shudders a pixel and the light blinks. */
-  .examples.is-printing .printer {
-    animation: rattle 1.6s steps(26, end);
-  }
-  .examples.is-printing .printer-led,
-  .examples.is-printing .printer-halo {
-    animation: blink 0.2s steps(2, end) 8;
-  }
-  @keyframes rattle {
-    10%,
-    50%,
-    90% {
-      transform: translateY(1px);
-    }
-    30%,
-    70% {
-      transform: translateY(-1px);
-    }
-  }
-  @keyframes blink {
-    50% {
-      opacity: 0.1;
-    }
-  }
-  /* The paper is as wide as the slot and starts inside it (percentages are of the printer's width).
-     It hangs in front of the lower half of the box and throws a little shade on it. */
-  .receipt-feed {
-    position: relative;
-    margin: -19.2% 8.2% 0;
-    overflow: clip;
-  }
-  .receipt-feed::before {
-    content: '';
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 1;
-    height: 14px;
-    background: linear-gradient(rgb(0 0 0 / 0.28), transparent);
-    pointer-events: none;
+  /* The receipt: a strip of thermal paper, narrower than the column, torn top and bottom. The paper is
+     a photograph of real paper, faint creases and all (public/receipt-paper.webp), tinted to the
+     receipt's colour. It keeps its own paper and ink at every hour the sun dial paints, a little
+     dimmer at night, like a receipt under a lamp. The shadow follows the torn edges. */
+  .receipt-strip {
+    max-width: 24rem;
+    margin-inline: auto;
+    filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.3)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.08));
   }
   .receipt-paper {
-    border-inline: 1px solid var(--color-rule);
-    background: var(--color-paper);
-    box-shadow: 0 6px 10px rgb(0 0 0 / 0.18);
+    --solid: linear-gradient(#000, #000);
+    padding: 1.75rem 1rem 1.75rem;
+    color: var(--color-receipt-ink);
+    font-size: 0.75rem;
+    line-height: 1.55;
+    /* Thermal print: the ink is never quite black and bleeds a hair into the paper. */
+    text-shadow: 0 0 0.4px color-mix(in srgb, var(--color-receipt-ink) 55%, transparent);
+    background: var(--color-receipt) url('/receipt-paper.webp') center / cover;
+    mask:
+      var(--tear-top) top / 100% 8px no-repeat,
+      var(--solid) center / 100% calc(100% - 14px) no-repeat,
+      var(--tear-bot) bottom / 100% 8px no-repeat;
   }
-  /* The torn edge: a zigzag in the rule colour. */
-  .receipt-paper::after {
+  @media (min-width: 400px) {
+    .receipt-paper {
+      padding-inline: 1.5rem;
+      font-size: 0.8125rem;
+    }
+  }
+  :global([data-sky='night']) .receipt-paper {
+    filter: brightness(0.86);
+  }
+  .receipt-paper mark {
+    background: var(--color-receipt-mark);
+    box-shadow: 0 0 0 0.15em var(--color-receipt-mark);
+  }
+  /* Printed the way a till prints its header: the name in double height, then what it is for. */
+  .rc-top {
+    padding-block: 0.4rem;
+    text-align: center;
+  }
+  .rc-brand {
+    margin-block: 0.45rem 0.7rem;
+    margin-inline-end: -0.18em;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    transform: scaleY(1.9);
+  }
+  .rc-kind {
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  /* A section's name runs a dotted line to the edge; that is the only separator. */
+  .rc-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0.95rem 0 0.25rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .rc-head::after,
+  .receipt-paper dt::after {
     content: '';
-    display: block;
-    height: 6px;
-    margin: 1.25rem -1rem 0;
-    background: var(--color-rule);
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 .5 6 5.5 12 .5' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E")
-      repeat-x;
+    flex: 1;
+    translate: 0 -0.3em;
   }
-  /* With JavaScript the paper waits inside the printer, then feeds out in steps when it scrolls into view.
-     Picking another period shows that receipt, and it feeds out again. */
+  .rc-head::after {
+    border-bottom: 1px dotted var(--color-receipt-ink);
+    opacity: 0.55;
+  }
+  .receipt-paper dl div {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+  }
+  .receipt-paper dt {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+  .receipt-paper dt span {
+    overflow: hidden;
+    white-space: pre;
+    text-overflow: ellipsis;
+  }
+  .receipt-paper dt::after {
+    min-width: 1rem;
+    border-bottom: 1px dotted var(--color-receipt-rule);
+  }
+  .receipt-paper dd {
+    white-space: nowrap;
+  }
+  .rc-dim,
+  .rc-muted {
+    color: var(--color-receipt-muted);
+  }
+  .rc-total {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1.3rem;
+    padding-bottom: 0.4rem;
+    font-weight: 700;
+  }
+  .rc-total span {
+    font-size: 0.9375rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .rc-total b {
+    font-size: 1.75rem;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .rc-small {
+    font-size: 0.75rem;
+  }
+  .rc-code {
+    margin-top: 1.4rem;
+  }
+  .rc-code svg {
+    display: block;
+    width: 100%;
+    height: 2.75rem;
+    fill: var(--color-receipt-ink);
+  }
+  /* The hours under the bars, where a barcode prints its digits. */
+  .rc-clock {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.2rem;
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+  }
+  .rc-code figcaption,
+  .rc-notes {
+    font-size: 0.6875rem;
+    line-height: 1.5;
+  }
+  .rc-code figcaption {
+    margin-top: 0.5rem;
+    text-align: center;
+    text-wrap: balance;
+  }
+  /* The notes are the small print at the foot of the slip. */
+  .rc-notes {
+    margin-top: 1.1rem;
+    padding-inline-start: 3ch;
+    list-style: decimal;
+    text-wrap: pretty;
+  }
+  .rc-notes li + li {
+    margin-top: 0.35rem;
+  }
+  .rc-notes li::marker {
+    font-weight: 700;
+    color: var(--color-receipt-ink);
+  }
+  .rc-bye {
+    margin-top: 1.25rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  /* With JavaScript the paper prints when it scrolls into view: line by line, top to bottom.
+     Picking another period shows that receipt, and it prints again. */
   .examples.will-print .receipt-paper {
-    transform: translateY(-101%);
+    clip-path: inset(0 0 100% 0);
   }
   .examples.is-printing .receipt-paper {
-    transform: none;
-    animation: feed 1.6s steps(26, end) both;
+    clip-path: none;
+    animation: print 1.4s steps(28, end) both;
   }
-  @keyframes feed {
+  @keyframes print {
     from {
-      transform: translateY(-101%);
+      clip-path: inset(0 0 100% 0);
+    }
+    to {
+      clip-path: inset(0);
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .examples .receipt-paper,
-    .examples .printer,
-    .examples .printer-led,
-    .examples .printer-halo {
-      transform: none;
+    .examples .receipt-paper {
+      clip-path: none;
       animation: none;
-    }
-  }
-  /* The intake panel. Same camera and light as the printer: a lid seen from above, a face below it. */
-  .intake {
-    filter: drop-shadow(0 12px 8px rgb(0 0 0 / 0.22));
-  }
-  .intake-top {
-    fill: var(--color-gear-light);
-  }
-  .intake-vents {
-    fill: none;
-    stroke: var(--color-gear-dark);
-    stroke-width: 2;
-    stroke-linecap: round;
-    opacity: 0.55;
-  }
-  .intake-face {
-    margin-inline: 1.875%;
-    padding: 0.5rem 1rem 0.75rem;
-    border-radius: 0 0 1rem 1rem;
-    background: linear-gradient(var(--color-gear), var(--color-gear-dark));
-    box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.28);
-    color: var(--color-gear-ink);
-  }
-  .intake-face li + li {
-    border-top: 1px solid rgb(0 0 0 / 0.4);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
-  }
-  /* Each source is a unit in the rack. Point at one and it slides out toward you: it grows a
-     little, shows its front edge, catches more light and casts a shadow on the units below. */
-  .intake-face li {
-    position: relative;
-    padding-inline: 0.6rem;
-    border-radius: 0.3rem;
-    margin-inline: -0.6rem;
-    transition:
-      transform 0.16s ease-out,
-      background-color 0.16s ease-out,
-      box-shadow 0.16s ease-out;
-  }
-  .intake-face li::after {
-    position: absolute;
-    inset: 100% 0 auto;
-    height: 5px;
-    border-radius: 0 0 0.3rem 0.3rem;
-    background: linear-gradient(var(--color-gear-dark), #000);
-    content: '';
-    opacity: 0;
-    transition: opacity 0.16s ease-out;
-  }
-  @media (hover: hover) {
-    .intake-face li:hover {
-      z-index: 1;
-      border-top-color: transparent;
-      background: linear-gradient(var(--color-gear-light), var(--color-gear));
-      box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 0.35),
-        0 12px 14px -6px rgb(0 0 0 / 0.75);
-      transform: translateY(2px) scale(1.035);
-    }
-    .intake-face li:hover + li {
-      border-top-color: transparent;
-    }
-    .intake-face li:hover::after {
-      opacity: 1;
-    }
-    .intake-face li:hover .intake-kind {
-      color: var(--color-gear-ink);
-    }
-  }
-  .intake-kind {
-    color: var(--color-gear-muted);
-  }
-  .intake-groove {
-    height: 3px;
-    border-radius: 2px;
-    background: rgb(0 0 0 / 0.35);
-    box-shadow: 0 1px 0 rgb(255 255 255 / 0.08);
-  }
-  /* A lamp per source: white for commits, green for tokens, amber where only sessions can be counted. */
-  .lamp {
-    width: 0.55rem;
-    height: 0.55rem;
-    flex: none;
-    border-radius: 50%;
-    background: var(--color-printer-led);
-    box-shadow:
-      0 0 6px 1px var(--color-printer-led),
-      inset 0 -1px 1px rgb(0 0 0 / 0.3);
-  }
-  .lamp[data-kind='commits'] {
-    background: #fff;
-    box-shadow:
-      0 0 6px 1px #fff,
-      inset 0 -1px 1px rgb(0 0 0 / 0.3);
-  }
-  .lamp[data-kind='sessions'] {
-    background: var(--color-lamp-amber);
-    box-shadow:
-      0 0 6px 1px var(--color-lamp-amber),
-      inset 0 -1px 1px rgb(0 0 0 / 0.3);
-  }
-  /* The lamps flicker like activity lights, each on its own beat. Amber ones are slower. */
-  .lamp {
-    animation: flicker 3.1s steps(1, end) infinite;
-    animation-delay: calc(var(--i, 0) * -0.43s);
-  }
-  .lamp[data-kind='sessions'] {
-    animation-duration: 5.3s;
-  }
-  .lamp[data-kind='commits'] {
-    animation: none;
-  }
-  @keyframes flicker {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    6% {
-      opacity: 0.35;
-    }
-    9% {
-      opacity: 1;
-    }
-    41% {
-      opacity: 0.5;
-    }
-    44% {
-      opacity: 1;
-    }
-    47% {
-      opacity: 0.4;
-    }
-    50% {
-      opacity: 1;
     }
   }
   /* A pile of paper: sheet edges on the front, a top face and a side face. */
@@ -1403,9 +1310,6 @@ const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFi
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .lamp,
-    .printer-halo,
-    .printer-roll,
     .is-in .pile,
     .slab.is-in {
       animation: none;
@@ -1482,8 +1386,8 @@ const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFi
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const examples = document.querySelector<HTMLElement>('.examples');
 
-  // The receipt feeds out of the printer the first time a printer scrolls into view.
-  if (examples && 'IntersectionObserver' in window) {
+  // The receipt prints the first time it scrolls into view.
+  if (examples && !still && 'IntersectionObserver' in window) {
     examples.classList.add('will-print');
     const seen = new IntersectionObserver(
       (entries) => {
@@ -1493,18 +1397,7 @@ const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFi
       },
       { rootMargin: '0px 0px -25% 0px' },
     );
-    for (const printer of examples.querySelectorAll('.printer')) seen.observe(printer);
-  }
-
-  // The feed key prints the receipt again: the class comes off, the page takes a breath, it goes back on.
-  for (const key of document.querySelectorAll<HTMLButtonElement>('.printer-press')) {
-    if (!examples || still) continue;
-    key.hidden = false;
-    key.addEventListener('click', () => {
-      examples.classList.remove('is-printing');
-      void examples.offsetWidth;
-      examples.classList.add('is-printing');
-    });
+    for (const strip of examples.querySelectorAll('.receipt-strip')) seen.observe(strip);
   }
 
   // Piles and the slab build themselves when they scroll into view.

@@ -3,15 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import {
-  gtmId,
-  darkMode,
-  defaultLocale,
-  locales,
-  publisher,
-  siteName,
-  siteUrl,
-} from '../site.config.mjs';
+import { gtmId, darkMode, defaultLocale, locales, publisher, siteName, siteUrl } from '../site.config.mjs';
 import { catalog, dist, distFiles, isNoindex, localeOf } from './shared.mjs';
 
 const site = new URL(siteUrl);
