@@ -225,7 +225,8 @@ export function startSun() {
     gl.uniform1f(u.uRadius, ball);
     gl.uniform1f(u.uTime, moving ? (ms - t0) / 1000 : 20);
     gl.uniform1f(u.uNight, dial.dataset.sky === 'night' ? 1 : 0);
-    gl.uniform1f(u.uE, Math.sin((Math.PI * (m - 405)) / 750));
+    const se = Number.parseFloat(dial.style.getPropertyValue('--e'));
+    gl.uniform1f(u.uE, Number.isFinite(se) ? se : Math.sin((Math.PI * (m - 405)) / 750));
     gl.uniform1f(u.uHover, hover);
     gl.uniform1f(u.uVeil, veil);
     gl.uniform1f(u.uFlash, w.flash || 0);

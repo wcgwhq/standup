@@ -71,11 +71,13 @@ export async function onRequestGet({ request }) {
   if (given) {
     const [lat, lon] = asked.map((v) => Math.round(v * 100) / 100);
     const [now, place] = await Promise.all([weather(lat, lon), town(lat, lon, new URL(request.url).origin)]);
-    return answer({ sky: now, place });
+    return answer({ sky: now, place, lat, lon });
   }
   const lat = Number(request.cf?.latitude);
   const lon = Number(request.cf?.longitude);
   const place = request.cf?.city || null;
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return answer({ sky: null, place });
-  return answer({ sky: await weather(lat, lon), place });
+  // Rounded to about 10 km, enough to know when the sun rises.
+  const near = [lat, lon].map((v) => Math.round(v * 10) / 10);
+  return answer({ sky: await weather(lat, lon), place, lat: near[0], lon: near[1] });
 }

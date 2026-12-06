@@ -797,8 +797,88 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       return SKY[0][1];
     };
 
+    // When the sun is up where the visitor is, today. The colours, the sky's light and the sun or
+    // moon were drawn for one fixed day (sunrise 6:45am, noon 1pm, sunset 7:15pm); dayMinute()
+    // stretches the real day onto it, so a Bucharest December goes dark before 5pm and a summer
+    // evening stays light past 8, daylight saving time included. NOAA's approximation, within a
+    // minute or two, on the browser's clock. The sky and the sun read the result from --e.
+    const FIXED = { rise: 405, noon: 780, set: 1155 };
+    const RAD = Math.PI / 180;
+
+    // Until /weather says where the visitor is: mid-latitude, and the longitude their time zone's
+    // standard time is set for, so noon falls about where it should.
+    const sunYear = new Date().getFullYear();
+    const sunStandard = Math.max(
+      new Date(sunYear, 0, 1).getTimezoneOffset(),
+      new Date(sunYear, 6, 1).getTimezoneOffset(),
+    );
+    let sunPlace = [45, (-sunStandard / 60) * 15];
+    let sunCache = null;
+
+    function placeSun(lat, lon) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      sunPlace = [lat, lon];
+      sunCache = null;
+    }
+
+    const sunToday = () => {
+      const d = new Date();
+      const key = `${d.toDateString()}|${sunPlace}`;
+      if (sunCache && sunCache.key === key) return sunCache.times;
+      const [lat, lon] = sunPlace;
+      const n =
+        (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 864e5;
+      const g = ((2 * Math.PI) / 365) * (n - 0.5);
+      const eq =
+        229.18 *
+        (0.000075 +
+          0.001868 * Math.cos(g) -
+          0.032077 * Math.sin(g) -
+          0.014615 * Math.cos(2 * g) -
+          0.040849 * Math.sin(2 * g));
+      const decl =
+        0.006918 -
+        0.399912 * Math.cos(g) +
+        0.070257 * Math.sin(g) -
+        0.006758 * Math.cos(2 * g) +
+        0.000907 * Math.sin(2 * g) -
+        0.002697 * Math.cos(3 * g) +
+        0.00148 * Math.sin(3 * g);
+      const cosH =
+        Math.cos(90.833 * RAD) / (Math.cos(lat * RAD) * Math.cos(decl)) -
+        Math.tan(lat * RAD) * Math.tan(decl);
+      const local = -d.getTimezoneOffset();
+      const noon = 720 - 4 * lon - eq + local;
+      let times = FIXED;
+      // Polar day and night have no sunrise; they keep the fixed day.
+      if (Math.abs(cosH) <= 1) {
+        const h = Math.acos(cosH) / RAD;
+        const rise = noon - 4 * h;
+        const set = noon + 4 * h;
+        if (rise > 0 && set < 1440) times = { rise, noon, set };
+      }
+      sunCache = { key, times };
+      return times;
+    };
+
+    // The minute of the fixed day that looks like minute m of today here.
+    function dayMinute(m) {
+      const { rise, noon, set } = sunToday();
+      const span = (a, b, x, y) => x + ((m - a) / (b - a)) * (y - x);
+      if (m < rise) return span(0, rise, 0, FIXED.rise);
+      if (m < noon) return span(rise, noon, FIXED.rise, FIXED.noon);
+      if (m < set) return span(noon, set, FIXED.noon, FIXED.set);
+      return span(set, 1440, FIXED.set, 1440);
+    }
+
+    // How high the sun is, from -1 to 1: 0 at sunrise and sunset, 1 at noon.
+    function sunHeight(m) {
+      return Math.sin((Math.PI * (dayMinute(m) - FIXED.rise)) / (FIXED.set - FIXED.rise));
+    }
+
+    // The colours are drawn for a fixed day; dayMinute() fits today's sunrise and sunset to it.
     const paint = (m) => {
-      const raw = sky(m);
+      const raw = sky(dayMinute(m));
       // Ink flips where black and white text are equally readable on the ground.
       const light = lum(raw) > 0.18;
       const ink = light ? [26, 26, 24] : [236, 235, 230];
@@ -876,6 +956,11 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       at = JSON.parse(sessionStorage.getItem('sun-dial-at'));
     } catch {}
     let told = place !== null;
+    // Where the sun is reckoned from (functions/weather.js): the same rough place as the town.
+    try {
+      const sun = JSON.parse(sessionStorage.getItem('sun-dial-sun'));
+      if (sun) placeSun(sun[0], sun[1]);
+    } catch {}
     let table = null;
     let time = null;
     let where = null;
@@ -965,6 +1050,7 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       const t = m / 1440;
       const R = 78.444;
       dial.style.setProperty('--t', t.toFixed(4));
+      dial.style.setProperty('--e', sunHeight(m).toFixed(4));
       dial.style.setProperty('--h', ((Math.sqrt(R * R - (100 * t - 50) ** 2) - (R - 18)) / 18).toFixed(4));
       past.setAttribute('width', (t * 100).toFixed(2));
       range.value = m;
@@ -1094,6 +1180,13 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
         .then((data) => {
           if (!asked) weather(data && data.sky);
           told = true;
+          if (data && Number.isFinite(data.lat) && Number.isFinite(data.lon)) {
+            placeSun(data.lat, data.lon);
+            try {
+              sessionStorage.setItem('sun-dial-sun', JSON.stringify([data.lat, data.lon]));
+            } catch {}
+            if (showing !== null && !travelling) draw(showing);
+          }
           if (data && data.place) {
             place = data.place;
             try {

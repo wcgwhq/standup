@@ -943,7 +943,9 @@ export function startSky() {
   const light = () => {
     const t = Number.parseFloat(dial?.style.getPropertyValue('--t'));
     const m = Number.isFinite(t) ? t * 1440 : 720;
-    const e = Math.sin((Math.PI * (m - 405)) / 750);
+    // How high the sun is, 0 at sunrise and 1 at noon, for today here (SunDial.astro sets it).
+    const se = Number.parseFloat(dial?.style.getPropertyValue('--e'));
+    const e = Number.isFinite(se) ? se : Math.sin((Math.PI * (m - 405)) / 750);
     const night = root.dataset.sky === 'night';
     const [zen, hor, sunC] = lightAt(clamp(e, -1, 1));
     const sx = Number.parseFloat(root.style.getPropertyValue('--sun-x'));
