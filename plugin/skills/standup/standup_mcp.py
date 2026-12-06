@@ -77,6 +77,9 @@ TOOLS = [
             },
             "additionalProperties": False,
         },
+        # init only adds missing files, so running it twice changes nothing.
+        "annotations": {"title": "Standup check", "readOnlyHint": False, "destructiveHint": False,
+                        "idempotentHint": True, "openWorldHint": False},
     },
     {
         "name": "standup_report",
@@ -108,6 +111,8 @@ TOOLS = [
         # Hosts that render MCP Apps show the result in the report view. The
         # flat key is the spec's older form, kept for hosts that still read it.
         "_meta": {"ui": {"resourceUri": APP_URI}, "ui/resourceUri": APP_URI},
+        # Read-only, so hosts can run it (and the view's period switches) without asking.
+        "annotations": {"title": "Standup report", "readOnlyHint": True, "openWorldHint": False},
     },
     {
         "name": "standup_remember",
@@ -126,6 +131,8 @@ TOOLS = [
             },
             "additionalProperties": False,
         },
+        "annotations": {"title": "Remember a preference", "readOnlyHint": False,
+                        "destructiveHint": True, "openWorldHint": False},
     },
 ]
 
@@ -340,6 +347,7 @@ def call_tool(name: str, arguments: dict) -> tuple[bool, str]:
         args = arguments.get("args") or []
         if not isinstance(args, list):
             return False, "args must be a list of strings."
+        args = [a for a in args if a != "--json"]  # the report is always JSON
         problem = check_args(period, args)
         if problem:
             return False, problem
