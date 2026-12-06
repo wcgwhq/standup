@@ -49,7 +49,8 @@ void main() {
   float k = clamp((p.x - uEnds.x) / max(uSun.x - uEnds.x, 1.0), 0.0, 1.0);
   if (inside > 0.0) {
     // The day so far: light pooled under the arc, brightest near the sun.
-    float under = step(dc, 0.0) * smoothstep(uSun.x + 2.0, uSun.x - 28.0, p.x);
+    // It fades out under the sun or the moon, so it has no edge of its own beside them.
+    float under = step(dc, 0.0) * smoothstep(uSun.x + uRadius, uSun.x - 48.0, p.x);
     float wash = under * (0.05 + 0.16 * exp(dc / 26.0)) * (0.35 + 0.65 * k);
     c = over(vec4(tint * wash, wash), c);
     // Its edge, a thread of light that thickens and brightens toward the sun, like a comet's tail.
@@ -57,7 +58,10 @@ void main() {
     float w = mix(0.55, 1.05, k);
     float core = exp(-line * line / (w * w));
     float glow = exp(-line / (3.0 + 5.0 * k)) * k * k;
-    float trail = past * (core * (0.5 + 0.5 * k) + glow * 0.45);
+    // The thread stops at the sun, under its disc; its glow fades out across the disc, so it leaves
+    // no straight edge in the air above and below.
+    float fade = smoothstep(uSun.x + uRadius, uSun.x - uRadius * 2.0, p.x);
+    float trail = past * core * (0.5 + 0.5 * k) + fade * glow * 0.45;
     c = over(vec4(mix(tint, vec3(1.0), core * k * 0.35) * trail, clamp(trail, 0.0, 1.0)), c);
     // The rest of the day, dotted.
     float s = atan(p.x - uC.x, uC.y - p.y) * uR;
@@ -71,6 +75,11 @@ void main() {
   float scale = 1.0 + 0.12 * uHover;
   vec2 q = d / scale;
   float r = rr / scale;
+
+  // Nothing behind the sun or the moon shows through it: not the day's trail, not the dots. Weather
+  // veils them toward the sky behind the canvas, never toward the line.
+  float body = smoothstep(1.0 + 1.5 / (uRadius * scale), 1.0 - 1.5 / (uRadius * scale), r);
+  c *= 1.0 - body;
 
   if (uNight < 0.5) {
     // The sun. Light first: a wide bloom, the corona close in, and faint spikes.
@@ -116,14 +125,15 @@ void main() {
       vec3 n = vec3(q.x, -q.y, mu);
       vec3 L = vec3(sin(uPhase), 0.0, -cos(uPhase));
       float ndl = dot(n, L);
-      float sun = smoothstep(-0.06, 0.12, ndl) * (0.55 + 0.45 * max(ndl, 0.0));
+      float sun = smoothstep(-0.04, 0.1, ndl) * (0.8 + 0.35 * max(ndl, 0.0));
       float albedo = mix(0.62 + 0.25 * fbm(vec3(q * 5.0, 1.0)), texture(uMoon, q * 0.5 + 0.5).r * 1.25, uMoonOn);
-      vec3 mc = vec3(0.98, 0.97, 0.93) * albedo * (sun + 0.07);
-      float edge = 1.5 / (uRadius * scale);
-      float disc = smoothstep(1.0 + edge, 1.0 - edge, r) * (1.0 - uVeil * 0.5);
-      // The dark side is the night sky's own dark, faintly lit by the Earth.
-      mc += vec3(0.05, 0.06, 0.085) * (1.0 - sun);
-      c = over(vec4(mc * disc, disc), c);
+      float veil = 1.0 - uVeil * 0.5;
+      // The lit side, opaque. The dark side is the sky itself, seen through the moon, with the faint
+      // grey of earthshine on it, the way a crescent looks from the ground.
+      float shine = 0.16 * (1.0 - sun);
+      float a = body * veil * clamp(sun + shine, 0.0, 1.0);
+      vec3 mc = vec3(0.98, 0.97, 0.93) * albedo * (sun + shine * 0.55);
+      c = over(vec4(mc * body * veil, a), c);
     }
   }
   c.rgb += vec3(0.85, 0.88, 1.0) * uFlash * 0.15 * c.a;
