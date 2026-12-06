@@ -51,7 +51,7 @@ CURSOR_DB = os.path.join(HOME, "Library", "Application Support", "Cursor", "User
 CURSOR_DB_LINUX = os.path.join(HOME, ".config", "Cursor", "User", "globalStorage", "state.vscdb")
 ANTIGRAVITY_DB = os.path.join(GEMINI_DIR, "antigravity", "conversation_summaries.db")
 OTHER_AGENTS = ("gemini", "opencode", "cursor", "antigravity")
-# Agent orchestrators (Superconductor, Conductor) check worktrees out OUTSIDE the
+# Agent orchestrators (Superconductor, Conductor, T3 Code) check worktrees out OUTSIDE the
 # repo tree, so Claude/Codex/Grok run there record an external cwd shaped like
 # <root>/<repo>/<slug>[/subdir]. normalize_cwd() maps those back to the real repo,
 # so worktree-based agent work is attributed to the repo it belongs to. Extend via
@@ -59,6 +59,7 @@ OTHER_AGENTS = ("gemini", "opencode", "cursor", "antigravity")
 WORKTREE_ROOTS_DEFAULT = [
     os.path.join(HOME, ".superconductor", "worktrees"),   # Superconductor
     os.path.join(HOME, "conductor", "workspaces"),        # Conductor.app
+    os.path.join(HOME, ".t3", "worktrees"),               # T3 Code
 ]
 # Throwaway runs that aren't a repo checkout; attributed to the dev root.
 ONESHOT_ROOTS_DEFAULT = [
@@ -242,7 +243,7 @@ def resolve_repo_dir(repo: str, dev_roots: list) -> str | None:
 def normalize_cwd(cwd: str | None, dev_roots: list) -> str | None:
     """Map a recorded cwd to the real repo path it belongs to.
 
-    Claude/Codex/Grok launched by an orchestrator (Superconductor, Conductor)
+    Claude/Codex/Grok launched by an orchestrator (Superconductor, Conductor, T3 Code)
     run in worktrees checked out *outside* the repo tree
     (``<worktree_root>/<repo>/<slug>/…``), so their logged cwd would otherwise
     never match a repo scan. We collapse such a cwd to the real ``<repo>``

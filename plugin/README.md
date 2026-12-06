@@ -13,7 +13,7 @@ Each report combines:
 
 1. **Commits** from `git log`, filtered by branch, author and date.
 2. **Agent usage** for the same work, read from each agent's local files. Work
-   run in Superconductor or Conductor worktrees is attributed to its real repo.
+   run in Superconductor, Conductor or T3 Code worktrees is attributed to its real repo.
 3. **What was worked on**: what you asked in each agent session and the agent's
    last answer to it, from Claude Code, Cowork, Codex and opencode. This is how the
    update covers research, decisions and work not committed yet. A long window is
