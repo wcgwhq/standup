@@ -6,14 +6,17 @@ are never shared into Cowork. This server is started by the Claude app on the
 user's computer, runs standup.py there as the user, and hands back the same
 report the script prints. The agent in the sandbox writes the update from it.
 
-Three tools:
+Four tools:
   standup_check    -> `standup.py --check`, plus where the server is running
   standup_report   -> `standup.py --json` (a day or a range) or
                       `standup_week.py --json` (a week or a month), plus the
                       user's style.md, default voice and own voices, which a
                       sandbox can't read
   standup_remember -> add or remove one line under "## Learned from feedback"
-                      in style.md, the only file it writes
+                      in style.md
+  standup_setup    -> save the first-run answers (where the update is posted,
+                      who reads it, the voice, which projects are personal) to
+                      config.json; these two and --init are all that write
 
 Two prompts, so a host can offer Standup in a menu: `standup` (period, unit
 and voice, each with completions) and `setup`.
@@ -114,12 +117,13 @@ TOOLS = [
             "/sessions/.../mnt/ is mapped back when the match is unambiguous. "
             "In a week or month report, by_day holds each day's commit count; "
             "the commits themselves, with their dates, are in commits. "
-            "settings holds the user's style.md (follow it as the skill says), "
-            "their default voice, and the text of their own voices. Hosts that "
-            "show the report view: once the update is written, call again with "
-            "the same period and args and set update to the texts by voice "
-            "(plain, pirate, genz, corporate, one-liner, observational), so the "
-            "view shows them."),
+            "settings holds style_base (the built-in style) and style (the user's "
+            "style.md, which wins where they differ), their setup answers and "
+            "default voice, and the text of their own voices. Once the update is "
+            "written, call again with the same period and args and set update to "
+            "the texts by voice (plain, pirate, genz, corporate, one-liner, "
+            "observational): the server checks them against the style and says "
+            "what to fix, and hosts that show the report view show them."),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -158,6 +162,30 @@ TOOLS = [
         },
         "annotations": {"title": "Remember a preference", "readOnlyHint": False,
                         "destructiveHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "standup_setup",
+        "description": (
+            "Save the user's first-run answers, for every later update: where they post "
+            "it (sets the report view's copy key), who reads it (team or boss: no token "
+            "or cost numbers; me: numbers welcome), their default voice, which projects "
+            "are personal, and what to call a project. Only what the user chose; give "
+            "only the answers they gave."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "paste_app": {"type": "string", "enum": ["slack", "teams", "gchat", "email", "whatsapp", "discord", "plain"]},
+                "audience": {"type": "string", "enum": ["team", "boss", "me"]},
+                "voice": {"type": "string", "description": "plain, pirate, genz, corporate, one-liner, observational, or one of theirs"},
+                "personal_add": {"type": "array", "items": {"type": "string"}, "description": "Projects (repo names) to keep out of the work totals."},
+                "personal_remove": {"type": "array", "items": {"type": "string"}},
+                "names": {"type": "object", "additionalProperties": {"type": "string"},
+                          "description": "A repo name to what the update calls it, e.g. {\"standup-site\": \"Standup\"}."},
+            },
+            "additionalProperties": False,
+        },
+        "annotations": {"title": "Save Standup setup", "readOnlyHint": False,
+                        "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
     },
 ]
 
@@ -279,13 +307,6 @@ def scope_args(args: list) -> tuple[list | None, str]:
                   "<folder on the user's computer>. There is no current folder here.")
 
 
-LEARNED = "## Learned from feedback"
-
-
-def style_path() -> str:
-    return os.path.join(engine().CONFIG_DIR, "style.md")
-
-
 def read_text(path: str) -> str | None:
     try:
         with open(path, encoding="utf-8") as f:
@@ -306,44 +327,13 @@ def settings() -> dict:
                 text = read_text(os.path.join(folder, name))
                 if text:
                     own[name[:-3]] = text[:8000]
-    return {"style": read_text(style_path()), "voice": s.load_config().get("voice"), "own_voices": own}
+    style = read_text(s.style_path())
+    return {"style_base": s.base_style(), "style": style, "learned": s.learned_lines(style),
+            "setup": s.setup_state(), "voice": s.load_config().get("voice"), "own_voices": own}
 
 
-def remember(add: str, replaces: str, forget: str) -> tuple[bool, str]:
-    """Edit only the learned-feedback section of style.md: add one dated line,
-    or remove lines. Creates the section, or the file, when missing."""
-    add, replaces, forget = (add or "").strip(), (replaces or "").strip(), (forget or "").strip()
-    if not (add or forget):
-        return False, "Give `add` (a preference) or `forget` (text of a line to remove)."
-    if "\n" in add or len(add) > 300:
-        return False, "One preference per call: a single line, under 300 characters."
-    path = style_path()
-    text = read_text(path) or "# Standup style\n"
-    head, sep, section = text.partition(LEARNED)
-    lines = section.split("\n")[1:] if sep else []
-    # The section runs to the next heading; anything after it is kept as it was.
-    end = next((i for i, l in enumerate(lines) if l.startswith("#")), len(lines))
-    learned, rest = lines[:end], lines[end:]
-    drop = [t.lower() for t in (replaces, forget) if t]
-    kept = [l for l in learned if not (l.startswith("- ") and any(t in l.lower() for t in drop))]
-    removed = sum(l.startswith("- ") for l in learned) - sum(l.startswith("- ") for l in kept)
-    if forget and not removed:
-        return False, f"No learned line contains {forget!r}."
-    kept = [l for l in kept if l.strip()]
-    if add:
-        kept.append(f"- {dt.date.today().isoformat()}: {add}")
-    body = head.rstrip("\n") + "\n\n" + LEARNED + "\n\n" + "\n".join(kept) + "\n"
-    if rest:
-        body += "\n" + "\n".join(rest).strip("\n") + "\n"
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(body)
-    done = []
-    if add:
-        done.append(f"Saved: {add}")
-    if removed:
-        done.append(f"Removed {removed} line{'s' if removed != 1 else ''}.")
-    return True, " ".join(done) + f" ({path})"
+def remember(add: str, replaces: str, forget: str) -> tuple:
+    return engine().remember(add, replaces, forget)
 
 
 def compact_report(report: dict) -> dict:
@@ -418,9 +408,9 @@ def call_tool(name: str, arguments: dict) -> tuple:
             return False, note, None, None
         is_update = "update" in arguments
         updates = voice_texts(arguments.get("update"))
-        if is_update and not CLIENT["ui"]:
-            return True, "This app doesn't show the report view, so there is nothing to send the update to.", None, None
-        if is_update and not updates:
+        if is_update and not isinstance(arguments.get("update"), dict):
+            return False, "update is the written update by voice, e.g. {\"plain\": \"...\"}.", None, None
+        if is_update and CLIENT["ui"] and not updates:
             return True, ("The view shows only these voices: " + ", ".join(VOICES).replace("oneliner", "one-liner") + ". Send the update under "
                           "one of them (an own voice as plain) to show it."), None, None
         key = (period, tuple(args), dt.date.today().isoformat())
@@ -439,6 +429,15 @@ def call_tool(name: str, arguments: dict) -> tuple:
             REPORTS[key] = (time.time(), report)
             while len(REPORTS) > KEEP_REPORTS:
                 REPORTS.pop(next(iter(REPORTS)))
+        if is_update:
+            w = report.get("window") or {}
+            problems = [f"{voice}: {p}" for voice, t in arguments["update"].items() if isinstance(t, str)
+                        for p in engine().lint_update(t, w.get("start"), w.get("end"))] if w.get("start") else []
+            if problems:
+                return True, ("Not shown yet: the update breaks the style. Fix these, then call again "
+                              "with the same period and args:\n- " + "\n- ".join(problems[:20])), None, None
+            if not CLIENT["ui"]:
+                return True, "Checked: the update follows the style.", None, None
         if updates:
             text = f"The view shows the update in {len(updates)} voice{'s' if len(updates) != 1 else ''}."
             return True, (note + "\n" + text) if note else text, {"updates": updates}, \
@@ -454,6 +453,9 @@ def call_tool(name: str, arguments: dict) -> tuple:
         return True, note + "\n" + text, {**report, "note": note}, None
     if name == "standup_remember":
         ok, text = remember(arguments.get("add"), arguments.get("replaces"), arguments.get("forget"))
+        return ok, text, None, None
+    if name == "standup_setup":
+        ok, text = engine().save_setup(arguments)
         return ok, text, None, None
     return False, f"Unknown tool {name!r}.", None, None
 
@@ -475,8 +477,9 @@ def voices() -> list:
 
 def get_prompt(name: str, arguments: dict) -> dict | None:
     if name == "setup":
-        text = ("Set up Standup: run the setup check, tell me in a few lines what it found, "
-                "and offer to create whatever is missing.")
+        text = ("Set up Standup: run the setup check, then ask me the setup questions "
+                "(where I post the update, who reads it, my voice, which projects are personal) "
+                "and save my answers.")
     elif name == "standup":
         period = (arguments.get("period") or "today").strip().replace("-", " ")
         unit = (arguments.get("unit") or "").strip()

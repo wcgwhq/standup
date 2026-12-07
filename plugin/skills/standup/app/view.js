@@ -1060,6 +1060,8 @@
     period: 'These cards can’t load another period in this app. Your agent can: send it this prompt and the report opens as new cards in the chat.',
     write: 'Your agent writes the update. Send it this prompt and the update shows in the new cards in the chat.',
     check: 'Your agent runs the check. Send it this prompt and it answers in the chat.',
+    setup: 'These cards can’t save settings in this app. Your agent can: send it this prompt and it saves your answers for every update.',
+    forget: 'These cards can’t change your style in this app. Your agent can: send it this prompt and the line is gone from every update.',
     kept: 'It’s in your message box. Press Enter to send it.',
     sent: 'Sent. Your agent answers in the chat; a report comes back as new cards.',
     taken: 'Passed to the app. If it’s waiting in your message box, press Enter to send it.',
@@ -1071,7 +1073,8 @@
   function askHTML(ask, o) {
     const name = ask.scope ? periodName(ask.scope, ask.anchor, o) : '';
     const lower = name.charAt(0).toLowerCase() + name.slice(1);
-    const title = ask.kind === 'period' ? `Ask your agent for ${/^(Today|Yesterday|This|Last|All)\b/.test(name) ? lower : name}.` : ask.kind === 'write' ? 'Ask your agent to write the update.' : 'Ask your agent to run the check.';
+    const title = ask.kind === 'period' ? `Ask your agent for ${/^(Today|Yesterday|This|Last|All)\b/.test(name) ? lower : name}.`
+      : { write: 'Ask your agent to write the update.', setup: 'Ask your agent to save your setup.', forget: 'Ask your agent to forget it.' }[ask.kind] || 'Ask your agent to run the check.';
     const from = ask.from && ask.from.scope ? periodName(ask.from.scope, ask.from.anchor, o) : 'the report';
     return `<header class="slip-head ps-head"><span class="ps-lock">${LOGO}<b>standup</b></span><span>${esc(name || 'Your agent')}</span></header>
       <div class="ps ps-ask">
@@ -1099,6 +1102,114 @@
       const cell = line.closest('.ps-msg');
       if (window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches) window.gsap.fromTo(cell, { backgroundColor: 'color-mix(in srgb, var(--pk) 14%, var(--sheet))' }, { backgroundColor: 'var(--sheet)', duration: 0.9, ease: 'power2.out', clearProps: 'backgroundColor' });
     }));
+  }
+
+  // ---- Make it yours ----
+  // The first report asks four things once, on a card of its own: where the update is posted,
+  // who reads it, the voice, and which projects are personal. "Not now" goes straight to the
+  // report. Later the key beside the save key opens it again, with what Standup has learned
+  // from corrections and a key to forget each line.
+  const SLIDERS_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h4M9.5 4.5h4M2.5 11.5h7M12.5 11.5h1"/><circle cx="8" cy="4.5" r="1.5"/><circle cx="11" cy="11.5" r="1.5"/></svg>`;
+  const SETUP_SAMPLE = { plain: 'went public', pirate: 'hoisted the colours, she sails public now', genz: 'went public and she is not taking questions',
+    corporate: 'pleased to report a successful public listing', oneliner: 'went public. A tool that tells you what you did, built by someone who needed it',
+    observational: 'went public. Now strangers can watch me forget my own day' };
+  const AUDIENCE = [['team', 'My team', 'No token or cost numbers'], ['boss', 'My boss', 'No token or cost numbers'], ['me', 'Just me', 'Tokens and cost too']];
+  const SETUP_Q = {
+    app: ['Where do you post it?', 'The copy key bolds the update the way this app reads it.'],
+    audience: ['Who reads it?', 'Numbers stay out of anything a team or a boss reads.'],
+    voice: ['Pick a voice.', 'Every voice keeps the facts. Change it any time on the update card.'],
+    projects: ['Which are personal?', 'Personal projects stay out of the work totals. Rename one to change what the update calls it.'],
+    learned: ['What it learned.', 'Your corrections, kept for every update. Forget a line and it stops.'],
+  };
+  const setupSteps = (sp) => ['app', 'audience', 'voice', 'projects', ...(sp.mode === 'edit' && sp.learned.length ? ['learned'] : [])];
+  function newSetup(mode, rep, d, st) {
+    const set = (rep.settings && rep.settings.setup) || {}, personal = set.personal || [];
+    const repos = [...new Set([...d.projects.map((p) => p.repo), ...personal])].filter(Boolean).slice(0, 10);
+    return { mode, step: 0, said: '', learned: ((rep.settings && rep.settings.learned) || []).map((l) => ({ line: l, gone: false })),
+      a: { paste_app: set.paste_app || st.app || 'slack', audience: set.audience || null, voice: set.voice || null },
+      repos, personal0: new Set(personal), personal: new Set(personal), names: {} };
+  }
+  // A voice's sample: the user's own first item when the update is written, else Standup's launch day.
+  const firstOutcome = (text) => { const l = (text || '').split('\n').find((x) => /^\s*•/.test(x) && x.includes('→')); return l ? l.slice(l.indexOf('→') + 1).trim() : ''; };
+  function setupHTML(sp, texts, o) {
+    const steps = setupSteps(sp), kind = steps[sp.step], last = sp.step === steps.length - 1;
+    const [q, line] = SETUP_Q[kind];
+    const opt = (k, on, inner, cls = '') => `<button type="button" class="ps-cell ps-opt ${cls}" data-pick="${esc(k)}" aria-pressed="${on}">${inner}</button>`;
+    let opts = '';
+    if (kind === 'app') opts = APPS.map(([k, name]) => opt(k, sp.a.paste_app === k, `<b>${name}</b>`)).join('');
+    if (kind === 'audience') opts = AUDIENCE.map(([k, name, what]) => opt(k, sp.a.audience === k, `<b>${name}</b><span>${what}</span>`)).join('');
+    if (kind === 'voice') opts = VOICES.map(([k, name]) => opt(k, (sp.a.voice || 'plain').replace(/[^a-z]/g, '') === k,
+      `<svg class="voice-icon" viewBox="0 0 56 48" aria-hidden="true">${(window.SU_VOICES || {})[k] || ''}</svg><b>${name}</b><span>${esc(firstOutcome(texts[k]) || SETUP_SAMPLE[k])}</span>`, 'ps-voice')).join('');
+    if (kind === 'projects') opts = sp.repos.length ? sp.repos.map((r) => `<div class="ps-cell ps-proj"><input type="text" value="${esc(sp.names[r] || r)}" data-name="${esc(r)}" aria-label="What the update calls ${esc(r)}" spellcheck="false"><button type="button" class="ps-tog" data-personal="${esc(r)}" aria-pressed="${sp.personal.has(r)}">Personal</button></div>`).join('')
+      : '<div class="ps-cell ps-proj"><p>No projects in this report yet.</p></div>';
+    if (kind === 'learned') opts = sp.learned.map((l, i) => `<div class="ps-cell ps-proj ps-learn${l.gone ? ' is-gone' : ''}"><p>${esc(l.line.replace(/^\d{4}-\d{2}-\d{2}:\s*/, ''))}</p><button type="button" class="ps-tog" data-forget="${i}"${l.gone ? ' disabled' : ''}>${l.gone ? 'Forgotten' : 'Forget'}</button></div>`).join('');
+    const back = sp.step ? ['Back', SETUP_Q[steps[sp.step - 1]][0]] : sp.mode === 'first' ? ['Not now', 'Show my report'] : ['Close', 'Back to the report'];
+    return `<header class="slip-head ps-head">${LOCK}<span>Make it yours · ${sp.step + 1} of ${steps.length}</span></header>
+      <div class="ps ps-setup ps-su-${kind}">
+        <div class="ps-cell ps-msg" style="grid-area:msg"><p class="ps-title">${esc(sp.said ? 'Saved.' : q)}</p><p class="ps-line" aria-live="polite">${esc(sp.said || line)}</p></div>
+        <button type="button" class="ps-cell ps-alt" data-su="back" style="grid-area:back"><span>${back[0]}</span><b>${esc(back[1])}</b></button>
+        <div class="ps-opts" style="grid-area:opts">${opts}</div>
+        <button type="button" class="ps-cell ps-go" data-su="next" style="grid-area:go"><span>${last ? 'Save' : 'Next'}</span>${last ? TICK : CHEVRON(1)}</button>
+      </div>`;
+  }
+  // What the answers change, for the server; and the same in words, for a prompt to the agent.
+  function setupAnswers(sp) {
+    const out = {}, words = [];
+    const appName = APP_NAME[sp.a.paste_app];
+    if (sp.a.paste_app) { out.paste_app = sp.a.paste_app; words.push(sp.a.paste_app === 'plain' ? 'I paste it as plain text' : `I post it to ${appName}`); }
+    if (sp.a.audience) { out.audience = sp.a.audience; words.push({ team: 'my team reads it', boss: 'my boss reads it', me: 'it is just for me' }[sp.a.audience]); }
+    if (sp.a.voice) { out.voice = sp.a.voice === 'oneliner' ? 'one-liner' : sp.a.voice; words.push(`${VOICES.find(([k]) => k === sp.a.voice)[1]} voice`); }
+    const add = [...sp.personal].filter((r) => !sp.personal0.has(r)), drop = [...sp.personal0].filter((r) => !sp.personal.has(r));
+    if (add.length) { out.personal_add = add; words.push(`${add.join(', ')} ${add.length > 1 ? 'are' : 'is'} personal`); }
+    if (drop.length) { out.personal_remove = drop; words.push(`${drop.join(', ')} ${drop.length > 1 ? 'are' : 'is'} work, not personal`); }
+    const names = Object.fromEntries(Object.entries(sp.names).filter(([r, n]) => n.trim() && n.trim() !== r).map(([r, n]) => [r, n.trim()]));
+    if (Object.keys(names).length) { out.names = names; words.push(...Object.entries(names).map(([r, n]) => `call ${r} “${n}”`)); }
+    return { out, prompt: `Save my Standup setup: ${words.join(', ') || 'nothing to change'}.` };
+  }
+  function wireSetup(el, st, opts, again) {
+    const sp = st.setup, steps = setupSteps(sp), kind = steps[sp.step], still = !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const go = (n) => { sp.step = n; sp.said = ''; again(); };
+    const done = () => { st.setup = null; st.setupSeen = true; again(); };
+    el.querySelector('[data-su="back"]').addEventListener('click', () => (sp.step ? go(sp.step - 1) : done()));
+    el.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.pick;
+      if (kind === 'app') sp.a.paste_app = k; else if (kind === 'audience') sp.a.audience = k; else if (kind === 'voice') sp.a.voice = k;
+      el.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      // A choice is the answer: the card moves on, after a beat to see it taken.
+      setTimeout(() => el.contains(b) && go(sp.step + 1), still ? 0 : 260);
+    }));
+    el.querySelectorAll('[data-personal]').forEach((b) => b.addEventListener('click', () => {
+      const r = b.dataset.personal, on = !sp.personal.has(r);
+      if (on) sp.personal.add(r); else sp.personal.delete(r);
+      b.setAttribute('aria-pressed', on);
+    }));
+    el.querySelectorAll('[data-name]').forEach((i) => i.addEventListener('input', () => { sp.names[i.dataset.name] = i.value; }));
+    el.querySelectorAll('[data-forget]').forEach((b) => b.addEventListener('click', async () => {
+      const l = sp.learned[+b.dataset.forget];
+      b.disabled = true; b.textContent = 'Forgetting…';
+      const r = await opts.onForget(l.line);
+      if (r === 'forgotten') { l.gone = true; b.closest('.ps-learn').classList.add('is-gone'); b.textContent = 'Forgotten'; }
+      else if (r !== 'asked') { b.disabled = false; b.textContent = 'Forget'; el.querySelector('.ps-setup .ps-line').textContent = 'The app didn’t change it. Try again.'; }
+    }));
+    const next = el.querySelector('[data-su="next"]');
+    next.addEventListener('click', async () => {
+      if (sp.step < steps.length - 1) return go(sp.step + 1);
+      if (next.dataset.state === 'busy') return;
+      next.dataset.state = 'busy';
+      const { out, prompt } = setupAnswers(sp);
+      st.setupSeen = true;
+      const r = await opts.onSetup(out, prompt);
+      delete next.dataset.state;
+      if (r === 'asked') { st.setup = null; return; }
+      if (r !== 'saved') { el.querySelector('.ps-setup .ps-line').textContent = 'The app didn’t save it. Try again.'; return; }
+      if (out.paste_app) { st.app = out.paste_app; keepApp(out.paste_app); }
+      if (out.voice) st.voice = out.voice.replace(/[^a-z]/g, '');
+      sp.said = 'Every update from now on: ' + prompt.replace(/^Save my Standup setup: /, '').replace(/\.$/, '') + '.';
+      el.querySelector('.ps-setup .ps-title').textContent = 'Saved.';
+      el.querySelector('.ps-setup .ps-line').textContent = sp.said;
+      next.dataset.state = 'done';
+      setTimeout(done, still ? 600 : 1500);
+    });
   }
 
   function blankHTML(d, o, scope, a) {
@@ -1150,7 +1261,12 @@
     const dayKeys = opts.days ? Object.keys(opts.days).filter((k) => opts.days[k] > 0).sort() : null;
     const o = { today: opts.today || d.w.end, first: opts.first || (dayKeys && dayKeys[0]), days: opts.days, dayKeys,
       daysTop: opts.days ? Math.max(1, ...Object.values(opts.days)) : 1, onPick: opts.onPick, onRetry: opts.onRetry, error: opts.error, nowMin: opts.nowMin ?? st.real };
-    const blank = ask || opts.error || (!d.commits.length && !d.cells.length && !d.totalTurns && !(d.cost > 0));
+    const empty = !d.commits.length && !d.cells.length && !d.totalTurns && !(d.cost > 0);
+    // The first report with any work asks the setup questions, once; the key in the bar asks them again.
+    if (!st.app0) { st.app0 = true; if (!savedApp() && rep.settings?.setup?.paste_app) st.app = rep.settings.setup.paste_app; }
+    if (!st.setup && !st.setupSeen && opts.onSetup && rep.settings?.setup?.done === false && !ask && !opts.error && !empty) st.setup = newSetup('first', rep, d, st);
+    const setup = !ask && !opts.error ? st.setup : null;
+    const blank = ask || opts.error || setup || empty;
     const f0 = date(o.first || d.w.start);
     const when = d.kind === 'day' ? `${DOW[s.getDay()].slice(0, 3)} ${s.getDate()} ${MON[s.getMonth()]}`
       : d.kind === 'month' ? (d.w.label || `${FULLMON[s.getMonth()]} ${s.getFullYear()}`)
@@ -1169,10 +1285,10 @@
       <div class="su-bar">
         <span class="su-name">${LOGO}<bdi>standup</bdi></span>
         <div class="su-skyk"><button class="su-skybtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Time of day, for the colours"><svg viewBox="0 0 48 48" aria-hidden="true">${SUN}${MOON}</svg><span class="sk-time"></span></button>
-          <div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div>${opts.onSave && !blank ? `<button class="su-skybtn su-save" type="button" data-act="save" aria-label="Save this card as a picture" title="Save this card as a picture">${SAVE_ICON}<span class="sv-say" aria-live="polite"></span></button>` : ''}</div>
+          <div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div>${opts.onSave && !blank ? `<button class="su-skybtn su-save" type="button" data-act="save" aria-label="Save this card as a picture" title="Save this card as a picture">${SAVE_ICON}<span class="sv-say" aria-live="polite"></span></button>` : ''}${opts.onSetup && !blank ? `<button class="su-skybtn su-mine" type="button" data-act="mine" aria-label="Make it yours" title="Make it yours">${SLIDERS_ICON}</button>` : ''}</div>
         ${whenHTML(scope, anchor, o)}
       </div>
-      ${blank ? `<div class="su-stage"><div class="su-pile is-blank"><article class="slip slip-poster slip-blank" style="--sheet:${sheet(d, st.minute)[0]};--pk:${sheet(d, st.minute)[1]}" aria-label="${esc(ask ? 'Ask your agent' : periodName(scope, anchor, o))}">${ask ? askHTML(ask, o) : `${lockup}${blankHTML(d, o, scope, anchor)}`}</article></div></div>` : `<div class="su-stage">
+      ${blank ? `<div class="su-stage"><div class="su-pile is-blank"><article class="slip slip-poster slip-blank" style="--sheet:${sheet(d, st.minute)[0]};--pk:${sheet(d, st.minute)[1]}" aria-label="${esc(ask ? 'Ask your agent' : setup ? 'Make it yours' : periodName(scope, anchor, o))}">${ask ? askHTML(ask, o) : setup ? setupHTML(setup, texts, o) : `${lockup}${blankHTML(d, o, scope, anchor)}`}</article></div></div>` : `<div class="su-stage">
       <button class="su-key su-arrow" data-dir="-1" type="button" aria-label="Previous card">${CHEVRON(-1)}</button>
       <button class="su-key su-arrow" data-dir="1" type="button" aria-label="Next card">${CHEVRON(1)}</button>
       <div class="su-pile" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Report cards. Swipe, or use the arrow keys.">
@@ -1200,6 +1316,8 @@
       sv.lastChild.textContent = { saved: 'Saved', copied: 'Copied', failed: 'Couldn’t save here' }[done] || '';
       clearTimeout(sv._t); sv._t = setTimeout(() => { delete sv.dataset.state; sv.lastChild.textContent = ''; }, 2200);
     });
+    const mine = el.querySelector('[data-act="mine"]');
+    if (mine) mine.addEventListener('click', () => { st.setup = newSetup('edit', rep, d, st); render(el, rep, opts); });
     const still = opts.still || !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The nav: a scope keeps the date; a quick key or the calendar moves it.
     el.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => b.dataset.scope !== scope && opts.onPick && opts.onPick(b.dataset.scope, anchor)));
@@ -1218,8 +1336,9 @@
         else if (act === 'retry') opts.onRetry && opts.onRetry();
       }));
       if (ask) wireAsk(el, opts);
+      if (setup) wireSetup(el, st, opts, () => render(el, rep, opts));
       horizon(el, st, recolour);
-      if (!still) window.gsap.from(el.querySelectorAll('.ps-blank > *, .ps-ask > *'), { autoAlpha: 0, y: 8, duration: 0.45, ease: 'power3.out', stagger: 0.05 });
+      if (!still) window.gsap.from(el.querySelectorAll('.ps-blank > *, .ps-ask > *, .ps-setup > *'), { autoAlpha: 0, y: 8, duration: 0.45, ease: 'power3.out', stagger: 0.05 });
       el._rendered = true;
       return;
     }

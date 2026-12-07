@@ -2840,11 +2840,205 @@ def init_setup() -> list[str]:
     if roots:
         write("units.json", json.dumps(
             {"work": {"path": tilde(roots[0]), "all_branches": True}}, indent=2) + "\n")
-    example = os.path.join(SKILL_DIR, "style.example.md")
-    if os.path.isfile(example):
-        with open(example) as fh:
-            write("style.md", fh.read())
+    write("style.md", STYLE_STARTER)
     return wrote
+
+
+# --------------------------- your style and setup ---------------------------- #
+# The built-in style (style.example.md next to this file) always applies.
+# ~/.claude/standup/style.md holds only what the user adds or changes, and wins
+# where the two differ, so a plugin update reaches everyone and no copy goes stale.
+# The setup answers (where the update is posted, who reads it, the voice, which
+# projects are personal) live in config.json.
+
+LEARNED = "## Learned from feedback"
+STYLE_STARTER = ("# My Standup style\n\n"
+                 "What you write here changes the built-in style; where the two differ, this file wins.\n\n"
+                 + LEARNED + "\n")
+PASTE_APPS = ["slack", "teams", "gchat", "email", "whatsapp", "discord", "plain"]
+AUDIENCES = ["team", "boss", "me"]
+
+
+def style_path() -> str:
+    return os.path.join(CONFIG_DIR, "style.md")
+
+
+def read_file(path: str) -> str | None:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def base_style() -> str:
+    return read_file(os.path.join(SKILL_DIR, "style.example.md")) or ""
+
+
+def learned_lines(text: str | None) -> list:
+    """The saved preferences: the "- " lines under ## Learned from feedback."""
+    _, sep, section = (text or "").partition(LEARNED)
+    out = []
+    for line in section.split("\n")[1:] if sep else []:
+        if line.startswith("#"):
+            break
+        if line.startswith("- "):
+            out.append(line[2:].strip())
+    return out
+
+
+def remember(add: str = "", replaces: str = "", forget: str = "") -> tuple:
+    """Edit only the learned-feedback section of style.md: add one dated line,
+    or remove lines. Creates the section, or the file, when missing."""
+    add, replaces, forget = (add or "").strip(), (replaces or "").strip(), (forget or "").strip()
+    if not (add or forget):
+        return False, "Give `add` (a preference) or `forget` (text of a line to remove)."
+    if "\n" in add or len(add) > 300:
+        return False, "One preference per call: a single line, under 300 characters."
+    path = style_path()
+    text = read_file(path) or STYLE_STARTER
+    head, sep, section = text.partition(LEARNED)
+    lines = section.split("\n")[1:] if sep else []
+    # The section runs to the next heading; anything after it is kept as it was.
+    end = next((i for i, l in enumerate(lines) if l.startswith("#")), len(lines))
+    learned, rest = lines[:end], lines[end:]
+    drop = [t.lower() for t in (replaces, forget) if t]
+    kept = [l for l in learned if not (l.startswith("- ") and any(t in l.lower() for t in drop))]
+    removed = sum(l.startswith("- ") for l in learned) - sum(l.startswith("- ") for l in kept)
+    if forget and not removed:
+        return False, f"No learned line contains {forget!r}."
+    kept = [l for l in kept if l.strip()]
+    if add:
+        kept.append(f"- {dt.date.today().isoformat()}: {add}")
+    body = head.rstrip("\n") + "\n\n" + LEARNED + "\n\n" + "\n".join(kept) + "\n"
+    if rest:
+        body += "\n" + "\n".join(rest).strip("\n") + "\n"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(body)
+    done = []
+    if add:
+        done.append(f"Saved: {add}")
+    if removed:
+        done.append(f"Removed {removed} line{'s' if removed != 1 else ''}.")
+    return True, " ".join(done) + f" ({path})"
+
+
+def setup_state() -> dict:
+    cfg = load_config()
+    return {"done": cfg.get("setup_done") is True, "paste_app": cfg.get("paste_app"),
+            "audience": cfg.get("audience"), "voice": cfg.get("voice"),
+            "personal": list(cfg.get("personal") or [])}
+
+
+def save_setup(answers: dict) -> tuple:
+    """Save the setup answers to config.json (merged, nothing else touched) and
+    project names as learned lines in style.md. Marks setup as done."""
+    if not isinstance(answers, dict):
+        return False, "The answers must be an object."
+    app, audience, voice = answers.get("paste_app"), answers.get("audience"), answers.get("voice")
+    if app is not None and app not in PASTE_APPS:
+        return False, "paste_app is one of " + ", ".join(PASTE_APPS) + "."
+    if audience is not None and audience not in AUDIENCES:
+        return False, "audience is one of " + ", ".join(AUDIENCES) + "."
+    if voice is not None and not (isinstance(voice, str) and re.fullmatch(r"[a-z0-9-]{1,40}", voice)):
+        return False, "voice is a voice's file name, like plain, pirate or one-liner."
+    lists = {k: answers.get(k) or [] for k in ("personal_add", "personal_remove")}
+    names = answers.get("names") or {}
+    if not all(isinstance(v, list) and all(isinstance(x, str) and 0 < len(x) <= 80 for x in v) for v in lists.values()):
+        return False, "personal_add and personal_remove are lists of project names."
+    if not (isinstance(names, dict) and all(isinstance(k, str) and isinstance(v, str) and 0 < len(k) <= 80
+                                            and 0 < len(v) <= 60 and "\n" not in v for k, v in names.items())):
+        return False, "names maps a project to the name to call it, each under 60 characters."
+    path = os.path.join(CONFIG_DIR, "config.json")
+    cfg = load_user_json(path) if os.path.isfile(path) else {}
+    if not cfg and not os.path.isfile(path):
+        roots = [r for r in DEV_ROOTS_DEFAULT if os.path.isdir(r)]
+        cfg = {"dev_roots": ["~" + r[len(HOME):] if r.startswith(HOME) else r for r in roots], "groups": {}, "personal": []}
+    said = []
+    if app:
+        cfg["paste_app"] = app
+        said.append("you post to " + {"gchat": "Google Chat", "plain": "plain text"}.get(app, app.capitalize() if app != "whatsapp" else "WhatsApp"))
+    if audience:
+        cfg["audience"] = audience
+        said.append({"team": "your team reads it", "boss": "your boss reads it", "me": "it is for you"}[audience])
+    if voice:
+        cfg["voice"] = voice
+        said.append(f"{voice} voice")
+    personal = [p for p in (cfg.get("personal") or []) if p not in lists["personal_remove"]]
+    personal += [p for p in lists["personal_add"] if p not in personal]
+    if lists["personal_add"] or lists["personal_remove"]:
+        cfg["personal"] = personal
+        said.append("personal: " + (", ".join(personal) or "none"))
+    cfg["setup_done"] = True
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+    for repo, name in names.items():
+        if name.strip() and name.strip() != repo:
+            remember(add=f"Call {repo} \u201c{name.strip()}\u201d in updates.", replaces=f"Call {repo} \u201c")
+            said.append(f"{repo} is called {name.strip()}")
+    return True, "Saved: " + ("; ".join(said) if said else "setup done") + "."
+
+
+# The rules of the built-in style that can be checked by reading the text.
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August",
+          "September", "October", "November", "December"]
+_MON = "|".join(MONTHS)
+_DAY_RX = re.compile(r"(?:\b(" + "|".join(WEEKDAYS) + r"),?\s+)?\b(" + _MON + r")\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4}))?", re.I)
+_MONTH_RX = re.compile(r"\b(" + _MON + r")\s+(\d{4})\b", re.I)
+STATUS_MARKS = ("✅", "🚧", "⛔", "🔁")
+
+
+def lint_update(text: str, start: str, end: str) -> list:
+    """What the written update gets wrong against the built-in style, one line
+    each, for the agent to fix before anyone sees it. Empty when it is fine."""
+    lo, hi = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+    lines = [l for l in (text or "").strip().split("\n")]
+    out = []
+    short = lambda l: (l.strip()[:60] + "…") if len(l.strip()) > 60 else l.strip()
+    title = next((l for l in lines if l.strip()), "")
+    days = list(_DAY_RX.finditer(title))
+    for m in days:
+        wd, mon, day, year = m.group(1), MONTHS.index(m.group(2).capitalize()) + 1, int(m.group(3)), m.group(4)
+        years = [int(year)] if year else sorted({lo.year, hi.year})
+        dates = []
+        for y in years:
+            try:
+                dates.append(dt.date(y, mon, day))
+            except ValueError:
+                pass
+        if not dates:
+            out.append(f"The title's date does not exist: {short(m.group(0))}")
+            continue
+        d = next((x for x in dates if lo <= x <= hi), dates[0])
+        if not lo <= d <= hi:
+            out.append(f"The title says {d.isoformat()}, outside the report ({start} to {end}).")
+        elif wd and wd.capitalize() != WEEKDAYS[d.weekday()]:
+            out.append(f"The title says {wd.capitalize()}, but {d.isoformat()} is a {WEEKDAYS[d.weekday()]}.")
+    if not days:
+        for m in _MONTH_RX.finditer(title):
+            first = dt.date(int(m.group(2)), MONTHS.index(m.group(1).capitalize()) + 1, 1)
+            if not (first.year, first.month) in {(lo.year, lo.month), (hi.year, hi.month)}:
+                out.append(f"The title says {m.group(0)}, outside the report ({start} to {end}).")
+    items = 0
+    for l in lines:
+        if "\u2014" in l:
+            out.append(f"No em dashes: {short(l)}")
+        if "->" in l:
+            out.append(f"Use → (not ->): {short(l)}")
+        if l.lstrip().startswith("#") or "**" in l or re.search(r"\[[^\]]+\]\(https?://", l):
+            out.append(f"No markup (#, **, [link](url)): {short(l)}")
+        if re.match(r"\s*[-*]\s+\S", l):
+            out.append(f"Start items with •, not - or *: {short(l)}")
+        if l.lstrip().startswith("•"):
+            items += 1
+            if not any(s in l for s in STATUS_MARKS) or "→" not in l:
+                out.append(f"Every item needs a status mark (✅ 🚧 ⛔ 🔁) and →: {short(l)}")
+    if items > 8:
+        out.append(f"{items} items; the style asks for at most eight.")
+    return out
 
 
 # --------------------------------- main ------------------------------------ #
@@ -2876,7 +3070,24 @@ def main() -> None:
                    help="first run: show config, code folders and which agents have data; writes nothing")
     p.add_argument("--init", action="store_true",
                    help="first run: write the missing config files, then show --check")
+    p.add_argument("--lint", action="store_true",
+                   help="check an update (read from stdin) against the style for the dates given; exit 1 if it breaks a rule")
+    p.add_argument("--setup", metavar="JSON",
+                   help='save setup answers: {"paste_app","audience","voice","personal_add","personal_remove","names"}')
     args = p.parse_args()
+
+    if args.lint:
+        start, end = local_date_bounds(args.since, args.until, args.days)
+        problems = lint_update(sys.stdin.read(), start.isoformat(), end.isoformat())
+        print("\n".join(problems) if problems else "ok")
+        sys.exit(1 if problems else 0)
+    if args.setup is not None:
+        try:
+            ok, said = save_setup(json.loads(args.setup))
+        except ValueError:
+            ok, said = False, "--setup takes JSON."
+        print(said)
+        sys.exit(0 if ok else 1)
 
     if args.check or args.init:
         wrote = init_setup() if args.init else []

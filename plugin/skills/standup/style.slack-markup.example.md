@@ -1,7 +1,7 @@
 # Standup style: Slack with markup (example)
 
-Copy to `~/.claude/standup/style.md` to make it your default, or ask for it once:
-"write my standup update with Slack markup".
+Ask for it once ("write my standup update with Slack markup"), or make it your default
+with one line in your `~/.claude/standup/style.md`: `Use Slack markup.`
 
 Use this only if your Slack reads markup when you paste. That is a setting:
 Preferences → Advanced → "Format messages with markup". With it off, the asterisks and

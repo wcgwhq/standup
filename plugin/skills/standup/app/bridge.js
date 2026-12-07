@@ -207,6 +207,35 @@
     return ok ? 'copied' : 'nocopy';
   }
 
+  // Setup answers and forgetting a learned line go to the server where the view can call it;
+  // elsewhere they become a prompt for the agent, like any other step only the agent can do.
+  async function toolOr(name, args, kind, prompt) {
+    if (!state.caps.serverTools) { open(kind, prompt); return 'asked'; }
+    const r = await request('tools/call', { name, arguments: args }, 30000).catch(() => null);
+    return r && !r.isError ? 'ok' : 'failed';
+  }
+  // Every report this view holds carries the settings, so all of them learn the change.
+  const settle = (fn) => { for (const rep of [state.report, ...state.cache.values()]) if (rep) { rep.settings = rep.settings || {}; fn(rep.settings); } };
+  async function setup(answers, prompt) {
+    const r = await toolOr('standup_setup', answers, 'setup', prompt);
+    if (r !== 'ok') return r;
+    settle((s) => {
+      s.setup = { ...(s.setup || {}), done: true, ...('paste_app' in answers && { paste_app: answers.paste_app }), ...('audience' in answers && { audience: answers.audience }) };
+      if (answers.voice) s.voice = answers.voice;
+      const personal = new Set(s.setup.personal || []);
+      (answers.personal_add || []).forEach((x) => personal.add(x)); (answers.personal_remove || []).forEach((x) => personal.delete(x));
+      s.setup.personal = [...personal];
+    });
+    return 'saved';
+  }
+  async function forget(line) {
+    const text = line.replace(/^\d{4}-\d{2}-\d{2}:\s*/, '');
+    const r = await toolOr('standup_remember', { forget: text }, 'forget', `Forget this Standup preference: “${text}”`);
+    if (r !== 'ok') return r;
+    settle((s) => { s.learned = (s.learned || []).filter((l) => l !== line); });
+    return 'forgotten';
+  }
+
   // An empty report for the blank state when the read failed.
   const empty = (scope, anchor) => ({ unit: {}, window: { start: anchor, end: anchor, kind: scope === 'day' ? undefined : scope },
     commits: [], tokens: {}, worked_on: [], activity: [], hours: { cells: [] } });
@@ -228,6 +257,8 @@
       ask: state.ask,
       onAsk: answer,
       onSave: save,
+      onSetup: setup,
+      onForget: forget,
       onCheck: () => open('check', 'Run the Standup check and tell me what it found.'),
       onWrite: () => open('write', `Write my standup update for ${phrase(state.scope, state.anchor)}${forWhom()}, in all six voices.`),
     });
