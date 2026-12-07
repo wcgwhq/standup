@@ -744,6 +744,7 @@
 
 /* Asking the agent: what to do on top, the prompt, then send or copy. Back sits beside the title. */
 .ps-ask { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto auto; grid-template-areas: 'msg msg msg back' 'pr pr pr pr' 'go go cp cp'; }
+.ps-ask.is-local { grid-template-areas: 'msg msg msg back' 'pr pr pr pr' 'go go go go'; }
 .ps-ask .ps-title { font-size: clamp(1.7rem, 5.2cqi, 2.9rem); }
 .ps-ask .ps-line { max-width: 52ch; font-size: 0.875rem; }
 .ps-prc { gap: 0.35rem; }
@@ -811,8 +812,9 @@
   .ps-blank.no-alt { grid-template-areas: 'msg' 'go'; grid-template-rows: minmax(0, 1fr) auto; }
   .ps-blank .ps-x { display: none; }
   .ps-ask { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto auto auto; grid-template-areas: 'msg msg' 'pr pr' 'go go' 'cp back'; }
+  .ps-ask.is-local { grid-template-areas: 'msg msg' 'pr pr' 'go go' 'back back'; }
   .ps-setup { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'msg' 'opts' 'go' 'back'; grid-template-rows: auto minmax(0, 1fr) auto auto; }
-  .ps-opts, .ps-su-audience .ps-opts, .ps-su-voice .ps-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(3.6rem, auto); }
+  .ps-opts, .ps-su-audience .ps-opts, .ps-su-voice .ps-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(2.9rem, auto); }
   .ps-su-audience .ps-opts { grid-template-columns: minmax(0, 1fr); }
   .su .ps-voice { flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.6rem; }
   .su .ps-voice .voice-icon { flex: none; width: 2rem; height: 1.8rem; margin: 0; }

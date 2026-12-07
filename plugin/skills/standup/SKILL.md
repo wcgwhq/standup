@@ -2,7 +2,7 @@
 name: standup
 description: Writes the user's standup update, what they and their coding agents did, from git commits and agent sessions, with token usage and an estimated cost, for today, a week, a month or any date range. Use when the user says "standup", "write my standup update", "what have we done today", "what have you worked on today", "what did I work on this week", "what did we ship this month", asks for an EOD, an EOW, a daily summary or a week recap, or asks "how many tokens did we use". Works on a git branch, a worktree path or a predefined named unit. Reads Claude Code, Codex, Grok, Claude Cowork, Gemini CLI, opencode, Cursor and Antigravity, including work run in orchestrator worktrees (T3 Code, Superconductor, Conductor and others). Personal projects the user lists are kept separate from the work totals. Designed to run cold in a fresh session with no prior chat context.
 argument-hint: "[today | yesterday | this week | last week | this month] [unit] [voice]"
-allowed-tools: mcp__plugin_standup_standup__standup_report, mcp__plugin_standup_standup__standup_check, Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py)
+allowed-tools: mcp__plugin_standup_standup__standup_report, mcp__plugin_standup_standup__standup_check, Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_mcp.py --view *)
 ---
 
 # Standup
@@ -57,6 +57,8 @@ Voices in `voices/` (or `~/.claude/standup/voices/`) change wording only when na
 ## After
 
 Before showing the update, call `standup_report` once more with the same `period` and `args` and `update` set to what you wrote, by voice (`{"plain": "…"}`). It reuses the report, so nothing is read again. It checks the text against the style: fix what it lists and call again. Where the app shows the report view, the cards then show the update. No tool: pipe the update to `standup.py --lint` with the report's `--since`/`--until`; it prints what to fix.
+
+No report view here (no tool, or the `note` doesn't say the app shows it)? Once the update passes, open the cards in the browser: `python3 ${CLAUDE_SKILL_DIR}/standup_mcp.py --view <period> <args> --updates -`, the update as JSON by voice on stdin. It checks the update too, prints the link and returns at once. Say in one line that the cards are open.
 
 Numbers the update leaves out on purpose (a `style.md` rule): when the `note` says the app shows the report view, say nothing about them, not even that the cards show them. Elsewhere, at most one plain sentence, like `Left out of the update: 14 commits and about $301 of agent work at list prices.` Never cache reads, fresh input or call counts there.
 
