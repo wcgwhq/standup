@@ -1069,6 +1069,14 @@
     copied: 'Copied. Paste it into your message box and press Enter.',
     nocopy: `This app blocks copying, so the prompt is selected: press ${/Mac|iP/.test(navigator.platform) ? '⌘C' : 'Ctrl+C'}, paste it into your message box and press Enter.`,
   };
+  // In the browser view there is no chat to send to: the prompt is copied into the agent instead.
+  const ASK_SAY_LOCAL = {
+    write: 'Your agent writes the update. Copy this prompt into it and the update opens here as new cards.',
+    check: 'Your agent runs the check. Copy this prompt into it and it answers there.',
+    copied: 'Copied. Paste it into your agent and press Enter.',
+    nocopy: `Copying is blocked here, so the prompt is selected: press ${/Mac|iP/.test(navigator.platform) ? '⌘C' : 'Ctrl+C'}, paste it into your agent and press Enter.`,
+  };
+  const askSay = (key, local) => (local && ASK_SAY_LOCAL[key]) || ASK_SAY[key] || '';
   const ASK_DONE = { kept: 'In your message box', sent: 'Sent', taken: 'Passed to the app' };
   function askHTML(ask, o) {
     const name = ask.scope ? periodName(ask.scope, ask.anchor, o) : '';
@@ -1077,12 +1085,13 @@
       : { write: 'Ask your agent to write the update.', setup: 'Ask your agent to save your setup.', forget: 'Ask your agent to forget it.' }[ask.kind] || 'Ask your agent to run the check.';
     const from = ask.from && ask.from.scope ? periodName(ask.from.scope, ask.from.anchor, o) : 'the report';
     return `<header class="slip-head ps-head"><span class="ps-lock">${LOGO}<b>standup</b></span><span>${esc(name || 'Your agent')}</span></header>
-      <div class="ps ps-ask">
-        <div class="ps-cell ps-msg" style="grid-area:msg"><p class="ps-title">${esc(title)}</p><p class="ps-line" aria-live="polite">${esc(ASK_SAY[ask.kind])}</p></div>
+      <div class="ps ps-ask${o.local ? ' is-local' : ''}">
+        <div class="ps-cell ps-msg" style="grid-area:msg"><p class="ps-title">${esc(title)}</p><p class="ps-line" aria-live="polite">${esc(askSay(ask.kind, o.local))}</p></div>
         <button type="button" class="ps-cell ps-alt" data-ask="back" style="grid-area:back"><span>Back to</span><b>${esc(from)}</b></button>
         <div class="ps-cell ps-prc" style="grid-area:pr"><span>The prompt</span><p class="ps-pr">${esc(ask.text)}</p></div>
-        <button type="button" class="ps-cell ps-go" data-ask="send" style="grid-area:go"><span>Send to the chat</span>${CHEVRON(1)}</button>
-        <button type="button" class="ps-cell ps-alt" data-ask="copy" style="grid-area:cp"><span>Or</span><b>Copy the prompt</b></button>
+        ${o.local ? `<button type="button" class="ps-cell ps-go" data-ask="copy" style="grid-area:go"><span>Copy the prompt</span>${CHEVRON(1)}</button>`
+    : `<button type="button" class="ps-cell ps-go" data-ask="send" style="grid-area:go"><span>Send to the chat</span>${CHEVRON(1)}</button>
+        <button type="button" class="ps-cell ps-alt" data-ask="copy" style="grid-area:cp"><span>Or</span><b>Copy the prompt</b></button>`}
       </div>`;
   }
   function wireAsk(el, opts) {
@@ -1095,9 +1104,9 @@
       const said = await opts.onAsk(act);
       delete b.dataset.state;
       if (!el.contains(b)) return;
-      line.textContent = ASK_SAY[said] || '';
+      line.textContent = askSay(said, opts.local);
       if (act === 'send' && ASK_DONE[said]) { b.dataset.state = 'done'; b.innerHTML = `<span>${ASK_DONE[said]}</span>${TICK}`; }
-      if (act === 'copy' && said === 'copied') { b.dataset.state = 'done'; b.querySelector('b').textContent = 'Copied'; }
+      if (act === 'copy' && said === 'copied') { b.dataset.state = 'done'; const t = b.querySelector('b'); if (t) t.textContent = 'Copied'; else b.innerHTML = `<span>Copied</span>${TICK}`; }
       if (said === 'nocopy') { const p = el.querySelector('.ps-pr'), r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
       const cell = line.closest('.ps-msg');
       if (window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches) window.gsap.fromTo(cell, { backgroundColor: 'color-mix(in srgb, var(--pk) 14%, var(--sheet))' }, { backgroundColor: 'var(--sheet)', duration: 0.9, ease: 'power2.out', clearProps: 'backgroundColor' });
@@ -1260,7 +1269,7 @@
     const ask = opts.ask, scope = ask && ask.scope ? ask.scope : opts.scope || d.kind, anchor = ask && ask.anchor ? ask.anchor : opts.anchor || d.w.start;
     const dayKeys = opts.days ? Object.keys(opts.days).filter((k) => opts.days[k] > 0).sort() : null;
     const o = { today: opts.today || d.w.end, first: opts.first || (dayKeys && dayKeys[0]), days: opts.days, dayKeys,
-      daysTop: opts.days ? Math.max(1, ...Object.values(opts.days)) : 1, onPick: opts.onPick, onRetry: opts.onRetry, error: opts.error, nowMin: opts.nowMin ?? st.real };
+      daysTop: opts.days ? Math.max(1, ...Object.values(opts.days)) : 1, onPick: opts.onPick, onRetry: opts.onRetry, error: opts.error, nowMin: opts.nowMin ?? st.real, local: !!opts.local };
     const empty = !d.commits.length && !d.cells.length && !d.totalTurns && !(d.cost > 0);
     // The first report with any work asks the setup questions, once; the key in the bar asks them again.
     if (!st.app0) { st.app0 = true; if (!savedApp() && rep.settings?.setup?.paste_app) st.app = rep.settings.setup.paste_app; }

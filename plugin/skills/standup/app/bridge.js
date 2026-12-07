@@ -254,7 +254,7 @@
       days: Object.keys(state.days).length ? state.days : null, first: state.first,
       onPick: pick,
       onRetry: () => { state.cache.delete(keyOf(state.scope, state.anchor)); state.error = ''; pick(state.scope, state.anchor); },
-      ask: state.ask,
+      ask: state.ask, local: state.local,
       onAsk: answer,
       onSave: save,
       onSetup: setup,
@@ -301,13 +301,13 @@
   }).observe(el);
 
   if (window.parent === window) {
-    el.innerHTML = '<p class="su-wait">This view opens inside an agent app, from the standup_report tool.</p>';
+    el.innerHTML = '<p class="su-wait">This view opens inside an agent app, or with standup_mcp.py --view.</p>';
   } else {
     request('ui/initialize', {
       protocolVersion: PROTOCOL,
       appInfo: { name: 'standup-report', version: '2.0.0' },
       appCapabilities: { availableDisplayModes: ['inline'] },
-    }).then((r) => { state.caps = (r && r.hostCapabilities) || {}; notify('ui/notifications/initialized'); if (state.report || state.error) draw(); })
+    }).then((r) => { state.caps = (r && r.hostCapabilities) || {}; state.local = !!(r && r.hostInfo && r.hostInfo.name === 'standup'); notify('ui/notifications/initialized'); if (state.report || state.error) draw(); })
       .catch(() => notify('ui/notifications/initialized'));
   }
 })();

@@ -227,6 +227,15 @@ file when an app asks for it: GSAP (its Standard licence) and the fonts
 Bricolage Grotesque and JetBrains Mono (SIL Open Font License, in `app/fonts/`)
 are inlined, so the view makes no network requests.
 
+Agents that can't show the cards (Codex, Cursor, Gemini CLI, Grok, opencode, Claude
+Code in a terminal) open them in your browser instead, once the update is written:
+`python3 skills/standup/standup_mcp.py --view day --unit work --updates -`, the update as
+JSON on stdin. It serves the same view from your computer on `127.0.0.1`, under a
+random path no other page can guess, and stops after 30 minutes with no tab open.
+Everything works there that works in an app with tools: other periods, saving cards,
+copying, setup and forgetting. Writing a new update is the one thing that needs your
+agent, so that card gives you the prompt to copy.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).

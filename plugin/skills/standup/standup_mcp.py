@@ -34,6 +34,9 @@ agent structuredContent in place of the text, so sending it to a host with no
 view would only cost the agent tokens.) The update call reuses the report it
 follows instead of reading everything again, and answers the agent in a line.
 
+For agents that can't show the view, `standup_mcp.py --view` opens the same
+cards in a browser, served from this machine (see view()).
+
 MCP over stdio: one JSON-RPC message per line. Python 3.9, no packages, no
 network. It runs the scripts as they are, so the report is the same one a
 terminal agent gets. Only the flags listed in FLAGS reach them: nothing that
@@ -592,7 +595,112 @@ def handle(msg: dict) -> dict | None:
     return {"jsonrpc": "2.0", "id": mid, "result": result}
 
 
+VIEW_IDLE_SECONDS = 30 * 60
+
+
+def view(argv: list) -> int:
+    """Open the report cards in the browser, for agents that can't show them.
+
+    standup_mcp.py --view [day|week] [report args] [--updates FILE|-]
+
+    --updates is the written update as JSON by voice ({"plain": "..."}), from a file or
+    stdin; it is checked like the update call, and the problems printed in place of the view.
+    The cards are served on 127.0.0.1 under a random path, so other pages can't reach them,
+    by a process that leaves the terminal at once and stops after 30 minutes unused."""
+    import http.server
+    import secrets
+    import webbrowser
+
+    argv = list(argv)
+    period = argv.pop(0) if argv and argv[0] in SCRIPTS else "day"
+    arguments = {"period": period}
+    if "--updates" in argv:
+        i = argv.index("--updates")
+        source = argv[i + 1] if i + 1 < len(argv) else "-"
+        del argv[i:i + 2]
+        try:
+            text = sys.stdin.read() if source == "-" else open(os.path.expanduser(source), encoding="utf-8").read()
+            arguments["update"] = json.loads(text)
+        except (OSError, ValueError) as exc:
+            print(f"--updates: {exc}", file=sys.stderr)
+            return 2
+    arguments["args"] = argv
+    CLIENT["ui"] = True
+    first = handle({"id": 1, "method": "tools/call", "params": {"name": "standup_report", "arguments": arguments}})["result"]
+    if first.get("isError") or ("structuredContent" not in first):
+        print(first["content"][0]["text"], file=sys.stderr)
+        return 1
+    start = json.dumps({"input": {k: v for k, v in arguments.items() if k != "update"}, "result": first},
+                       ensure_ascii=False).replace("</", "<\\/")
+    with open(os.path.join(APP_DIR, "local.html"), encoding="utf-8") as f:
+        page = f.read().replace("/*START*/null", start, 1).encode("utf-8")
+    app = app_html().encode("utf-8")
+    token = secrets.token_urlsafe(18)
+    last = [time.time()]
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def send(self, code: int, body: bytes = b"", kind: str = "text/plain; charset=utf-8") -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def route(self) -> str | None:
+            prefix = f"/{token}/"
+            return self.path[len(prefix):] if self.path.startswith(prefix) else None
+
+        def do_GET(self) -> None:
+            last[0] = time.time()
+            path = self.route()
+            if path == "":
+                self.send(200, page, "text/html; charset=utf-8")
+            elif path == "app":
+                self.send(200, app, "text/html; charset=utf-8")
+            elif path == "ping":
+                self.send(204)
+            else:
+                self.send(404, b"Not found")
+
+        def do_POST(self) -> None:
+            last[0] = time.time()
+            if self.route() != "rpc":
+                return self.send(404, b"Not found")
+            try:
+                params = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+            except ValueError:
+                return self.send(400, b"Bad JSON")
+            reply = handle({"id": 1, "method": "tools/call", "params": params})
+            self.send(200, json.dumps(reply.get("result") or {}).encode("utf-8"), "application/json")
+
+        def log_message(self, *args) -> None:
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    url = f"http://127.0.0.1:{server.server_address[1]}/{token}/"
+    # Leave the terminal at once, so an agent's command returns; serve from a child.
+    if hasattr(os, "fork") and os.fork() > 0:
+        webbrowser.open(url)
+        print(f"Standup cards: {url}")
+        return 0
+    if hasattr(os, "setsid"):
+        os.setsid()
+        null = os.open(os.devnull, os.O_RDWR)
+        for fd in (0, 1, 2):
+            os.dup2(null, fd)
+    else:
+        webbrowser.open(url)
+        print(f"Standup cards: {url} (Ctrl+C to stop)")
+    server.timeout = 60
+    while time.time() - last[0] < VIEW_IDLE_SECONDS:
+        server.handle_request()
+    return 0
+
+
 def main() -> None:
+    if sys.argv[1:2] == ["--view"]:
+        sys.exit(view(sys.argv[2:]))
     for line in sys.stdin:
         if not line.strip():
             continue
