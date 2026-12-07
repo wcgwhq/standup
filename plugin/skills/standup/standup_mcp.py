@@ -152,7 +152,7 @@ TOOLS = [
         "description": (
             "Save how the user wants their updates written, for every later update: adds a "
             "dated line under '## Learned from feedback' in their style.md, or removes the "
-            "lines matching `forget`. Use it when the user corrects an update in a way that "
+            "line matching `forget`. Use it when the user corrects an update in a way that "
             "should hold next time, or says 'forget that'. One preference per call, in the "
             "user's terms. Never the content of the work, anything pasted, or a secret."),
         "inputSchema": {
@@ -160,7 +160,7 @@ TOOLS = [
             "properties": {
                 "add": {"type": "string", "description": "The preference, one line, e.g. 'Codex image runs are one line.'"},
                 "replaces": {"type": "string", "description": "Text of an older line this one changes; that line is removed."},
-                "forget": {"type": "string", "description": "Remove every learned line containing this text."},
+                "forget": {"type": "string", "description": "Remove the one learned line containing this text. Several matches are refused and listed."},
             },
             "additionalProperties": False,
         },
@@ -351,10 +351,13 @@ def compact_report(report: dict) -> dict:
     return report
 
 
+RUN_TIMEOUT = 600  # seconds; a year of history on a big machine takes well under this
+
+
 def run(script: str, args: list) -> tuple[bool, str]:
     proc = subprocess.run(
         [sys.executable, os.path.join(HERE, script), *args],
-        capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False)
+        capture_output=True, text=True, stdin=subprocess.DEVNULL, check=False, timeout=RUN_TIMEOUT)
     if proc.returncode != 0:
         return False, (proc.stderr or proc.stdout).strip() or f"{script} exited {proc.returncode}"
     return True, proc.stdout
@@ -544,9 +547,20 @@ def read_resource(uri: str) -> dict | None:
 
 
 def handle(msg: dict) -> dict | None:
+    """One message in, its reply out (None for a notification or a response). Nothing a client
+    sends, and no broken config file, may stop the server: every failure becomes an error reply."""
+    if "id" not in msg or "method" not in msg:
+        return None  # a notification (notifications/initialized), or a response to nothing we asked
+    try:
+        return _handle(msg)
+    except SystemExit as exc:  # the engine stops on a broken config file; say why instead
+        return {"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32603, "message": str(exc.code or "Stopped.")}}
+    except Exception as exc:
+        return {"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32602, "message": f"{type(exc).__name__}: {exc}"}}
+
+
+def _handle(msg: dict) -> dict | None:
     method, mid = msg.get("method"), msg.get("id")
-    if mid is None:
-        return None  # a notification, such as notifications/initialized
     if method == "initialize":
         CLIENT["ui"] = shows_view(msg.get("params"))
         asked = (msg.get("params") or {}).get("protocolVersion")
@@ -583,6 +597,8 @@ def handle(msg: dict) -> dict | None:
         params = msg.get("params") or {}
         try:
             ok, text, view, meta = call_tool(params.get("name"), params.get("arguments") or {})
+        except SystemExit as exc:  # a broken config file: the agent reads why
+            ok, text, view, meta = False, str(exc.code or "Stopped."), None, None
         except Exception as exc:  # report it to the agent, keep the server up
             ok, text, view, meta = False, f"{type(exc).__name__}: {exc}", None, None
         result = {"content": [{"type": "text", "text": text}], "isError": not ok}
@@ -632,7 +648,10 @@ def view(argv: list) -> int:
         print(first["content"][0]["text"], file=sys.stderr)
         return 1
     start = json.dumps({"input": {k: v for k, v in arguments.items() if k != "update"}, "result": first},
-                       ensure_ascii=False).replace("</", "<\\/")
+                       ensure_ascii=False)
+    # It goes inside a <script>: no character in it may close the tag or start markup.
+    start = start.translate({ord("<"): "\\u003c", ord(">"): "\\u003e", ord("&"): "\\u0026",
+                             0x2028: "\\u2028", 0x2029: "\\u2029"})
     with open(os.path.join(APP_DIR, "local.html"), encoding="utf-8") as f:
         page = f.read().replace("/*START*/null", start, 1).encode("utf-8")
     app = app_html().encode("utf-8")
@@ -671,7 +690,13 @@ def view(argv: list) -> int:
             if self.route() != "rpc":
                 return self.send(404, b"Not found")
             try:
-                params = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+                size = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                size = -1
+            if not 0 < size <= 1_000_000:
+                return self.send(413 if size > 0 else 400, b"Bad length")
+            try:
+                params = json.loads(self.rfile.read(size))
             except ValueError:
                 return self.send(400, b"Bad JSON")
             with busy:  # one tool call at a time, as over stdio

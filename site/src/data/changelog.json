@@ -2,6 +2,27 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.8.7",
+      "date": "2026-12-07",
+      "added": [],
+      "changed": [
+        "A report is faster: folders are searched once per run and each session folder is worked out once. A week's report took 13.6 seconds instead of 16.2 on a busy Mac.",
+        "Forget removes one learned line. When the text matches several, nothing is removed and the matches are listed, so a loose word can't wipe your preferences.",
+        "The receipt draws each commit's bar once per spot, so a year of commits stays light."
+      ],
+      "fixed": [
+        "A commit message or project name with markup in it shows as text in the cards' tooltips, instead of running as part of the page.",
+        "Switching back to a period on show while another loads keeps it; the late report no longer replaces it.",
+        "The calendar closes when you tab out of it, and the focused control keeps the focus when the cards redraw.",
+        "Old cards no longer leave timers and size watchers running after a redraw, so Save always saves the card on show.",
+        "Days in the week and month views are counted in your own time zone at every offset.",
+        "Saving setup or a preference writes the whole file or nothing, and two agents saving at once can't lose each other's change.",
+        "A malformed message, a broken settings file, an unreadable byte in a transcript or a missing token count no longer stops the server or the report.",
+        "A branch with no commits yet is named, not called HEAD; an author with brackets in their name, like a bot, is matched; a mistyped --path says so instead of returning an empty report.",
+        "Git and report commands time out instead of hanging on a stuck folder."
+      ]
+    },
+    {
       "version": "0.8.6",
       "date": "2026-12-07",
       "added": [

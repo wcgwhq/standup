@@ -222,7 +222,7 @@
     const style = o.chart === 'ink' ? 'ink' : 'sky';
     const week = d.kind === 'week';
     const days = [];
-    if (week) { const st = date(d.w.start); for (let i = 0; i < (d.w.days || 7); i++) { const x = new Date(st); x.setDate(x.getDate() + i); days.push(x.toISOString().slice(0, 10)); } }
+    if (week) { const st = date(d.w.start); for (let i = 0; i < (d.w.days || 7); i++) { const x = new Date(st); x.setDate(x.getDate() + i); days.push(iso(x)); } }
     else days.push(d.w.start);
     const labelW = week ? 70 : 0, numW = week ? 46 : 0, x0 = labelW, pw = W - labelW - numW;
     const rowH = week ? 24 : 72, gap = week ? 10 : 0, peakH = week ? 0 : 30, strip = style === 'ink' ? 8 : 0;
@@ -242,7 +242,7 @@
       cs.forEach((c) => {
         const mm = minOf(c.date), x = X(mm);
         s += `<rect x="${(x - (week ? 0.75 : 1)).toFixed(1)}" y="${y + (style === 'sky' ? 4 : 0)}" width="${week ? 1.5 : 2}" height="${rowH - (style === 'sky' ? 8 : 1)}" fill="${lineOn(mm)}"/>`;
-        s += `<rect class="hit" x="${(x - 4).toFixed(1)}" y="${y}" width="8" height="${rowH}" data-tip="${esc(`<b>${c.subject}</b>${c.repo} · ${week ? c.date.slice(5) : c.date.slice(11)}`)}"/>`;
+        s += `<rect class="hit" x="${(x - 4).toFixed(1)}" y="${y}" width="8" height="${rowH}" data-tip="${esc(`<b>${esc(c.subject)}</b>${esc(c.repo)} · ${week ? c.date.slice(5) : c.date.slice(11)}`)}"/>`;
       });
       if (isToday && o.nowMin != null) {
         const xn = X(o.nowMin);
@@ -303,7 +303,7 @@
       const st = date(d.w.start);
       for (let i = 0; i < (d.w.days || 7); i++) {
         const x = new Date(st); x.setDate(x.getDate() + i);
-        const day = x.toISOString().slice(0, 10);
+        const day = iso(x);
         rows.push({ key: day, day, label: d.kind === 'week' ? `${DOW[x.getDay()].slice(0, 3)} ${x.getDate()}` : `${DOW[x.getDay()].slice(0, 2)} ${x.getDate()}`, weekend: x.getDay() % 6 === 0, cells: d.cells.filter((c) => c.date === day) });
       }
     }
@@ -373,7 +373,7 @@
           s += `<circle class="map-commit" cx="${(tx + tw / 2).toFixed(1)}" cy="${(ty + th / 2).toFixed(1)}" r="${r0.toFixed(1)}"/>`;
         }
         if (!x.agent && !x.asks && !x.commits) return;
-        const head = d.kind === 'day' ? `${hourName(h)} · ${r.label}` : `${DOW[date(r.day).getDay()]} ${date(r.day).getDate()} ${MON[date(r.day).getMonth()]} · ${hourName(h)}`;
+        const head = d.kind === 'day' ? `${hourName(h)} · ${esc(r.label)}` : `${DOW[date(r.day).getDay()]} ${date(r.day).getDate()} ${MON[date(r.day).getMonth()]} · ${hourName(h)}`;
         const who = [...x.agents.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a]) => a).join(', ');
         const bits = [x.agent && `${dur(x.agent)} of agent work${who ? ` (${esc(who)})` : ''}`, x.asks && plural(x.asks, 'ask'), x.commits && plural(x.commits, 'commit'), x.out && `${compact(x.out)} tokens out`].filter(Boolean);
         const where = d.kind === 'day' ? '' : [...x.projects.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([p]) => p).join(', ');
@@ -506,10 +506,10 @@
     for (let i = 0; i < (start.getDay() + 6) % 7; i++) h += '<div class="d out"></div>';
     for (let i = 0; i < n; i++) {
       const x = new Date(start); x.setDate(x.getDate() + i);
-      const day = x.toISOString().slice(0, 10), c = byDay.get(day) || 0, future = today && day > today;
+      const day = iso(x), c = byDay.get(day) || 0, future = today && day > today;
       const k = c ? 12 + Math.round(Math.sqrt(c / max) * 78) : 0;
       const lead = c ? [...count(d.commits.filter((m) => m.date.startsWith(day)).map((m) => m.repo)).entries()].sort((a, b) => b[1] - a[1])[0][0] : '';
-      h += `<div class="d${c ? ' on' : ''}${future ? ' ahead' : ''}${k > 46 ? ' deep' : ''}" style="${c ? `--k:${k}%` : ''}" data-tip="${esc(`<b>${DOW[x.getDay()]} ${x.getDate()} ${MON[x.getMonth()]}</b>${future ? 'still ahead' : plural(c, 'commit') + (lead ? ', mostly ' + lead : '')}`)}"><span class="n">${x.getDate()}</span>${c ? `<span class="c">${c}</span>` : ''}</div>`;
+      h += `<div class="d${c ? ' on' : ''}${future ? ' ahead' : ''}${k > 46 ? ' deep' : ''}" style="${c ? `--k:${k}%` : ''}" data-tip="${esc(`<b>${DOW[x.getDay()]} ${x.getDate()} ${MON[x.getMonth()]}</b>${future ? 'still ahead' : plural(c, 'commit') + (lead ? ', mostly ' + esc(lead) : '')}`)}"><span class="n">${x.getDate()}</span>${c ? `<span class="c">${c}</span>` : ''}</div>`;
     }
     return `<div class="su-cal">${h}</div>`;
   }
@@ -667,7 +667,8 @@
     // Bars across the window: a day is midnight to midnight, a week or a month runs day by day.
     const t0 = date(d.w.start).getTime(), span = (date(d.w.end).getTime() - t0) / 864e5 + 1;
     const at = (c) => ((date(c.date.slice(0, 10)).getTime() - t0) / 864e5 + minOf(c.date) / 1440) / span;
-    const bars = d.commits.map((c) => `<rect x="${(4 + at(c) * 192).toFixed(2)}" y="0" width="${d.commits.length > 60 ? 0.7 : 1.2}" height="34"/>`).join('');
+    // Bars that would land on the same spot are drawn once: a year of commits stays a few hundred nodes.
+    const bars = [...new Set(d.commits.map((c) => (4 + Math.round(at(c) * 768) / 4).toFixed(2)))].map((x) => `<rect x="${x}" y="0" width="${d.commits.length > 60 ? 0.7 : 1.2}" height="34"/>`).join('');
     const kind = { day: 'END OF DAY', week: 'END OF WEEK', month: 'END OF MONTH', all: 'GRAND TOTAL' }[d.kind];
     const kv = (a, b) => `<p class="rc-kv"><span>${a}</span><span>${b}</span></p>`;
     const unit = esc((unitName || '').toUpperCase());
@@ -1031,6 +1032,8 @@
       fill();
       if (g && !reduce) g.fromTo(pop, { autoAlpha: 0, y: -6, scale: 0.98 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.2, ease: 'power3.out' });
       document.addEventListener('pointerdown', outside, true);
+      // Tabbing out of the calendar closes it.
+      pop.addEventListener('focusout', (e) => { if (e.relatedTarget && !pop?.contains(e.relatedTarget) && e.relatedTarget !== key) close(false); });
       pop.addEventListener('click', (e) => {
         const nav = e.target.closest('[data-nav]'), pickd = e.target.closest('[data-k]');
         if (nav) { const n = +nav.dataset.nav; view = scope === 'month' ? addMonths(view, n) : addMonths(view, n); fill(); pop.querySelector(`[data-nav="${n}"]:not([disabled])`)?.focus(); }
@@ -1049,6 +1052,7 @@
       });
     };
     key.addEventListener('click', () => (pop ? close(true) : open()));
+    el._bin.push(() => document.removeEventListener('pointerdown', outside, true));
   }
 
   // ---- Nothing to show ----
@@ -1231,7 +1235,7 @@
       el.querySelector('.ps-setup .ps-title').textContent = 'Saved.';
       el.querySelector('.ps-setup .ps-line').textContent = sp.said;
       next.dataset.state = 'done';
-      setTimeout(done, still ? 600 : 1500);
+      setTimeout(() => el.contains(next) && done(), still ? 600 : 1500);
     });
   }
 
@@ -1269,11 +1273,25 @@
     });
   }
 
+  // Every render starts clean: what the last one left running (observers, tweens, listeners on the
+  // page) stops first, and the control that had the focus has it again after.
   function render(el, rep, opts) {
+    const a = document.activeElement, key = a && a !== el && el.contains(a) ? focusKey(a) : null;
+    (el._bin || []).splice(0).forEach((f) => f());
+    el._bin = [];
+    build(el, rep, opts);
+    const back = key && el.querySelector(key);
+    if (back) back.focus({ preventScroll: true });
+  }
+  const focusKey = (a) => {
+    const at = [...a.attributes].filter((x) => x.name.startsWith('data-') && !/^data-(tip|state|used)$/.test(x.name));
+    return at.length ? a.tagName.toLowerCase() + at.map((x) => `[${x.name}="${CSS.escape(x.value)}"]`).join('') : null;
+  };
+
+  function build(el, rep, opts) {
     const st = (el._state = el._state || { voice: opts.voice || 'plain', app: savedApp() || 'slack', slide: opts.slide || 0, minute: opts.minute, real: opts.minute });
     if (opts.slide != null && !el._rendered) st.slide = opts.slide;
     if (opts.minute !== st.real) st.real = st.minute = opts.minute;
-    if (el._kill) el._kill();
     const d = read(rep), v = verdict(d);
     el.classList.add('su');
     const id = `su${++uid}`;
@@ -1343,7 +1361,12 @@
     if (mine) mine.addEventListener('click', () => { st.setup = newSetup('edit', rep, d, st); render(el, rep, opts); });
     const still = opts.still || !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The nav: a scope keeps the date; a quick key or the calendar moves it.
-    el.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => b.dataset.scope !== scope && opts.onPick && opts.onPick(b.dataset.scope, anchor)));
+    // While another period loads, the one on show can be picked again to go back to it.
+    el.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.scope === scope && !el.classList.contains('is-busy')) return;
+      el.querySelectorAll('[data-scope]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      opts.onPick && opts.onPick(b.dataset.scope, anchor);
+    }));
     el.querySelectorAll('.seg-opts [data-a]').forEach((b) => b.addEventListener('click', () => opts.onPick && opts.onPick(scope, b.dataset.a)));
     seg(el, still);
     picker(el, scope, anchor, o, still);
@@ -1422,6 +1445,7 @@
     };
     key.addEventListener('click', copy);
     let menu = null;
+    el._bin.push(() => close(false));
     const close = (back) => {
       if (!menu) return;
       menu.remove(); menu = null; more.setAttribute('aria-expanded', 'false');
@@ -1455,7 +1479,7 @@
 
   // ---- The deck: a pile of cards. Throw the top one away and it slides back in underneath ----
   function deck(el, pile, slips, st, opts) {
-    const g = window.gsap, n = slips.length;
+    const g = window.gsap, n = slips.length, later = [];
     const still = opts.still || !g;
     const reduce = still || matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Where a card rests at each depth of the pile: lower, a touch smaller, turned a little.
@@ -1517,7 +1541,8 @@
       py = clampY(py); place(py);
     };
     fit();
-    new ResizeObserver(() => fit()).observe(pile);
+    const ro = new ResizeObserver(() => fit());
+    ro.observe(pile);
     layout(dir, 0);
     mark(st.slide);
 
@@ -1588,7 +1613,7 @@
       if (!fwd) return;
       const way = fwd <= n - fwd ? 1 : -1, count = way > 0 ? fwd : n - fwd;
       if (!g || reduce) { st.slide = target; layout(dir, 0); mark(target, false); return; }
-      for (let k = 0; k < count; k++) g.delayedCall(k * 0.11, () => throwTop(way, 2400, k === count - 1 ? 1 : 1.8));
+      for (let k = 0; k < count; k++) later.push(g.delayedCall(k * 0.11, () => throwTop(way, 2400, k === count - 1 ? 1 : 1.8)));
     };
 
     // Dragging: the card follows the finger, leans into the throw, and lifts off the pile.
@@ -1684,8 +1709,8 @@
     }, { passive: false });
     el.querySelectorAll('.su-arrow').forEach((b) => b.addEventListener('click', () => (g ? throwTop(+b.dataset.dir) : go((st.slide + +b.dataset.dir + n) % n))));
     steps.forEach((b) => b.addEventListener('click', () => go(+b.dataset.i)));
-    if (!opts.still && el._rendered !== true) g && g.delayedCall(0.05, () => arrive(st.slide));
-    el._kill = () => { flight && flight.kill(); landing && landing.kill(); g && g.killTweensOf(slips); };
+    if (!opts.still && el._rendered !== true) g && later.push(g.delayedCall(0.05, () => arrive(st.slide)));
+    el._bin.push(() => { ro.disconnect(); later.forEach((c) => c.kill()); flight && flight.kill(); landing && landing.kill(); ptw && ptw.kill(); g && g.killTweensOf(slips); });
     return { go, arrive };
   }
 
@@ -1735,7 +1760,7 @@
     let pull = null, glide = null;
     const to = (m, dur = 0.9, ease = 'power3.out') => {
       glide && glide.kill();
-      if (!g) return place(Math.round(clamp(m)));
+      if (!g || matchMedia('(prefers-reduced-motion: reduce)').matches) return place(Math.round(clamp(m)));
       const o = { m: st.minute };
       glide = g.to(o, { m: clamp(m), duration: dur, ease, onUpdate: () => place(Math.round(o.m)) });
     };
@@ -1771,7 +1796,8 @@
     dial.addEventListener('pointercancel', release);
     range.addEventListener('input', () => { dial.dataset.used = ''; glide && glide.kill(); place(+range.value); });
     now.addEventListener('click', () => to(st.real, 1, 'power3.inOut'));
-    new ResizeObserver(() => place(st.minute)).observe(el);
+    const ro = new ResizeObserver(() => place(st.minute));
+    ro.observe(el);
     // The sun in the header opens the dial; a click outside, Esc or the sun again closes it.
     const outside = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
     const close = () => {
@@ -1795,6 +1821,7 @@
       range.focus({ preventScroll: true });
     });
     function esc(e) { if (e.key === 'Escape') { close(); btn.focus(); } }
+    el._bin.push(() => { ro.disconnect(); glide && glide.kill(); close(); });
   }
 
   // Hover: a tooltip, and the row and column of the hour lit like a crosshair.

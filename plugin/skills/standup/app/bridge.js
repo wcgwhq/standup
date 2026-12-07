@@ -134,12 +134,13 @@
     const t = today();
     if (anchor > t) anchor = t;
     const key = keyOf(scope, anchor);
-    if (state.cache.has(key)) { state.ask = null; state.report = state.cache.get(key); state.scope = scope; state.anchor = anchor; state.error = ''; draw(); return; }
+    // A newer choice wins: any report still on its way for an older one is dropped.
+    if (state.cache.has(key)) { ++state.seq; el.classList.remove('is-busy'); state.ask = null; state.report = state.cache.get(key); state.scope = scope; state.anchor = anchor; state.error = ''; draw(); return; }
     const c = call(scope, anchor), args = [...scopeArgs(), ...c.args];
     // A host that can't call tools: the agent has to fetch it, so the view hands over the prompt.
     if (!state.caps.serverTools) { open('period', `Show my standup report for ${phrase(scope, anchor)}${forWhom()}.`, scope, anchor); return; }
     state.ask = null;
-    const seq = ++state.seq;
+    const seq = ++state.seq, was = [state.scope, state.anchor];
     state.scope = scope; state.anchor = anchor;
     el.classList.add('is-busy');
     try {
@@ -150,6 +151,7 @@
     } catch (e) {
       if (seq !== state.seq) return;
       el.classList.remove('is-busy');
+      [state.scope, state.anchor] = was;
       state.error = e.message; draw();
     }
   }
@@ -283,7 +285,7 @@
     }
     const p = m.params || {};
     if (m.method === 'ui/notifications/tool-input') state.input = p.arguments || {};
-    else if (m.method === 'ui/notifications/tool-result') take(p);
+    else if (m.method === 'ui/notifications/tool-result') { ++state.seq; el.classList.remove('is-busy'); take(p); }
     else if (m.method === 'ui/notifications/tool-cancelled' && !state.report) { state.error = 'The report was cancelled.'; draw(); }
   });
 
@@ -307,7 +309,7 @@
       protocolVersion: PROTOCOL,
       appInfo: { name: 'standup-report', version: '2.0.0' },
       appCapabilities: { availableDisplayModes: ['inline'] },
-    }).then((r) => { state.caps = (r && r.hostCapabilities) || {}; state.local = !!(r && r.hostInfo && r.hostInfo.name === 'standup'); notify('ui/notifications/initialized'); if (state.report || state.error) draw(); })
+    }, 60000).then((r) => { state.caps = (r && r.hostCapabilities) || {}; state.local = !!(r && r.hostInfo && r.hostInfo.name === 'standup'); notify('ui/notifications/initialized'); if (state.report || state.error) draw(); })
       .catch(() => notify('ui/notifications/initialized'));
   }
 })();
