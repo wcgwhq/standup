@@ -2,7 +2,7 @@
 name: standup
 description: Writes the user's standup update, what they and their coding agents did, from git commits and agent sessions, with token usage and an estimated cost, for today, a week, a month or any date range. Use when the user says "standup", "write my standup update", "what have we done today", "what have you worked on today", "what did I work on this week", "what did we ship this month", asks for an EOD, an EOW, a daily summary or a week recap, or asks "how many tokens did we use". Works on a git branch, a worktree path or a predefined named unit. Reads Claude Code, Codex, Grok, Claude Cowork, Gemini CLI, opencode, Cursor and Antigravity, including work run in orchestrator worktrees (T3 Code, Superconductor, Conductor and others). Personal projects the user lists are kept separate from the work totals. Designed to run cold in a fresh session with no prior chat context.
 argument-hint: "[today | yesterday | this week | last week | this month] [unit] [voice]"
-allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py)
+allowed-tools: mcp__plugin_standup_standup__standup_report, mcp__plugin_standup_standup__standup_check, Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py)
 ---
 
 # Standup
@@ -20,7 +20,9 @@ Asked what Standup can do (or `help`) → five lines at most: the periods, their
 
 ## How to run
 
-`${CLAUDE_SKILL_DIR}` is this folder. Prefer `--json`.
+Have the Standup MCP tool `standup_report`? Use it, not the scripts: `period` `day` (`week` for `week.md`), `args` the same flags, always with `--unit <name>`, or `--path` and the current folder when no unit fits. It reads the same data, and apps that show its report view draw it as cards. Its `settings` holds `style` (their `style.md`: follow it), `voice` (their default) and `own_voices`.
+
+No tool: run the script. `${CLAUDE_SKILL_DIR}` is this folder. Prefer `--json`.
 
 ```bash
 python3 ${CLAUDE_SKILL_DIR}/standup.py --json
@@ -32,7 +34,7 @@ Usual request "everything today" → `--unit work` when defined. Branch/project 
 
 ### Sandbox (Cowork etc.)
 
-If home is not `/Users/…` or `/home/…`, use MCP `standup_check` / `standup_report` on the user's machine (`--path`/`--unit` as real paths). Its `settings` is what you can't read there: `style` is their `style.md` (follow it), `voice` their default, `own_voices` their voice files. Save feedback with `standup_remember`, not a file edit. If tools are missing, say sessions/tokens/cost cannot be read; never present that report as complete.
+If home is not `/Users/…` or `/home/…`, the tools run on the user's machine: `--path`/`--unit` as real paths, `standup_check` for setup, feedback saved with `standup_remember`, not a file edit. If the tools are missing there, say sessions/tokens/cost cannot be read; never present that report as complete.
 
 ### Date window (verify before reporting)
 
@@ -44,12 +46,14 @@ Resolve weekdays to `YYYY-MM-DD`, then confirm with `date` (macOS `date -j -f "%
 
 ## Write the update
 
-From commits + `worked_on` + `activity`: few themes (not one bullet per commit). Own words only—never paste asks/replies. Uncommitted/`activity` work = in progress, not shipped. A commit's `agent` made it with you (`by_agent`: alone); `agent_prs` are pull requests agents opened elsewhere (cloud, a server): their work too. Personal/`group` stay in their sections. Token headline: output + fresh input, grand total mostly cache reads; name only `contributed`; Cursor/Antigravity as session counts only. Cost ≈ list prices as of `prices_as_of`; call out `unpriced`. If `style.md` exists, follow it (Slack markup → `style.slack-markup.example.md`).
+From commits + `worked_on` + `activity`: few themes (not one bullet per commit). Own words only—never paste asks/replies. Uncommitted/`activity` work = in progress, not shipped. A commit's `agent` made it with you (`by_agent`: alone); `agent_prs` are pull requests agents opened elsewhere (cloud, a server): their work too. Personal/`group` stay in their sections. Token headline: output + fresh input, grand total mostly cache reads; name only `contributed`; sources in `estimated` are estimates. Cost ≈ list prices as of `prices_as_of`; call out `unpriced`. If `style.md` exists, follow it (Slack markup → `style.slack-markup.example.md`).
 
 ## Voices and feedback
 
 Voices in `voices/` (or `~/.claude/standup/voices/`) change wording only when named or set in `config.json`. Facts, order, and the dated title stay literal. Save lasting preferences under `## Learned from feedback` in `style.md`.
 
 ## After
+
+If the report's `note` says the app shows the report view, call `standup_report` once more with the same `period` and `args` and `update` set to what you wrote, by voice (`{"plain": "…"}`). It reuses the report, so nothing is read again, and the cards show the update.
 
 One "Try next" line outside the paste, unless they asked for the update only.

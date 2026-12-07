@@ -197,9 +197,10 @@ your agents and what they answered and, when a repo has commits by someone else,
 email address.
 
 In Claude Code and the Claude app, the plugin also starts a small local MCP server,
-`standup_mcp.py`. It is for Claude Cowork, whose sandbox can't see your agents' session
-files: the server runs the same scripts on your computer, as you, and gives the agent
-the same report. So a Cowork session reads, through it, folders that Cowork itself does
+`standup_mcp.py`, and the skill gets its report from it wherever the agent has it. It
+runs the same scripts on your computer, as you, and gives the agent the same report.
+That is what makes Claude Cowork work, whose sandbox can't see your agents' session
+files. So a Cowork session reads, through it, folders that Cowork itself does
 not share with the sandbox. It passes on only the scripts' report flags and `--init`,
 never one that writes or reads a file you name, and opens no network connection
 either. Each report also carries your `style.md`, default voice and own voices, which
@@ -215,7 +216,9 @@ Apps that show MCP Apps display the report as four cards: a poster of the
 period, the update in six voices, an hour-by-hour map of agent work, your asks
 and commits, and a receipt of tokens and cost. Pick a day, week, month or all of
 it in the view's header; **Write the update** asks your agent, and the text it
-writes appears in the update card. Other apps get the same report as text. The
+writes appears in the update card, in the voice you asked for. Only an app that says
+it shows MCP Apps gets the cards' data; the others get the report as text, and the
+agent is never sent the report twice to fill the cards. The
 view lives in `skills/standup/app/` and the server puts it together into one
 file when an app asks for it: GSAP (its Standard licence) and the fonts
 Bricolage Grotesque and JetBrains Mono (SIL Open Font License, in `app/fonts/`)

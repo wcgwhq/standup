@@ -21,9 +21,15 @@ and voice, each with completions) and `setup`.
 One interactive view (MCP Apps, `ui://standup/report.html`), put together
 from app/ when a host asks for it: hosts that render MCP Apps show
 standup_report's result as report cards (a poster, the update, an hour-by-hour
-map and a receipt), and its nav asks this server for other periods. The view
-gets the whole report as structuredContent; the text the agent reads leaves out
-the hour-by-hour map, which only the view draws.
+map and a receipt), and its nav asks this server for other periods.
+
+Only a host that says at initialize that it shows MCP Apps gets the view's
+data: the whole report as structuredContent, and a line telling the agent to
+send the written update back for the view. Other hosts get the report as text,
+without the hour-by-hour map, which only the view draws. (Claude Code gives its
+agent structuredContent in place of the text, so sending it to a host with no
+view would only cost the agent tokens.) The update call reuses the report it
+follows instead of reading everything again, and answers the agent in a line.
 
 MCP over stdio: one JSON-RPC message per line. Python 3.9, no packages, no
 network. It runs the scripts as they are, so the report is the same one a
@@ -41,6 +47,7 @@ import platform
 import re
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = {"day": "standup.py", "week": "standup_week.py"}
@@ -175,6 +182,26 @@ PROMPTS = [
         "description": "Check what Standup can read on this computer and create the missing settings.",
     },
 ]
+
+
+# What the host said at initialize: whether it shows MCP Apps.
+CLIENT = {"ui": False}
+UI_EXTENSION = "io.modelcontextprotocol/ui"
+
+# The last few reports, so the update call that follows one, and the view asking
+# for the report it was just sent, don't read everything again:
+# {(period, args, today): (time, report)}. The update call reuses a report for 15
+# minutes; any other call for a minute, so a new request still gets fresh data.
+REPORTS: dict = {}
+REUSE_SECONDS = {"update": 15 * 60, "other": 60}
+KEEP_REPORTS = 4
+
+
+def shows_view(params: dict) -> bool:
+    """True when an initialize request says the host renders MCP Apps."""
+    caps = (params or {}).get("capabilities") or {}
+    return any(isinstance(group, dict) and UI_EXTENSION in group
+               for group in (caps.get("extensions"), caps.get("experimental")))
 
 
 def check_args(period: str, args: list) -> str | None:
@@ -366,43 +393,69 @@ def voice_texts(update) -> dict:
     return out
 
 
-def call_tool(name: str, arguments: dict) -> tuple[bool, str, dict | None]:
-    """(ok, the text the agent reads, the report for the view or None)."""
+def call_tool(name: str, arguments: dict) -> tuple:
+    """(ok, the text the agent reads, structuredContent or None, _meta or None).
+
+    The update call's structuredContent is only the update: the report the view
+    shows goes in _meta, which the spec keeps out of the agent's context, so the
+    agent isn't sent the report twice."""
     if name == "standup_check":
         ok, out = run(SCRIPTS["day"], ["--init"] if arguments.get("init") else ["--check"])
-        return ok, host_line() + "\n\n" + out, None
+        return ok, host_line() + "\n\n" + out, None, None
     if name == "standup_report":
         period = arguments.get("period") or "day"
         if period not in SCRIPTS:
-            return False, "period must be 'day' or 'week'.", None
+            return False, "period must be 'day' or 'week'.", None, None
         args = arguments.get("args") or []
         if not isinstance(args, list):
-            return False, "args must be a list of strings.", None
+            return False, "args must be a list of strings.", None, None
         args = [a for a in args if a != "--json"]  # the report is always JSON
         problem = check_args(period, args)
         if problem:
-            return False, problem, None
+            return False, problem, None, None
         args, note = scope_args(args)
         if args is None:
-            return False, note, None
-        ok, out = run(SCRIPTS[period], [*args, "--json"])
-        if not ok:
-            return False, out, None
-        try:
-            report = compact_report(json.loads(out))
-        except ValueError:
-            return True, out, None
+            return False, note, None, None
+        is_update = "update" in arguments
+        updates = voice_texts(arguments.get("update"))
+        if is_update and not CLIENT["ui"]:
+            return True, "This app doesn't show the report view, so there is nothing to send the update to.", None, None
+        if is_update and not updates:
+            return True, ("The view shows only these voices: " + ", ".join(VOICES).replace("oneliner", "one-liner") + ". Send the update under "
+                          "one of them (an own voice as plain) to show it."), None, None
+        key = (period, tuple(args), dt.date.today().isoformat())
+        held = REPORTS.get(key)
+        if held and time.time() - held[0] < REUSE_SECONDS["update" if is_update else "other"]:
+            report = held[1]
+        else:
+            ok, out = run(SCRIPTS[period], [*args, "--json"])
+            if not ok:
+                return False, out, None, None
+            try:
+                report = compact_report(json.loads(out))
+            except ValueError:
+                return True, out, None, None
+            REPORTS.pop(key, None)
+            REPORTS[key] = (time.time(), report)
+            while len(REPORTS) > KEEP_REPORTS:
+                REPORTS.pop(next(iter(REPORTS)))
+        if updates:
+            text = f"The view shows the update in {len(updates)} voice{'s' if len(updates) != 1 else ''}."
+            return True, (note + "\n" + text) if note else text, {"updates": updates}, \
+                {"standup/report": {**report, "updates": updates}}
         # The agent reads the report without the hour-by-hour map; the view gets all of it.
         text = json.dumps({k: v for k, v in report.items() if k != "hours"}, separators=(",", ":"), ensure_ascii=False)
-        updates = voice_texts(arguments.get("update"))
-        if updates:
-            report["updates"] = updates
-            note = (note + "\n" if note else "") + f"The view shows the update in {len(updates)} voice{'s' if len(updates) != 1 else ''}."
-        return True, (note + "\n" + text) if note else text, report
+        if not CLIENT["ui"]:
+            return True, (note + "\n" + text) if note else text, None, None
+        ask = ("This app shows the report view. Once the update is written, call standup_report "
+               "again with the same period and args, and update set to the texts by voice.")
+        note = (note + "\n" if note else "") + ask
+        # Some hosts (Claude Code among them) give the agent structuredContent and not the text.
+        return True, note + "\n" + text, {**report, "note": note}, None
     if name == "standup_remember":
         ok, text = remember(arguments.get("add"), arguments.get("replaces"), arguments.get("forget"))
-        return ok, text, None
-    return False, f"Unknown tool {name!r}.", None
+        return ok, text, None, None
+    return False, f"Unknown tool {name!r}.", None, None
 
 
 def units() -> list:
@@ -488,6 +541,7 @@ def handle(msg: dict) -> dict | None:
     if mid is None:
         return None  # a notification, such as notifications/initialized
     if method == "initialize":
+        CLIENT["ui"] = shows_view(msg.get("params"))
         asked = (msg.get("params") or {}).get("protocolVersion")
         result = {"protocolVersion": asked or PROTOCOL,
                   "capabilities": {"tools": {}, "prompts": {}, "resources": {}, "completions": {},
@@ -521,12 +575,14 @@ def handle(msg: dict) -> dict | None:
     elif method == "tools/call":
         params = msg.get("params") or {}
         try:
-            ok, text, view = call_tool(params.get("name"), params.get("arguments") or {})
+            ok, text, view, meta = call_tool(params.get("name"), params.get("arguments") or {})
         except Exception as exc:  # report it to the agent, keep the server up
-            ok, text, view = False, f"{type(exc).__name__}: {exc}", None
+            ok, text, view, meta = False, f"{type(exc).__name__}: {exc}", None, None
         result = {"content": [{"type": "text", "text": text}], "isError": not ok}
         if view is not None:
             result["structuredContent"] = view
+        if meta is not None:
+            result["_meta"] = meta
     else:
         return {"jsonrpc": "2.0", "id": mid,
                 "error": {"code": -32601, "message": f"Method not found: {method}"}}
