@@ -7,6 +7,8 @@
 //   await tab.evaluate('document.fonts.ready.then(() => true)'); // awaits a returned promise
 //   writeFileSync('card.png', await tab.screenshot({ format: 'png' }));
 //   await chrome.close();
+//
+// launchChrome({ webgl: true }) draws WebGL on the GPU, or in software where there is none (CI).
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,7 +21,7 @@ const BROWSERS = [
   'chromium',
 ];
 
-export async function launchChrome() {
+export async function launchChrome({ webgl = false } = {}) {
   const binary = BROWSERS.find((candidate) => spawnSync(candidate, ['--version']).status === 0);
   if (!binary) return null;
   const profile = mkdtempSync(path.join(tmpdir(), 'chrome-'));
@@ -31,7 +33,7 @@ export async function launchChrome() {
       `--user-data-dir=${profile}`,
       '--no-first-run',
       '--no-default-browser-check',
-      '--disable-gpu',
+      ...(webgl ? ['--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] : ['--disable-gpu']),
       '--hide-scrollbars',
       'about:blank',
     ],
@@ -100,6 +102,12 @@ export async function launchChrome() {
       if (mobile) await call('Emulation.setTouchEmulationEnabled', { enabled: true });
       return {
         call,
+        /** Calls `listener(params)` on each `method` event from this tab (enable its domain first). */
+        on(method, listener) {
+          listeners.add(
+            (event) => event.method === method && event.sessionId === sessionId && listener(event.params),
+          );
+        },
         async goto(url) {
           const loaded = next('Page.loadEventFired', sessionId);
           await call('Page.navigate', { url });
