@@ -8,6 +8,8 @@
         "Codex starts Standup's server, so in the ChatGPT app the report cards show in the chat, and Codex in a terminal gets the same tools as Claude Code."
       ],
       "changed": [
+        "Setup opens with a welcome that names its four questions, then Start or Not now.",
+        "Each answer in setup has a radio mark that fills when it is chosen, and each project has a Work or Personal switch and a pencil on its name to rename it.",
         "When the cards are narrow, each voice in setup shows its icon beside its name, as on a phone."
       ],
       "fixed": [

@@ -1114,23 +1114,25 @@
   }
 
   // ---- Make it yours ----
-  // The first report asks four things once, on a card of its own: where the update is posted,
-  // who reads it, the voice, and which projects are personal. "Not now" goes straight to the
-  // report. Later the key beside the save key opens it again, with what Standup has learned
-  // from corrections and a key to forget each line.
+  // The first report asks four things once, on a card of its own, after a welcome that names them:
+  // where the update is posted, who reads it, the voice, and which projects are personal. "Not now"
+  // goes straight to the report. Later the key beside the save key opens it again (no welcome),
+  // with what Standup has learned from corrections and a key to forget each line.
   const SLIDERS_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h4M9.5 4.5h4M2.5 11.5h7M12.5 11.5h1"/><circle cx="8" cy="4.5" r="1.5"/><circle cx="11" cy="11.5" r="1.5"/></svg>`;
   const SETUP_SAMPLE = { plain: 'went public', pirate: 'hoisted the colours, she sails public now', genz: 'went public and she is not taking questions',
     corporate: 'pleased to report a successful public listing', oneliner: 'went public. A tool that tells you what you did, built by someone who needed it',
     observational: 'went public. Now strangers can watch me forget my own day' };
   const AUDIENCE = [['team', 'My team', 'No token or cost numbers'], ['boss', 'My boss', 'No token or cost numbers'], ['me', 'Just me', 'Tokens and cost too']];
   const SETUP_Q = {
+    welcome: ['Make Standup yours.', 'Four quick questions, so every update is worded and counted your way. Change any answer later.'],
     app: ['Where do you post it?', 'The copy key bolds the update the way this app reads it.'],
     audience: ['Who reads it?', 'Numbers stay out of anything a team or a boss reads.'],
     voice: ['Pick a voice.', 'Every voice keeps the facts. Change it any time on the update card.'],
-    projects: ['Which are personal?', 'Personal projects stay out of the work totals. Rename one to change what the update calls it.'],
+    projects: ['Which are personal?', 'Personal projects stay out of the work totals. Tap a name to rename it.'],
     learned: ['What it learned.', 'Your corrections, kept for every update. Forget a line and it stops.'],
   };
-  const setupSteps = (sp) => ['app', 'audience', 'voice', 'projects', ...(sp.mode === 'edit' && sp.learned.length ? ['learned'] : [])];
+  const setupSteps = (sp) => [...(sp.mode === 'first' ? ['welcome'] : []), 'app', 'audience', 'voice', 'projects', ...(sp.mode === 'edit' && sp.learned.length ? ['learned'] : [])];
+  const PENCIL = '<svg class="ps-pencil" viewBox="0 0 16 16" aria-hidden="true"><path d="M10.8 2.7a1.6 1.6 0 0 1 2.3 2.3L6 12.1l-3.1.8.8-3.1zM9.6 3.9l2.5 2.5"/></svg>';
   function newSetup(mode, rep, d, st) {
     const set = (rep.settings && rep.settings.setup) || {}, personal = set.personal || [];
     const repos = [...new Set([...d.projects.map((p) => p.repo), ...personal])].filter(Boolean).slice(0, 10);
@@ -1143,22 +1145,27 @@
   function setupHTML(sp, texts, o) {
     const steps = setupSteps(sp), kind = steps[sp.step], last = sp.step === steps.length - 1;
     const [q, line] = SETUP_Q[kind];
-    const opt = (k, on, inner, cls = '') => `<button type="button" class="ps-cell ps-opt ${cls}" data-pick="${esc(k)}" aria-pressed="${on}">${inner}</button>`;
+    // One answer per question: each option carries a radio mark that fills when it is the one.
+    const opt = (k, on, inner, cls = '') => `<button type="button" class="ps-cell ps-opt ${cls}" data-pick="${esc(k)}" aria-pressed="${on}"><i class="ps-mark" aria-hidden="true"></i>${inner}</button>`;
+    const asks = steps.filter((k) => k !== 'welcome'), n = asks.indexOf(kind) + 1;
     let opts = '';
+    if (kind === 'welcome') opts = asks.slice(0, 4).map((k, i) => `<div class="ps-cell ps-intro"><span>0${i + 1}</span><b>${esc({ app: 'Where you post it', audience: 'Who reads it', voice: 'The voice', projects: 'Personal projects' }[k])}</b></div>`).join('');
     if (kind === 'app') opts = APPS.map(([k, name]) => opt(k, sp.a.paste_app === k, `<b>${name}</b>`)).join('');
     if (kind === 'audience') opts = AUDIENCE.map(([k, name, what]) => opt(k, sp.a.audience === k, `<b>${name}</b><span>${what}</span>`)).join('');
     if (kind === 'voice') opts = VOICES.map(([k, name]) => opt(k, (sp.a.voice || 'plain').replace(/[^a-z]/g, '') === k,
       `<svg class="voice-icon" viewBox="0 0 56 48" aria-hidden="true">${(window.SU_VOICES || {})[k] || ''}</svg><b>${name}</b><span>${esc(firstOutcome(texts[k]) || SETUP_SAMPLE[k])}</span>`, 'ps-voice')).join('');
-    if (kind === 'projects') opts = sp.repos.length ? sp.repos.map((r) => `<div class="ps-cell ps-proj"><input type="text" value="${esc(sp.names[r] || r)}" data-name="${esc(r)}" aria-label="What the update calls ${esc(r)}" spellcheck="false"><button type="button" class="ps-tog" data-personal="${esc(r)}" aria-pressed="${sp.personal.has(r)}">Personal</button></div>`).join('')
+    // Each project is work or personal: a two-way switch, and a pencil on the name it can be renamed to.
+    if (kind === 'projects') opts = sp.repos.length ? sp.repos.map((r) => `<div class="ps-cell ps-proj"><label class="ps-name">${PENCIL}<input type="text" value="${esc(sp.names[r] || r)}" data-name="${esc(r)}" aria-label="What the update calls ${esc(r)}" spellcheck="false"></label><div class="ps-seg" role="group" aria-label="${esc(r)} is">${[['work', 'Work'], ['personal', 'Personal']].map(([k, label]) => `<button type="button" data-personal="${esc(r)}" data-side="${k}" aria-pressed="${sp.personal.has(r) === (k === 'personal')}">${label}</button>`).join('')}</div></div>`).join('')
       : '<div class="ps-cell ps-proj"><p>No projects in this report yet.</p></div>';
     if (kind === 'learned') opts = sp.learned.map((l, i) => `<div class="ps-cell ps-proj ps-learn${l.gone ? ' is-gone' : ''}"><p>${esc(l.line.replace(/^\d{4}-\d{2}-\d{2}:\s*/, ''))}</p><button type="button" class="ps-tog" data-forget="${i}"${l.gone ? ' disabled' : ''}>${l.gone ? 'Forgotten' : 'Forget'}</button></div>`).join('');
-    const back = sp.step ? ['Back', SETUP_Q[steps[sp.step - 1]][0]] : sp.mode === 'first' ? ['Not now', 'Show my report'] : ['Close', 'Back to the report'];
-    return `<header class="slip-head ps-head">${LOCK}<span>Make it yours · ${sp.step + 1} of ${steps.length}</span></header>
+    const back = kind === 'welcome' ? ['Not now', 'Show my report'] : sp.step ? ['Back', SETUP_Q[steps[sp.step - 1]][0]] : ['Close', 'Back to the report'];
+    const go = kind === 'welcome' ? 'Start' : last ? 'Save' : 'Next';
+    return `<header class="slip-head ps-head">${LOCK}<span>${n ? `Make it yours · ${n} of ${asks.length}` : `${asks.length} questions · about a minute`}</span></header>
       <div class="ps ps-setup ps-su-${kind}">
         <div class="ps-cell ps-msg" style="grid-area:msg"><p class="ps-title">${esc(sp.said ? 'Saved.' : q)}</p><p class="ps-line" aria-live="polite">${esc(sp.said || line)}</p></div>
         <button type="button" class="ps-cell ps-alt" data-su="back" style="grid-area:back"><span>${back[0]}</span><b>${esc(back[1])}</b></button>
         <div class="ps-opts" style="grid-area:opts">${opts}</div>
-        <button type="button" class="ps-cell ps-go" data-su="next" style="grid-area:go"><span>${last ? 'Save' : 'Next'}</span>${last ? TICK : CHEVRON(1)}</button>
+        <button type="button" class="ps-cell ps-go" data-su="next" style="grid-area:go"><span>${go}</span>${last ? TICK : CHEVRON(1)}</button>
       </div>`;
   }
   // What the answers change, for the server; and the same in words, for a prompt to the agent.
@@ -1188,9 +1195,9 @@
       setTimeout(() => el.contains(b) && go(sp.step + 1), still ? 0 : 260);
     }));
     el.querySelectorAll('[data-personal]').forEach((b) => b.addEventListener('click', () => {
-      const r = b.dataset.personal, on = !sp.personal.has(r);
+      const r = b.dataset.personal, on = b.dataset.side === 'personal';
       if (on) sp.personal.add(r); else sp.personal.delete(r);
-      b.setAttribute('aria-pressed', on);
+      b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
     }));
     el.querySelectorAll('[data-name]').forEach((i) => i.addEventListener('input', () => { sp.names[i.dataset.name] = i.value; }));
     el.querySelectorAll('[data-forget]').forEach((b) => b.addEventListener('click', async () => {
