@@ -32,3 +32,6 @@ coverage/
 .vercel/
 .turbo/
 **/.claude/settings.local.json
+
+# Sky still frames (npm run sky:stills), per machine
+.sky/
