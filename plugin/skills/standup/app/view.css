@@ -92,16 +92,21 @@
 .is-picture .slip { cursor: auto; }
 .su-bar { flex-wrap: nowrap; container: bar / inline-size; }
 .su-bar > .su-when { min-width: 0; }
-/* Narrower, one row still: the sun drops its time (the dial shows it), then the name drops to the mark. */
-@container bar (max-width: 700px) { .su-name bdi { display: none; } }
+/* Narrower, one row still: the sun drops its time (the dial shows it), then the name drops to the
+   mark; then the picker takes a line of its own, whole. seg() in view.js picks the first that fits. */
+.su-bar[data-fit~='no-name'] .su-name bdi, .su-bar[data-fit~='no-time'] .sk-time { display: none; }
+.su-bar[data-fit~='no-time'] .su-skyk .su-skybtn:not(.su-save) { padding: 0; }
+.su-bar[data-fit='stacked'] { flex-wrap: wrap; }
+.su-bar[data-fit='stacked'] .su-skyk { margin-left: auto; }
+.su-bar[data-fit='stacked'] .su-when { flex: 1 1 100%; margin: 0; }
+.su-bar[data-fit='stacked'] .su-seg { display: flex; flex: 1 1 auto; }
+.su-bar[data-fit='stacked'] .seg-k { flex: 1 1 auto; justify-content: center; }
 /* Same well as the time picker: same height, corners and inset, so the row reads as one. */
 .su-skybtn { all: unset; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; height: var(--bar-h); min-width: var(--bar-h); padding: 0 0.8rem 0 0.45rem; border-radius: 0.8rem; cursor: pointer; box-sizing: border-box;
   background: var(--surface-well); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.14); transition: background-color 0.15s ease-out; }
 .su-skybtn:hover, .su-skybtn[aria-expanded='true'] { background: color-mix(in srgb, var(--ink) 10%, var(--surface-well)); }
 .su-skybtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .su-skybtn svg { display: block; width: 1.9rem; height: 1.9rem; flex: none; overflow: visible; }
-/* Narrower, the sun drops its time and sits dead centre in a square. */
-@container bar (max-width: 790px) { .sk-time { display: none; } .su-skybtn { padding: 0; } }
 .su-skybtn .sd-sun .sd-air > circle:first-child, .su-skybtn .sd-moon .sd-air { display: none; }
 .su-skybtn[data-sky='night'] .sd-sun, .su-skybtn:not([data-sky='night']) .sd-moon { display: none; }
 .su-skybtn:hover svg { rotate: -8deg; }

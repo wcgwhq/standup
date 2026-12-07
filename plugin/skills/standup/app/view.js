@@ -932,15 +932,22 @@
   }
   // The pill: under the open scope and its choices when they share a row, under the scope alone
   // when the choices have dropped into the tray. From where it was, if the scope just changed.
+  // The bar keeps the picker on one line as long as it can: first the sun drops its time, then the
+  // name drops to the mark, then the picker takes a line of its own; only when even that line is too
+  // short (a phone) do the choices drop into the tray.
+  const FITS = ['', 'no-time', 'no-time no-name', 'stacked'];
   function seg(el, reduce) {
     const track = el.querySelector('.su-seg'); if (!track) return;
+    const bar = track.closest('.su-bar');
     const pill = track.querySelector('.seg-pill'), k = track.querySelector('.seg-k[aria-pressed="true"]'), opts = track.querySelector('.seg-opts');
     const g = window.gsap;
     const rect = () => {
-      // Measure the row as one line first: if anything wraps, the choices go to the tray.
+      // Measure the picker as one line at each fit in turn; if it still wraps, the choices go to the tray.
       track.classList.remove('is-tray');
-      const keys = track.querySelectorAll('.seg-k, .seg-opts'), top = keys[0].offsetTop;
-      track.classList.toggle('is-tray', [...keys].some((x) => x.offsetTop > top + 20));
+      const keys = track.querySelectorAll('.seg-k, .seg-opts');
+      const wraps = () => [...keys].some((x) => x.offsetTop > keys[0].offsetTop + 20);
+      for (const fit of FITS) { if (bar) bar.dataset.fit = fit; if (!wraps()) break; }
+      track.classList.toggle('is-tray', wraps());
       const tray = track.classList.contains('is-tray');
       const right = tray ? k.offsetLeft + k.offsetWidth : opts.offsetLeft + opts.offsetWidth;
       return { x: k.offsetLeft, y: k.offsetTop, width: right - k.offsetLeft, height: tray ? opts.offsetTop - k.offsetTop : k.offsetHeight };
@@ -952,7 +959,7 @@
       g.from(opts.children, { autoAlpha: 0, x: -8, duration: 0.3, ease: 'power2.out', stagger: 0.04, delay: 0.14 });
     } else if (g) g.set(pill, to); else Object.assign(pill.style, { transform: `translate(${to.x}px,${to.y}px)`, width: to.width + 'px', height: to.height + 'px' });
     const keep = () => { const r = rect(); g ? g.set(pill, r) : Object.assign(pill.style, { transform: `translate(${r.x}px,${r.y}px)`, width: r.width + 'px', height: r.height + 'px' }); };
-    if (window.ResizeObserver) { el._segRO && el._segRO.disconnect(); (el._segRO = new ResizeObserver(keep)).observe(track); }
+    if (window.ResizeObserver) { el._segRO && el._segRO.disconnect(); (el._segRO = new ResizeObserver(keep)).observe(bar || track); }
     // Remember where the pill is, so the next render can slide it from here.
     track.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('pointerdown', () => {
       el._segFrom = g ? { x: g.getProperty(pill, 'x'), y: g.getProperty(pill, 'y'), width: pill.offsetWidth, height: pill.offsetHeight } : null;
