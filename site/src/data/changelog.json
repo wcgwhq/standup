@@ -2,6 +2,24 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.8.8",
+      "date": "2026-12-08",
+      "added": [],
+      "changed": [
+        "The header is quieter: a smaller logo and name that always show, with room around them, and the sun, save and setup keys beside the period picker. The picker's text is a size smaller and the row is 40 pixels tall instead of 46.",
+        "Setup hides the period picker and the sun until it is done, then they come in.",
+        "Each setup question arrives and leaves with motion: its title rises from its line, the answers come in one after another, and a choice fills with ink from where it was tapped.",
+        "Projects in setup are tiles: tap one to make it personal, tap its name to rename it.",
+        "Save in setup says Saving with a bar running along its foot, then Saved with a tick that draws itself.",
+        "The head of each setup question shows a tick for each question, full once it is answered."
+      ],
+      "fixed": [
+        "In setup, the calendar key in the header was taken for an answer and moved the questions on.",
+        "A short row of answers ends in blank ruled cells instead of a solid block of colour.",
+        "On a narrow card, a voice's radio mark no longer sits on a long name."
+      ]
+    },
+    {
       "version": "0.8.7",
       "date": "2026-12-07",
       "added": [],

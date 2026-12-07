@@ -934,9 +934,9 @@
   // The pill: under the open scope and its choices when they share a row, under the scope alone
   // when the choices have dropped into the tray. From where it was, if the scope just changed.
   // The bar keeps the picker on one line as long as it can: first the sun drops its time, then the
-  // name drops to the mark, then the picker takes a line of its own; only when even that line is too
+  // picker takes a line of its own (the logo and name always stay); only when even that line is too
   // short (a phone) do the choices drop into the tray.
-  const FITS = ['', 'no-time', 'no-time no-name', 'stacked'];
+  const FITS = ['', 'no-time', 'stacked'];
   function seg(el, reduce) {
     const track = el.querySelector('.su-seg'); if (!track) return;
     const bar = track.closest('.su-bar');
@@ -1139,7 +1139,7 @@
     app: ['Where do you post it?', 'The copy key bolds the update the way this app reads it.'],
     audience: ['Who reads it?', 'Numbers stay out of anything a team or a boss reads.'],
     voice: ['Pick a voice.', 'Every voice keeps the facts. Change it any time on the update card.'],
-    projects: ['Which are personal?', 'Personal projects stay out of the work totals. Tap a name to rename it.'],
+    projects: ['Which are personal?', 'Tap a project to make it personal: it stays out of the work totals. Tap its name to rename it.'],
     learned: ['What it learned.', 'Your corrections, kept for every update. Forget a line and it stops.'],
   };
   const setupSteps = (sp) => [...(sp.mode === 'first' ? ['welcome'] : []), 'app', 'audience', 'voice', 'projects', ...(sp.mode === 'edit' && sp.learned.length ? ['learned'] : [])];
@@ -1165,18 +1165,25 @@
     if (kind === 'audience') opts = AUDIENCE.map(([k, name, what]) => opt(k, sp.a.audience === k, `<b>${name}</b><span>${what}</span>`)).join('');
     if (kind === 'voice') opts = VOICES.map(([k, name]) => opt(k, (sp.a.voice || 'plain').replace(/[^a-z]/g, '') === k,
       `<svg class="voice-icon" viewBox="0 0 56 48" aria-hidden="true">${(window.SU_VOICES || {})[k] || ''}</svg><b>${name}</b><span>${esc(firstOutcome(texts[k]) || SETUP_SAMPLE[k])}</span>`, 'ps-voice')).join('');
-    // Each project is work or personal: a two-way switch, and a pencil on the name it can be renamed to.
-    if (kind === 'projects') opts = sp.repos.length ? sp.repos.map((r) => `<div class="ps-cell ps-proj"><label class="ps-name">${PENCIL}<input type="text" value="${esc(sp.names[r] || r)}" data-name="${esc(r)}" aria-label="What the update calls ${esc(r)}" spellcheck="false"></label><div class="ps-seg" role="group" aria-label="${esc(r)} is">${[['work', 'Work'], ['personal', 'Personal']].map(([k, label]) => `<button type="button" data-personal="${esc(r)}" data-side="${k}" aria-pressed="${sp.personal.has(r) === (k === 'personal')}">${label}</button>`).join('')}</div></div>`).join('')
+    // Each project is a tile: tapping it flips it between work and personal (personal is inked, like
+    // a chosen answer), and its name, at the foot, is the field it is renamed in.
+    if (kind === 'projects') opts = sp.repos.length ? sp.repos.map((r) => { const on = sp.personal.has(r);
+      return `<div class="ps-cell ps-tile${on ? ' is-on' : ''}">
+        <button type="button" class="ps-flip" data-personal="${esc(r)}" aria-pressed="${on}" aria-label="${esc(r)} is personal"></button>
+        <span class="ps-kind ps-roll" aria-hidden="true"><span>${on ? 'Personal' : 'Work'}</span></span><i class="ps-switch" aria-hidden="true"></i>
+        <label class="ps-name">${PENCIL}<input type="text" value="${esc(sp.names[r] || r)}" data-name="${esc(r)}" aria-label="What the update calls ${esc(r)}" spellcheck="false"></label></div>`; }).join('')
       : '<div class="ps-cell ps-proj"><p>No projects in this report yet.</p></div>';
     if (kind === 'learned') opts = sp.learned.map((l, i) => `<div class="ps-cell ps-proj ps-learn${l.gone ? ' is-gone' : ''}"><p>${esc(l.line.replace(/^\d{4}-\d{2}-\d{2}:\s*/, ''))}</p><button type="button" class="ps-tog" data-forget="${i}"${l.gone ? ' disabled' : ''}>${l.gone ? 'Forgotten' : 'Forget'}</button></div>`).join('');
     const back = kind === 'welcome' ? ['Not now', 'Show my report'] : sp.step ? ['Back', SETUP_Q[steps[sp.step - 1]][0]] : ['Close', 'Back to the report'];
     const go = kind === 'welcome' ? 'Start' : last ? 'Save' : 'Next';
-    return `<header class="slip-head ps-head">${LOCK}<span>${n ? `Make it yours · ${n} of ${asks.length}` : `${asks.length} questions · about a minute`}</span></header>
+    // The head counts the questions with a rail of ticks: the ones answered are full, this one fills.
+    const rail = n ? `<span class="ps-steps" role="img" aria-label="Question ${n} of ${asks.length}">${asks.map((_, i) => `<i${i < n - 1 ? ' class="is-done"' : i === n - 1 ? ' class="is-now"' : ''}></i>`).join('')}</span>` : '';
+    return `<header class="slip-head ps-head">${LOCK}<span class="ps-where">${n ? 'Make it yours' : `${asks.length} questions · about a minute`}${rail}</span></header>
       <div class="ps ps-setup ps-su-${kind}">
-        <div class="ps-cell ps-msg" style="grid-area:msg"><p class="ps-title">${esc(sp.said ? 'Saved.' : q)}</p><p class="ps-line" aria-live="polite">${esc(sp.said || line)}</p></div>
+        <div class="ps-cell ps-msg" style="grid-area:msg"><p class="ps-title"><span class="ps-rise">${esc(sp.said ? 'Saved.' : q)}</span></p><p class="ps-line" aria-live="polite">${esc(sp.said || line)}</p></div>
         <button type="button" class="ps-cell ps-alt" data-su="back" style="grid-area:back"><span>${back[0]}</span><b>${esc(back[1])}</b></button>
         <div class="ps-opts" style="grid-area:opts">${opts}</div>
-        <button type="button" class="ps-cell ps-go" data-su="next" style="grid-area:go"><span>${go}</span>${last ? TICK : CHEVRON(1)}</button>
+        <button type="button" class="ps-cell ps-go" data-su="next" style="grid-area:go"><span class="ps-roll"><span>${go}</span></span>${last ? TICK : CHEVRON(1)}</button>
       </div>`;
   }
   // What the answers change, for the server; and the same in words, for a prompt to the agent.
@@ -1193,50 +1200,153 @@
     if (Object.keys(names).length) { out.names = names; words.push(...Object.entries(names).map(([r, n]) => `call ${r} “${n}”`)); }
     return { out, prompt: `Save my Standup setup: ${words.join(', ') || 'nothing to change'}.` };
   }
+  // A label that changes rolls: the old words leave upward, the new come up from below.
+  function roll(box, text, g, dir = 1) {
+    const old = box.lastElementChild, nu = document.createElement('span');
+    nu.textContent = text; box.append(nu);
+    if (!g) return old && old.remove();
+    g.killTweensOf(box.children);
+    if (old) g.to(old, { yPercent: -110 * dir, duration: 0.28, ease: 'power2.in', onComplete: () => old.remove() });
+    g.from(nu, { yPercent: 110 * dir, duration: 0.42, ease: 'power3.out', delay: old ? 0.1 : 0 });
+  }
+  // Ink spreads from where the cell was pressed: the new colour grows in a circle over the old.
+  function ink(cell, e, on, g) {
+    if (!g) return;
+    const r = cell.getBoundingClientRect(), x = e && e.clientX ? e.clientX - r.left : r.width / 2, y = e && e.clientY ? e.clientY - r.top : r.height / 2;
+    const reach = Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y)) + 2;
+    const i = document.createElement('i');
+    i.className = 'ps-ink'; i.style.background = on ? 'var(--pk)' : 'var(--sheet)';
+    cell.style.background = on ? 'var(--sheet)' : 'var(--pk)';
+    cell.prepend(i);
+    g.fromTo(i, { clipPath: `circle(0px at ${x}px ${y}px)` }, { clipPath: `circle(${reach}px at ${x}px ${y}px)`, duration: 0.5, ease: 'power3.out',
+      onComplete: () => { i.remove(); cell.style.background = ''; } });
+  }
+  // The answers' grid stays ruled to its last cell: blank cells finish a short row.
+  function fillRow(box) {
+    box.querySelectorAll('.ps-pad').forEach((x) => x.remove());
+    const cols = getComputedStyle(box).gridTemplateColumns.split(' ').length, n = box.children.length;
+    for (let i = (cols - (n % cols)) % cols; i > 0; i--) box.insertAdjacentHTML('beforeend', '<div class="ps-cell ps-pad" aria-hidden="true"></div>');
+  }
+  // What moves when a question comes and goes: the words and marks in the cells. The cells and
+  // their rules stay, so the sheet never shows its ink through a gap.
+  const INSIDE = '.ps-opts > .ps-cell > :not(.ps-flip):not(.ps-ink)';
+  // Their CSS has its own opacity, transitions and rotate/translate (hover, chosen): the tween ends
+  // on plain values and then hands every property back to the stylesheet.
+  const CLEAR = 'opacity,visibility,transform,translate,rotate,scale,transition';
+  // A question arrives: its title rises out of its line, the tick on the rail fills, the answers
+  // come in one after another in reading order. Going back runs it downward.
+  function enterSetup(el, sp, g) {
+    const ps = el.querySelector('.ps-setup'), opts = ps.querySelector('.ps-opts');
+    fillRow(opts);
+    if (window.ResizeObserver) { const ro = new ResizeObserver(() => fillRow(opts)); ro.observe(opts); el._bin.push(() => ro.disconnect()); }
+    if (!g) return;
+    const dir = sp.dir || 1, first = !sp.dir;
+    const tl = g.timeline({ defaults: { ease: 'power3.out' } });
+    if (first) tl.from(el.querySelector('.slip-blank'), { autoAlpha: 0, y: 18, scale: 0.985, duration: 0.6, ease: 'power4.out' });
+    tl.from(ps.querySelector('.ps-rise'), { yPercent: 110 * dir, duration: 0.5, ease: 'power4.out' }, first ? 0.15 : 0)
+      .from(ps.querySelector('.ps-line'), { autoAlpha: 0, y: 8 * dir, duration: 0.45, clearProps: CLEAR }, '<0.12')
+      .fromTo(opts.querySelectorAll(INSIDE), { autoAlpha: 0, y: 14 * dir, transition: 'none' }, { autoAlpha: 1, y: 0, transition: 'none', duration: 0.45, stagger: 0.025, clearProps: CLEAR }, '<0.02')
+      .from(ps.querySelector('.ps-alt b'), { autoAlpha: 0, x: -6 * dir, duration: 0.4, clearProps: CLEAR }, '<');
+    const now = el.querySelector('.ps-steps .is-now');
+    if (now) tl.fromTo(now, { '--f': 0 }, { '--f': 1, duration: 0.6, ease: 'power2.inOut' }, first ? 0.3 : 0.1);
+    el._bin.push(() => tl.kill());
+  }
   function wireSetup(el, st, opts, again) {
-    const sp = st.setup, steps = setupSteps(sp), kind = steps[sp.step], still = !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const go = (n) => { sp.step = n; sp.said = ''; again(); };
-    const done = () => { st.setup = null; st.setupSeen = true; again(); };
-    el.querySelector('[data-su="back"]').addEventListener('click', () => (sp.step ? go(sp.step - 1) : done()));
-    el.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+    const sp = st.setup, steps = setupSteps(sp), kind = steps[sp.step];
+    const g = !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches ? null : window.gsap;
+    const ps = el.querySelector('.ps-setup');
+    let leaving = false;
+    // Leaving a question: its title sinks back into its line and the answers fall away, then the next is drawn.
+    const leave = (dir, then) => {
+      if (leaving) return; leaving = true;
+      if (!g) return then();
+      ps.style.pointerEvents = 'none';
+      const tl = g.timeline({ onComplete: then, defaults: { ease: 'power2.in' } });
+      tl.to(ps.querySelector('.ps-rise'), { yPercent: -110 * dir, duration: 0.26 })
+        .to(ps.querySelector('.ps-line'), { autoAlpha: 0, y: -6 * dir, duration: 0.22 }, 0)
+        .to(ps.querySelectorAll(INSIDE), { autoAlpha: 0, y: -10 * dir, duration: 0.2, stagger: 0.01 }, 0.02)
+        .to(ps.querySelector('.ps-alt b'), { autoAlpha: 0, duration: 0.18 }, 0);
+      // A chosen cell washes back to paper, so the next question starts on a clean sheet.
+      ps.querySelectorAll('.ps-opt[aria-pressed="true"], .ps-tile.is-on').forEach((c) => {
+        tl.set(c, { transition: 'none' }, 0).to(c, { backgroundColor: getComputedStyle(c).color, duration: 0.22, ease: 'power1.inOut' }, 0.06);
+      });
+      el._bin.push(() => tl.kill());
+    };
+    const go = (n) => leave(n > sp.step ? 1 : -1, () => { sp.dir = n > sp.step ? 1 : -1; sp.step = n; sp.said = ''; again(); });
+    // Out of the questions: the card lifts away and the report's controls come back.
+    const done = () => {
+      const out = () => { st.setup = null; st.setupSeen = true; st.navIn = true; again(); };
+      if (!g || leaving) return out();
+      leaving = true;
+      const tl = g.timeline({ onComplete: out });
+      tl.to(el.querySelector('.slip-blank'), { autoAlpha: 0, y: -14, scale: 0.985, duration: 0.38, ease: 'power2.in' });
+      el._bin.push(() => tl.kill());
+    };
+    ps.querySelector('[data-su="back"]').addEventListener('click', () => (sp.step ? go(sp.step - 1) : done()));
+    // Only the card's answers: the nav's calendar key carries data-pick too.
+    ps.querySelectorAll('.ps-opt[data-pick]').forEach((b) => b.addEventListener('click', (e) => {
+      if (leaving) return;
       const k = b.dataset.pick;
       if (kind === 'app') sp.a.paste_app = k; else if (kind === 'audience') sp.a.audience = k; else if (kind === 'voice') sp.a.voice = k;
-      el.querySelectorAll('[data-pick]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      ps.querySelectorAll('.ps-opt[data-pick]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      ink(b, e, true, g);
+      if (g) g.fromTo(b.querySelector('.ps-mark'), { scale: 0.3 }, { scale: 1, duration: 0.45, ease: 'back.out(3)' });
       // A choice is the answer: the card moves on, after a beat to see it taken.
-      setTimeout(() => el.contains(b) && go(sp.step + 1), still ? 0 : 260);
+      const t = setTimeout(() => el.contains(b) && go(sp.step + 1), g ? 320 : 0);
+      el._bin.push(() => clearTimeout(t));
     }));
-    el.querySelectorAll('[data-personal]').forEach((b) => b.addEventListener('click', () => {
-      const r = b.dataset.personal, on = b.dataset.side === 'personal';
+    ps.querySelectorAll('[data-personal]').forEach((b) => b.addEventListener('click', (e) => {
+      const r = b.dataset.personal, on = !sp.personal.has(r), tile = b.closest('.ps-tile');
       if (on) sp.personal.add(r); else sp.personal.delete(r);
-      b.parentElement.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      b.setAttribute('aria-pressed', on); tile.classList.toggle('is-on', on);
+      ink(tile, e, on, g);
+      roll(tile.querySelector('.ps-kind'), on ? 'Personal' : 'Work', g, on ? 1 : -1);
     }));
-    el.querySelectorAll('[data-name]').forEach((i) => i.addEventListener('input', () => { sp.names[i.dataset.name] = i.value; }));
-    el.querySelectorAll('[data-forget]').forEach((b) => b.addEventListener('click', async () => {
+    ps.querySelectorAll('[data-name]').forEach((i) => i.addEventListener('input', () => { sp.names[i.dataset.name] = i.value; }));
+    ps.querySelectorAll('[data-forget]').forEach((b) => b.addEventListener('click', async () => {
       const l = sp.learned[+b.dataset.forget];
       b.disabled = true; b.textContent = 'Forgetting…';
       const r = await opts.onForget(l.line);
       if (r === 'forgotten') { l.gone = true; b.closest('.ps-learn').classList.add('is-gone'); b.textContent = 'Forgotten'; }
       else if (r !== 'asked') { b.disabled = false; b.textContent = 'Forget'; el.querySelector('.ps-setup .ps-line').textContent = 'The app didn’t change it. Try again.'; }
     }));
-    const next = el.querySelector('[data-su="next"]');
+    const next = ps.querySelector('[data-su="next"]'), say = next.querySelector('.ps-roll');
+    // Save: the key says what it is doing as it does it, a bar runs along its foot while the app
+    // saves, the tick draws itself when it has, and the title says so before the card goes.
     next.addEventListener('click', async () => {
+      if (leaving) return;
       if (sp.step < steps.length - 1) return go(sp.step + 1);
-      if (next.dataset.state === 'busy') return;
+      if (next.dataset.state) return;
       next.dataset.state = 'busy';
+      roll(say, 'Saving', g);
       const { out, prompt } = setupAnswers(sp);
       st.setupSeen = true;
       const r = await opts.onSetup(out, prompt);
+      if (!el.contains(next)) return;
       delete next.dataset.state;
       if (r === 'asked') { st.setup = null; return; }
-      if (r !== 'saved') { el.querySelector('.ps-setup .ps-line').textContent = 'The app didn’t save it. Try again.'; return; }
+      if (r !== 'saved') {
+        roll(say, 'Save', g, -1);
+        ps.querySelector('.ps-line').textContent = 'The app didn’t save it. Try again.';
+        if (g) g.fromTo(next, { x: -6 }, { x: 0, duration: 0.5, ease: 'elastic.out(1, 0.3)' });
+        return;
+      }
       if (out.paste_app) { st.app = out.paste_app; keepApp(out.paste_app); }
       if (out.voice) st.voice = out.voice.replace(/[^a-z]/g, '');
       sp.said = 'Every update from now on: ' + prompt.replace(/^Save my Standup setup: /, '').replace(/\.$/, '') + '.';
-      el.querySelector('.ps-setup .ps-title').textContent = 'Saved.';
-      el.querySelector('.ps-setup .ps-line').textContent = sp.said;
       next.dataset.state = 'done';
-      setTimeout(() => el.contains(next) && done(), still ? 600 : 1500);
+      roll(say, 'Saved', g);
+      roll(ps.querySelector('.ps-title'), 'Saved.', g);
+      ps.querySelector('.ps-line').textContent = sp.said;
+      if (g) {
+        const tick = next.querySelector('path'), len = tick.getTotalLength();
+        g.fromTo(tick, { strokeDasharray: len, strokeDashoffset: len }, { strokeDashoffset: 0, duration: 0.5, ease: 'power2.out', delay: 0.15 });
+        g.fromTo(next.querySelector('svg'), { scale: 0.6 }, { scale: 1, duration: 0.6, ease: 'back.out(2.5)', delay: 0.1 });
+      }
+      const t = setTimeout(() => el.contains(next) && done(), g ? 1500 : 600);
+      el._bin.push(() => clearTimeout(t));
     });
+    enterSetup(el, sp, g);
   }
 
   function blankHTML(d, o, scope, a) {
@@ -1323,7 +1433,7 @@
       ? `<div class="slip-body u-text">${updateHTML(texts[st.voice])}</div><div class="slip-foot"><span class="cp-say" aria-live="polite"></span><div class="su-cp"><button class="su-key" data-act="copy" type="button">${COPY_ICON}<span>Copy for ${APP_NAME[st.app]}</span></button><button class="su-key su-apps" data-act="apps" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Copy for another app" title="Copy for another app">${CHEVRON_DOWN}</button></div></div>`
       : `<div class="slip-body slip-empty"><p>Not written yet.</p><p class="su-muted">Your agent writes all six voices at once.</p><button class="su-key" data-act="write" type="button">${PEN_ICON}<span>Write the update</span></button></div>`;
     el.innerHTML = `<div class="su-sky" aria-hidden="true"><div class="su-glow"></div><div class="su-rays"></div><div class="su-stars">${STARS}</div></div>${DEFS_SKY}<div class="su-in">
-      <div class="su-bar">
+      <div class="su-bar${setup ? ' is-setup' : ''}">
         <span class="su-name">${LOGO}<bdi>standup</bdi></span>
         <div class="su-skyk"><button class="su-skybtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Time of day, for the colours"><svg viewBox="0 0 48 48" aria-hidden="true">${SUN}${MOON}</svg><span class="sk-time"></span></button>
           <div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div>${opts.onSave && !blank ? `<button class="su-skybtn su-save" type="button" data-act="save" aria-label="Save this card as a picture" title="Save this card as a picture">${SAVE_ICON}<span class="sv-say" aria-live="polite"></span></button>` : ''}${opts.onSetup && !blank ? `<button class="su-skybtn su-mine" type="button" data-act="mine" aria-label="Make it yours" title="Make it yours">${SLIDERS_ICON}</button>` : ''}</div>
@@ -1374,6 +1484,11 @@
       const [a, b] = sheet(d, m);
       el.querySelectorAll('.slip-poster, .mm-poster').forEach((x) => { x.style.setProperty('--sheet', a); x.style.setProperty('--pk', b); });
     };
+    // Back from the questions: the controls they hid come in.
+    if (st.navIn && !setup) {
+      st.navIn = false;
+      if (!still) window.gsap.from(el.querySelectorAll('.su-skyk > button, .su-when'), { autoAlpha: 0, y: -8, duration: 0.5, ease: 'power3.out', stagger: 0.06, delay: 0.1 });
+    }
     if (blank) {
       el.querySelectorAll('.ps-blank [data-act]').forEach((b) => b.addEventListener('click', () => {
         const act = b.dataset.act;
@@ -1384,7 +1499,7 @@
       if (ask) wireAsk(el, opts);
       if (setup) wireSetup(el, st, opts, () => render(el, rep, opts));
       horizon(el, st, recolour);
-      if (!still) window.gsap.from(el.querySelectorAll('.ps-blank > *, .ps-ask > *, .ps-setup > *'), { autoAlpha: 0, y: 8, duration: 0.45, ease: 'power3.out', stagger: 0.05 });
+      if (!still && !setup) window.gsap.from(el.querySelectorAll('.ps-blank > *, .ps-ask > *'), { autoAlpha: 0, y: 8, duration: 0.45, ease: 'power3.out', stagger: 0.05 });
       el._rendered = true;
       return;
     }

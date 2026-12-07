@@ -53,9 +53,12 @@
 
 /* The bar: the mark and name. */
 /* One height for the whole header row: the logo square grows to the controls' height. */
-.su-bar { --bar-h: calc(2.5rem + 6px); position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem 0.75rem; }
-.su-name { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.4rem; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
-.su-logo { display: block; width: var(--bar-h); height: var(--bar-h); flex: none; }
+/* The header: the logo and name alone on the left, with room; the controls together on the right. */
+.su-bar { --bar-h: 2.5rem; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 0.5rem; }
+.su-name { display: inline-flex; align-items: center; gap: 0.5rem; margin-right: 1.5rem; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+.su-logo { display: block; width: 2rem; height: 2rem; flex: none; }
+/* While the questions are asked, the header is the logo alone: nothing else on it applies yet. */
+.su-bar.is-setup .su-skyk, .su-bar.is-setup .su-when { display: none; }
 .u-head { align-items: center; padding-bottom: 6px; }
 .u-tail { display: flex; align-items: center; gap: 1rem; min-width: 0; }
 .rc-lock { display: flex; margin: -6px 0 0.6rem; }
@@ -70,13 +73,13 @@
 
 /* When: one segmented control. The scopes sit in a recessed well; the open one is raised, and its
    choices sit beside it on the same raised pill, the chosen choice inked. */
-.su-when { position: relative; z-index: 5; display: flex; margin: 0 0 0 auto; }
+.su-when { position: relative; z-index: 5; display: flex; margin: 0; }
 /* The sun in the header: the hour the colours are painted for. It opens the dial. */
-.su-skyk { z-index: 6; display: flex; gap: 0.5rem; }
+.su-skyk { z-index: 6; display: flex; gap: 0.375rem; margin-left: auto; }
 /* Save, beside the sun in the same well: an arrow into a tray, a tick once the card is kept. */
 .su-skybtn.su-save { padding: 0; gap: 0.4rem; color: var(--ink); }
 .su-save[data-state] { padding: 0 0.8rem 0 0.7rem; }
-.su-skybtn.su-save svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.su-skybtn.su-save svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .su-skybtn.su-save:hover svg { rotate: none; translate: 0 1px; }
 .su-save .k-tick, .su-save[data-state='saved'] .k-sheets, .su-save[data-state='copied'] .k-sheets { display: none; }
 .su-save[data-state='saved'] .k-tick, .su-save[data-state='copied'] .k-tick { display: inline; }
@@ -84,7 +87,7 @@
 .sv-say { font-family: var(--mono); font-size: 0.8125rem; line-height: 1; }
 /* Make it yours: sliders, the same key as save. */
 .su-skybtn.su-mine { padding: 0; color: var(--ink); }
-.su-skybtn.su-mine svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.su-skybtn.su-mine svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .su-skybtn.su-mine:hover svg { rotate: none; }
 .sv-say:empty { display: none; }
 /* A card saved as a picture: the card alone on its paper, without the controls on it. */
@@ -92,9 +95,9 @@
 .is-picture .slip { cursor: auto; }
 .su-bar { flex-wrap: nowrap; container: bar / inline-size; }
 .su-bar > .su-when { min-width: 0; }
-/* Narrower, one row still: the sun drops its time (the dial shows it), then the name drops to the
-   mark; then the picker takes a line of its own, whole. seg() in view.js picks the first that fits. */
-.su-bar[data-fit~='no-name'] .su-name bdi, .su-bar[data-fit~='no-time'] .sk-time { display: none; }
+/* Narrower, one row still: the sun drops its time (the dial shows it); then the picker takes a
+   line of its own, whole. The logo and name always stay. seg() in view.js picks the first that fits. */
+.su-bar[data-fit~='no-time'] .sk-time { display: none; }
 .su-bar[data-fit~='no-time'] .su-skyk .su-skybtn:not(.su-save) { padding: 0; }
 .su-bar[data-fit='stacked'] { flex-wrap: wrap; }
 .su-bar[data-fit='stacked'] .su-skyk { margin-left: auto; }
@@ -102,11 +105,11 @@
 .su-bar[data-fit='stacked'] .su-seg { display: flex; flex: 1 1 auto; }
 .su-bar[data-fit='stacked'] .seg-k { flex: 1 1 auto; justify-content: center; }
 /* Same well as the time picker: same height, corners and inset, so the row reads as one. */
-.su-skybtn { all: unset; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; height: var(--bar-h); min-width: var(--bar-h); padding: 0 0.8rem 0 0.45rem; border-radius: 0.8rem; cursor: pointer; box-sizing: border-box;
+.su-skybtn { all: unset; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; height: var(--bar-h); min-width: var(--bar-h); padding: 0 0.7rem 0 0.4rem; border-radius: 0.7rem; cursor: pointer; box-sizing: border-box;
   background: var(--surface-well); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.14); transition: background-color 0.15s ease-out; }
 .su-skybtn:hover, .su-skybtn[aria-expanded='true'] { background: color-mix(in srgb, var(--ink) 10%, var(--surface-well)); }
 .su-skybtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.su-skybtn svg { display: block; width: 1.9rem; height: 1.9rem; flex: none; overflow: visible; }
+.su-skybtn svg { display: block; width: 1.6rem; height: 1.6rem; flex: none; overflow: visible; }
 .su-skybtn .sd-sun .sd-air > circle:first-child, .su-skybtn .sd-moon .sd-air { display: none; }
 .su-skybtn[data-sky='night'] .sd-sun, .su-skybtn:not([data-sky='night']) .sd-moon { display: none; }
 .su-skybtn:hover svg { rotate: -8deg; }
@@ -121,15 +124,15 @@
 .su-skypop .sd-cloud { width: 3.4rem; }
 .su-skypop .sd-cloud-far { width: 2.4rem; }
 .su-seg {
-  position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 2px; padding: 3px; max-width: 100%; box-sizing: border-box; min-height: var(--bar-h); line-height: 1;
-  border-radius: 0.8rem; background: var(--surface-well); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.14);
+  position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 2px; padding: 3px; max-width: 100%; box-sizing: border-box; min-height: var(--bar-h); line-height: 1; font-size: 0.9375rem;
+  border-radius: 0.7rem; background: var(--surface-well); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.14);
 }
 .seg-pill {
-  position: absolute; left: 0; top: 0; border-radius: 0.6rem; background: var(--surface-raised); pointer-events: none;
+  position: absolute; left: 0; top: 0; border-radius: 0.5rem; background: var(--surface-raised); pointer-events: none;
   box-shadow: 0 0 0 1px var(--rule), 0 1px 0 1px rgb(0 0 0 / 0.06), 0 3px 6px -2px rgb(0 0 0 / 0.25);
 }
 .seg-k {
-  all: unset; position: relative; display: flex; align-items: center; min-height: calc(var(--bar-h) - 6px); padding: 0 0.7rem; border-radius: 0.6rem; cursor: pointer;
+  all: unset; position: relative; display: flex; align-items: center; min-height: calc(var(--bar-h) - 6px); padding: 0 0.65rem; border-radius: 0.5rem; cursor: pointer;
   font-weight: 500; color: var(--muted); white-space: nowrap; transition: color 0.15s ease-out;
 }
 .seg-k:hover, .seg-k[aria-pressed='true'] { color: var(--ink); }
@@ -137,12 +140,12 @@
 .seg-opts { position: relative; display: flex; align-items: center; gap: 2px; padding: 0 5px 0 0; }
 .seg-opts::before { content: ''; width: 1px; height: 1.1rem; margin: 0 0.4rem 0 0.1rem; background: var(--rule); }
 .seg-c {
-  all: unset; display: flex; align-items: center; gap: 0.35rem; min-height: calc(var(--bar-h) - 16px); padding: 0 0.5rem; border-radius: 0.45rem; cursor: pointer;
+  all: unset; display: flex; align-items: center; gap: 0.35rem; min-height: calc(var(--bar-h) - 14px); padding: 0 0.45rem; border-radius: 0.4rem; cursor: pointer;
   font-weight: 500; color: var(--muted); white-space: nowrap; transition: color 0.15s ease-out, background-color 0.15s ease-out;
 }
 .seg-c:hover { color: var(--ink); background: var(--surface-well); }
 .seg-c[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
-.seg-c svg { width: 1rem; height: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.seg-c svg { width: 0.95rem; height: 0.95rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .seg-cal:not([aria-pressed='true']) { padding: 0 0.5rem; }
 .seg-since { padding: 0 0.6rem 0 0.15rem; font-family: var(--mono); font-size: 0.75rem; color: var(--muted); white-space: nowrap; }
 /* The tray: when the row is too narrow the choices take a row of their own, raised, under the scope. */
@@ -719,7 +722,8 @@
 .ps-setup .ps-line { max-width: 52ch; font-size: 0.875rem; }
 .ps-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, auto); gap: 1.5px; min-height: 0; overflow-y: auto; scrollbar-width: thin; background: var(--pk); }
 .ps-su-audience .ps-opts, .ps-su-voice .ps-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.ps-su-projects .ps-opts, .ps-su-learned .ps-opts { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; align-content: start; }
+.ps-su-projects .ps-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(7.5rem, 1fr); }
+.ps-su-learned .ps-opts { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; align-content: start; }
 .su .ps-opt { all: unset; position: relative; box-sizing: border-box; min-height: 4.4rem; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.3rem; padding: 12px 14px; background: var(--sheet); color: var(--pk); cursor: pointer;
   transition: background-color 0.18s ease-out, color 0.18s ease-out; }
 .ps-opt b { font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.1; }
@@ -736,39 +740,64 @@
 .ps-intro { justify-content: space-between; gap: 0.5rem; padding: 12px 14px; }
 .ps-intro span { font-family: var(--mono); font-size: 0.75rem; }
 .ps-intro b { font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.1; }
-/* Lists (projects, learned) sit on the sheet, ruled under each row, so a short list leaves paper, not a dark block. */
-.ps-su-projects .ps-opts, .ps-su-learned .ps-opts { gap: 0; background: var(--sheet); }
-.ps-su-projects .ps-proj, .ps-su-learned .ps-proj { border-bottom: 1.5px solid var(--pk); }
+/* The learned list sits on the sheet, ruled under each row, so a short list leaves paper, not a dark block. */
+.ps-su-learned .ps-opts { gap: 0; background: var(--sheet); }
+.ps-su-learned .ps-proj { border-bottom: 1.5px solid var(--pk); }
+/* A short row of answers is finished with blank cells, so the grid stays ruled to the edge. */
+.ps-pad { pointer-events: none; }
+/* Ink spreads from the press under the cell's words (view.js ink()). */
+.ps-opt, .ps-tile { isolation: isolate; }
+.ps-ink { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+/* Words that change roll in their own line (view.js roll()). */
+.ps-roll { display: inline-grid; overflow: hidden; vertical-align: bottom; }
+.ps-setup .ps-title { display: grid; overflow: hidden; padding-bottom: 0.1em; margin-bottom: -0.1em; }
+.ps-roll > *, .ps-setup .ps-title > * { grid-area: 1 / 1; display: block; }
 .ps-voice { justify-content: flex-start; }
 .ps-voice .voice-icon { width: 2.6rem; height: 2.2rem; margin-bottom: 0.2rem; }
 .ps-voice:hover .voice-icon, .ps-voice[aria-pressed='true'] .voice-icon { filter: none; opacity: 1; rotate: -6deg; }
 .ps-voice span { font-family: var(--sans); font-size: 0.875rem; line-height: 1.3; text-wrap: pretty; flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .ps-proj { flex-direction: row; align-items: center; gap: 0.75rem; padding: 8px 10px 8px 14px; }
 .ps-proj p { flex: 1; margin: 0; font-size: 0.9375rem; line-height: 1.35; }
-.ps-proj input { all: unset; flex: 1; min-width: 0; box-sizing: border-box; height: 2.25rem; padding: 0 0.5rem; margin-left: -0.5rem; border-radius: 0.4rem;
-  font-family: var(--sans); font-size: 1.0625rem; font-weight: 500; letter-spacing: -0.015em; color: var(--pk); cursor: text; }
-.ps-proj input:hover { background: color-mix(in srgb, var(--pk) 8%, var(--sheet)); }
-.ps-proj input:focus { background: color-mix(in srgb, var(--pk) 10%, var(--sheet)); outline: none; box-shadow: inset 0 -1.5px 0 var(--pk); }
-.ps-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.2rem; cursor: text; }
-.ps-proj .ps-name input { margin-left: 0; }
-.ps-pencil { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; opacity: 0.55; }
+/* A project is a tile: the whole tile flips it between work and personal (personal is inked, like
+   a chosen answer); its name, at the foot, is the field it is renamed in. */
+.ps-tile { position: relative; justify-content: space-between; gap: 0.75rem; padding: 12px 14px; color: var(--pk); transition: background-color 0.18s ease-out, color 0.18s ease-out; }
+.ps-tile.is-on { background: var(--pk); color: var(--sheet); }
+.su .ps-flip { all: unset; position: absolute; inset: 0; cursor: pointer; }
+.ps-tile:not(.is-on):has(.ps-flip:hover) { background: color-mix(in srgb, var(--pk) 10%, var(--sheet)); }
+.ps-flip:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+.ps-kind { align-self: flex-start; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.04em; text-transform: uppercase; pointer-events: none; }
+/* The switch: a track and a knob that crosses to the inked side. */
+.ps-switch { position: absolute; top: 12px; right: 12px; width: 1.9rem; height: 1.05rem; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 1rem; pointer-events: none; }
+.ps-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: calc(1.05rem - 7px); height: calc(1.05rem - 7px); border-radius: 50%; background: currentColor; opacity: 0.6;
+  transition: translate 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s; }
+.ps-tile.is-on .ps-switch::after { translate: calc(1.9rem - 1.05rem) 0; opacity: 1; }
+.ps-name { position: relative; z-index: 1; min-width: 0; display: flex; align-items: center; gap: 0.3rem; cursor: text; }
+.ps-name input { all: unset; flex: 1; min-width: 0; box-sizing: border-box; height: 2.25rem; padding: 0 0.4rem; margin-left: -0.4rem; border-radius: 0.4rem;
+  font-family: var(--sans); font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.025em; color: inherit; cursor: text; text-overflow: ellipsis; }
+.ps-name input:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.ps-name input:focus { background: color-mix(in srgb, currentColor 10%, transparent); outline: none; box-shadow: inset 0 -1.5px 0 currentColor; }
+.ps-pencil { order: 2; flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; opacity: 0.55; }
 .ps-name:hover .ps-pencil, .ps-name:focus-within .ps-pencil { opacity: 1; }
-/* Work or personal: a two-way switch, the side it is on filled. */
-.ps-seg { flex: none; display: inline-flex; border: 1.5px solid var(--pk); border-radius: 0.45rem; overflow: hidden; }
-.su .ps-seg button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; height: 2.1rem; padding: 0 0.75rem; font-size: 0.9375rem; font-weight: 500; color: var(--pk); cursor: pointer; transition: background-color 0.15s ease-out, color 0.15s ease-out; }
-.su .ps-seg button + button { border-left: 1.5px solid var(--pk); }
-.su .ps-seg button:hover { background: color-mix(in srgb, var(--pk) 10%, var(--sheet)); }
-.su .ps-seg button[aria-pressed='true'] { background: var(--pk); color: var(--sheet); }
-.ps-seg button:focus-visible { outline: 2px solid var(--pk); outline-offset: -4px; }
-.ps-seg button[aria-pressed='true']:focus-visible { outline-color: var(--sheet); }
 .su .ps-tog { all: unset; flex: none; box-sizing: border-box; display: inline-flex; align-items: center; height: 2.25rem; padding: 0 0.8rem; border: 1.5px solid var(--pk); border-radius: 0.45rem;
   font-size: 0.9375rem; font-weight: 500; color: var(--pk); cursor: pointer; transition: background-color 0.15s ease-out, color 0.15s ease-out; }
 .su .ps-tog[aria-pressed='true'] { background: var(--pk); color: var(--sheet); }
 .su .ps-tog[disabled] { opacity: 0.55; cursor: default; }
 .ps-tog:focus-visible { outline: 2px solid var(--pk); outline-offset: 2px; }
 .ps-learn.is-gone p { text-decoration: line-through; opacity: 0.55; }
-.ps-setup .ps-go[data-state='busy'] { opacity: 0.6; cursor: progress; }
-.ps-setup .ps-go[data-state='done'] svg { translate: none; }
+/* The head's rail: a tick for each question, full once answered; this one fills as it arrives. */
+.ps-where { display: inline-flex; align-items: center; gap: 0.75rem; }
+.ps-steps { display: inline-flex; gap: 3px; }
+.ps-steps i { --f: 0; position: relative; width: 1.1rem; height: 3px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, currentColor 28%, transparent); }
+.ps-steps i::after { content: ''; position: absolute; inset: 0; background: currentColor; transform: scaleX(var(--f)); transform-origin: left; }
+.ps-steps .is-done, .ps-steps .is-now { --f: 1; }
+/* The key: pressed, it gives; saving, a bar runs along its foot. */
+.su .ps-go { position: relative; overflow: hidden; transition: background-color 0.4s ease-out, scale 0.12s ease-out; }
+.su .ps-go:active { scale: 0.995; }
+.ps-go:active svg { translate: 2px 0; }
+.ps-setup .ps-go[data-state] { cursor: progress; }
+.ps-setup .ps-go[data-state='busy']::after { content: ''; position: absolute; left: 0; bottom: 0; width: 35%; height: 3px; background: var(--sheet); animation: su-sweep 1s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+@keyframes su-sweep { from { translate: -100% 0; } to { translate: 290% 0; } }
+.ps-setup .ps-go[data-state='done'] svg { translate: none; transform-origin: center; }
 
 /* Asking the agent: what to do on top, the prompt, then send or copy. Back sits beside the title. */
 .ps-ask { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto auto; grid-template-areas: 'msg msg msg back' 'pr pr pr pr' 'go go cp cp'; }
@@ -786,7 +815,7 @@
   .su-pop { left: 0; right: 0; width: auto; max-width: 22rem; margin-left: auto; }
   .su .ps-opt { min-height: 2.9rem; }
   /* Too short a card for the sample lines: each voice is its icon beside its name. */
-  .su .ps-voice { flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.6rem; }
+  .su .ps-voice { flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.6rem; padding-right: 2.4rem; }
   .su .ps-voice .voice-icon { flex: none; width: 2rem; height: 1.8rem; margin: 0; }
   .su .ps-voice .ps-mark { top: 50%; translate: 0 -50%; }
   .ps-voice span { display: none; }
@@ -794,12 +823,13 @@
 
 @container (max-width: 520px) {
   .su-in { padding: 18px 16px 14px; }
-  .su-name { font-size: 1.2rem; gap: 0.5rem; }
+  .su-name { font-size: 1.15rem; gap: 0.45rem; margin-right: 0; }
+  .su-logo { width: 1.85rem; height: 1.85rem; }
   /* On a phone the six voices sit three by two, every name in full. */
   .su-bar { flex-wrap: wrap; }
   .su-name bdi { display: inline; }
   .sk-time { display: inline; }
-  .su-skybtn { padding: 0 0.8rem 0 0.45rem; }
+  .su-skybtn { padding: 0 0.7rem 0 0.4rem; }
   .su-when { flex: 1 1 100%; margin: 0; }
   .su-skyk { margin: 0 0 0 auto; }
   .su-pop.su-skypop { width: 100%; max-width: none; }
@@ -850,6 +880,7 @@
   .ps-setup { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'msg' 'opts' 'go' 'back'; grid-template-rows: auto minmax(0, 1fr) auto auto; }
   .ps-opts, .ps-su-audience .ps-opts, .ps-su-voice .ps-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ps-su-audience .ps-opts { grid-template-columns: minmax(0, 1fr); }
+  .ps-su-projects .ps-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(6rem, 1fr); }
   .ps-cell { padding: 7px 10px 8px; }
   .ps-stat { min-height: 3.1rem; gap: 0.3rem; }
   .ps-stat b { font-size: 1.35rem; }
