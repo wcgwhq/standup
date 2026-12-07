@@ -197,6 +197,19 @@
   padding-bottom: 14px;
 }
 .slip-foot { display: flex; align-items: center; justify-content: flex-end; gap: 0.9rem; padding-top: 14px; border-top: 1px dashed var(--rule); }
+/* The copy key and the app it copies for: one key in two parts. What happened is said beside it. */
+.cp-say { flex: 1; min-width: 0; font-size: 0.875rem; line-height: 1.35; color: var(--muted); text-align: right; text-wrap: pretty; }
+.su-cp { position: relative; display: inline-flex; }
+.su-cp > .su-key[data-act='copy'] { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.su-cp > .su-apps { margin-left: -1px; padding: 0 0.55rem; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.su-cp > .su-apps[aria-expanded='true'] { color: var(--ink); }
+.su-key[data-state='nocopy'] { color: var(--ink); }
+.su-pop.su-appmenu { top: auto; bottom: calc(100% + 8px); right: 0; width: 12.5rem; padding: 0.35rem; transform-origin: 85% 100%; }
+.su-appmenu button { all: unset; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; width: 100%;
+  min-height: 2.25rem; padding: 0 0.6rem; border-radius: 0.45rem; font-size: 0.9375rem; cursor: pointer; }
+.su-appmenu button:hover, .su-appmenu button:focus-visible { background: var(--surface-well); }
+.su-appmenu svg { width: 1rem; height: 1rem; visibility: hidden; }
+.su-appmenu [aria-checked='true'] svg { visibility: visible; }
 
 /* The update, as it will paste. */
 .u-text { font-size: 1.0625rem; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
@@ -205,6 +218,11 @@
 .u-item { padding-left: 1em; text-indent: -1em; margin-top: 0.7rem !important; }
 .u-item b { font-weight: 700; }
 .u-sub { padding-left: 2.1em; text-indent: -0.9em; margin-top: 0.15rem !important; color: var(--muted); }
+.u-proj { font-weight: 700; margin-top: 1.1rem !important; }
+.u-proj + .u-item { margin-top: 0.3rem !important; }
+.u-note { margin-top: 1.1rem !important; color: var(--muted); }
+/* Where the app won't let the card copy, the text is selected for the keyboard instead. */
+.u-text.is-sel { user-select: text; -webkit-user-select: text; cursor: text; }
 .slip-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.35rem; mask: none; }
 .slip-empty p { margin: 0; }
 .slip-empty p:first-child { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }

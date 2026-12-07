@@ -46,7 +46,7 @@ Resolve weekdays to `YYYY-MM-DD`, then confirm with `date` (macOS `date -j -f "%
 
 ## Write the update
 
-From commits + `worked_on` + `activity`: few themes (not one bullet per commit). Own words only—never paste asks/replies. Uncommitted/`activity` work = in progress, not shipped. A commit's `agent` made it with you (`by_agent`: alone); `agent_prs` are pull requests agents opened elsewhere (cloud, a server): their work too. Personal/`group` stay in their sections. Token headline: output + fresh input, grand total mostly cache reads; name only `contributed`; sources in `estimated` are estimates. Cost ≈ list prices as of `prices_as_of`; call out `unpriced`. If `style.md` exists, follow it (Slack markup → `style.slack-markup.example.md`).
+From commits + `worked_on` + `activity`: projects first, a few work items under each (not one bullet per commit). Own words only—never paste asks/replies. Uncommitted/`activity` work = in progress, not shipped. A commit's `agent` made it with you (`by_agent`: alone); `agent_prs` are pull requests agents opened elsewhere (cloud, a server): their work too. Personal/`group` stay in their sections. Token headline: output + fresh input, grand total mostly cache reads; name only `contributed`; sources in `estimated` are estimates. Cost ≈ list prices as of `prices_as_of`; call out `unpriced`. Follow `style.md` if it exists, else `style.example.md` (Slack markup → `style.slack-markup.example.md`).
 
 ## Voices and feedback
 

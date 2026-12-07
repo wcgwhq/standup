@@ -577,19 +577,80 @@
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${X(w)}" height="${H}" viewBox="0 0 ${X(w)} ${H}" preserveAspectRatio="none"><path d="${d}"/></svg>`;
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
   }
+  const CHEVRON_DOWN = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6.5 4 4 4-4"/></svg>`;
   const CHEVRON = (d) => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${d < 0 ? 'M9.5 3.5 5 8l4.5 4.5' : 'm6.5 3.5 4.5 4.5-4.5 4.5'}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-  // The update as written, set like a printout: the title, each item's name in ink, details under it.
+  // What each line of an update is: the title (the first line), a project (a plain line with
+  // items under it), an item (•), a detail (◦), or a note (any other plain line, like a footer).
+  function lineKinds(lines) {
+    const next = (i) => lines.slice(i + 1).find((l) => l.trim()) || '';
+    let first = true;
+    return lines.map((l, i) => {
+      if (!l.trim()) return 'gap';
+      if (first) { first = false; return 'title'; }
+      if (/^\s*•/.test(l)) return 'item';
+      if (/^\s*◦/.test(l)) return 'sub';
+      return /^\s*•/.test(next(i)) ? 'proj' : 'note';
+    });
+  }
+  // The update as written, set like a printout: the title, each project, its items with their
+  // names in ink, details under them.
   function updateHTML(text) {
-    return text.split('\n').map((line) => {
-      if (!line.trim()) return '';
-      if (/^\s*◦/.test(line)) return `<p class="u-sub">${esc(line.trim())}</p>`;
-      if (/^\s*•/.test(line)) {
-        const i = line.indexOf('→');
-        return i < 0 ? `<p class="u-item">${esc(line)}</p>` : `<p class="u-item"><b>${esc(line.slice(0, i))}</b>${esc(line.slice(i))}</p>`;
+    const lines = text.split('\n'), kinds = lineKinds(lines);
+    return lines.map((line, i) => {
+      const k = kinds[i];
+      if (k === 'gap') return '';
+      if (k === 'item') {
+        const at = line.indexOf('→');
+        return at < 0 ? `<p class="u-item">${esc(line)}</p>` : `<p class="u-item"><b>${esc(line.slice(0, at))}</b>${esc(line.slice(at))}</p>`;
       }
-      return `<p class="u-title">${esc(line)}</p>`;
+      return `<p class="u-${k}">${esc(line.trim())}</p>`;
     }).join('');
+  }
+
+  // ---- Copy for an app ----
+  // The update is written in plain characters (•, the status marks, →), so it pastes as it is
+  // anywhere. The app only adds its own bold to the title and the project names: apps with a
+  // rich-text box take HTML, the others their own markup.
+  const APPS = [['slack', 'Slack'], ['teams', 'Teams'], ['gchat', 'Google Chat'], ['email', 'Email'], ['whatsapp', 'WhatsApp'], ['discord', 'Discord'], ['plain', 'Plain text']];
+  const APP_NAME = Object.fromEntries(APPS);
+  const RICH = new Set(['slack', 'teams', 'gchat', 'email']), MARK = { whatsapp: '*', discord: '**' };
+  const APP_KEY = 'standup.paste-app';
+  const savedApp = () => { try { return APP_NAME[localStorage.getItem(APP_KEY)] ? localStorage.getItem(APP_KEY) : null; } catch (e) { return null; } };
+  const keepApp = (a) => { try { localStorage.setItem(APP_KEY, a); } catch (e) { /* not kept here */ } };
+  function forApp(text, app) {
+    const lines = text.replace(/\s+$/, '').split('\n'), kinds = lineKinds(lines);
+    const head = (l, i) => kinds[i] === 'title' || kinds[i] === 'proj';
+    if (MARK[app]) return { plain: lines.map((l, i) => (head(l, i) ? `${MARK[app]}${l.trim()}${MARK[app]}` : l)).join('\n') };
+    if (!RICH.has(app)) return { plain: lines.join('\n') };
+    // Slack-style *bold* and `code` from a markup style become the real thing.
+    const inline = (h) => h.replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,:;!?]|$)/g, '$1<b>$2</b>').replace(/`([^`\n]+)`/g, '<code>$1</code>');
+    const html = lines.map((l, i) => {
+      if (!l.trim()) return '<div><br></div>';
+      const h = inline(esc(l).replace(/^ +/, (sp) => '&nbsp;'.repeat(sp.length)));
+      return `<div>${head(l, i) ? `<b>${h}</b>` : h}</div>`;
+    }).join('');
+    return { plain: lines.join('\n'), html: `<meta charset="utf-8"><div>${html}</div>` };
+  }
+  // A copy event carries plain text and HTML together, and works in a frame the clipboard API is
+  // shut out of. Where it can't, the clipboard API; where neither can, the caller says so.
+  async function copyFor(text, app) {
+    const { plain, html } = forApp(text, app);
+    let done = false;
+    const on = (e) => { e.clipboardData.setData('text/plain', plain); if (html) e.clipboardData.setData('text/html', html); e.preventDefault(); done = true; };
+    const back = document.activeElement, ta = document.createElement('textarea');
+    ta.value = plain; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+    document.body.appendChild(ta); ta.select();
+    document.addEventListener('copy', on);
+    try { document.execCommand('copy'); } catch (e) { /* not here */ }
+    document.removeEventListener('copy', on); ta.remove();
+    if (back && back.focus) back.focus({ preventScroll: true });
+    if (done) return true;
+    try {
+      if (html && window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([plain], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]);
+      else await navigator.clipboard.writeText(plain);
+      return true;
+    } catch (e) { return false; }
   }
 
   // The receipt: a real one. Thermal paper, torn top and bottom, one narrow column with dotted
@@ -1075,7 +1136,7 @@
   }
 
   function render(el, rep, opts) {
-    const st = (el._state = el._state || { voice: opts.voice || 'plain', slide: opts.slide || 0, minute: opts.minute, real: opts.minute });
+    const st = (el._state = el._state || { voice: opts.voice || 'plain', app: savedApp() || 'slack', slide: opts.slide || 0, minute: opts.minute, real: opts.minute });
     if (opts.slide != null && !el._rendered) st.slide = opts.slide;
     if (opts.minute !== st.real) st.real = st.minute = opts.minute;
     if (el._kill) el._kill();
@@ -1102,7 +1163,7 @@
     // The six voices sit in the update's header line: small characters, the chosen one's name beside them.
     const voicesHTML = `<div class="su-voices" role="group" aria-label="Voice"><span class="voice-now" aria-hidden="true">${VOICES.find(([x]) => x === st.voice)[1]}</span>${VOICES.map(([k, name]) => `<button type="button" data-voice="${k}" aria-pressed="${k === st.voice}" aria-label="${name}" title="${name}"><svg class="voice-icon" viewBox="0 0 56 48" aria-hidden="true">${(window.SU_VOICES || {})[k] || ''}</svg></button>`).join('')}</div>`;
     const updateBody = () => texts[st.voice]
-      ? `<div class="slip-body u-text">${updateHTML(texts[st.voice])}</div><div class="slip-foot"><button class="su-key" data-act="copy" type="button">${COPY_ICON}<span>Copy for Slack</span></button></div>`
+      ? `<div class="slip-body u-text">${updateHTML(texts[st.voice])}</div><div class="slip-foot"><span class="cp-say" aria-live="polite"></span><div class="su-cp"><button class="su-key" data-act="copy" type="button">${COPY_ICON}<span>Copy for ${APP_NAME[st.app]}</span></button><button class="su-key su-apps" data-act="apps" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Copy for another app" title="Copy for another app">${CHEVRON_DOWN}</button></div></div>`
       : `<div class="slip-body slip-empty"><p>Not written yet.</p><p class="su-muted">Your agent writes all six voices at once.</p><button class="su-key" data-act="write" type="button">${PEN_ICON}<span>Write the update</span></button></div>`;
     el.innerHTML = `<div class="su-sky" aria-hidden="true"><div class="su-glow"></div><div class="su-rays"></div><div class="su-stars">${STARS}</div></div>${DEFS_SKY}<div class="su-in">
       <div class="su-bar">
@@ -1181,11 +1242,7 @@
     horizon(el, st, recolour);
     const wire = () => {
       const c = el.querySelector('[data-act="copy"]');
-      if (c) c.addEventListener('click', () => {
-        navigator.clipboard?.writeText(texts[st.voice]).catch(() => {});
-        c.dataset.state = 'copied'; c.lastChild.textContent = 'Copied';
-        clearTimeout(c._t); c._t = setTimeout(() => { delete c.dataset.state; c.lastChild.textContent = 'Copy for Slack'; }, 1800);
-      });
+      if (c) wireCopy(el, c, st, () => texts[st.voice]);
       const w = el.querySelector('[data-act="write"]');
       if (w) w.addEventListener('click', () => opts.onWrite && opts.onWrite());
     };
@@ -1203,6 +1260,55 @@
     }));
     tips(el);
     el._rendered = true;
+  }
+
+  // The copy key copies for the app last chosen; the key beside it opens the list of apps, and
+  // choosing one copies for it straight away. The line beside them says what happened and what
+  // to do next, and where nothing could be copied it selects the text for the keyboard.
+  function wireCopy(el, key, st, text) {
+    const foot = key.closest('.slip-foot'), say = foot.querySelector('.cp-say'), more = foot.querySelector('[data-act="apps"]');
+    const tell = (msg, state) => {
+      say.textContent = msg; key.dataset.state = state;
+      clearTimeout(key._t); key._t = setTimeout(() => { delete key.dataset.state; say.textContent = ''; }, state === 'copied' ? 2600 : 6000);
+    };
+    const copy = async () => {
+      const app = st.app;
+      if (await copyFor(text(), app)) return tell(app === 'plain' ? 'Copied. Paste it anywhere.' : app === 'email' ? 'Copied. Paste it into your email.' : `Copied. Paste it into ${APP_NAME[app]}.`, 'copied');
+      const body = foot.parentNode.querySelector('.u-text'), sel = getSelection();
+      if (body && sel) { body.classList.add('is-sel'); const r = document.createRange(); r.selectNodeContents(body); sel.removeAllRanges(); sel.addRange(r); }
+      tell(`This app won’t let the card copy. The text is selected: press ${/Mac|iP/.test(navigator.platform) ? '⌘C' : 'Ctrl+C'}.`, 'nocopy');
+    };
+    key.addEventListener('click', copy);
+    let menu = null;
+    const close = (back) => {
+      if (!menu) return;
+      menu.remove(); menu = null; more.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('pointerdown', outside, true);
+      if (back) more.focus();
+    };
+    const outside = (e) => { if (menu && !menu.contains(e.target) && !more.contains(e.target)) close(false); };
+    more.addEventListener('click', () => {
+      if (menu) return close(true);
+      menu = document.createElement('div');
+      menu.className = 'su-pop su-appmenu'; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Copy for');
+      menu.innerHTML = APPS.map(([k, name]) => `<button type="button" role="menuitemradio" aria-checked="${k === st.app}" data-app="${k}"><span>${name}</span>${TICK}</button>`).join('');
+      more.parentNode.appendChild(menu); more.setAttribute('aria-expanded', 'true');
+      (menu.querySelector('[aria-checked="true"]') || menu.firstChild).focus();
+      document.addEventListener('pointerdown', outside, true);
+      menu.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-app]');
+        if (!b) return;
+        st.app = b.dataset.app; keepApp(st.app);
+        key.lastChild.textContent = `Copy for ${APP_NAME[st.app]}`;
+        close(false); key.focus(); copy();
+      });
+      menu.addEventListener('keydown', (e) => {
+        const items = [...menu.children], i = items.indexOf(document.activeElement);
+        if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(true); }
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+        else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); items[e.key === 'Home' ? 0 : items.length - 1].focus(); }
+      });
+    });
   }
 
   // ---- The deck: a pile of cards. Throw the top one away and it slides back in underneath ----

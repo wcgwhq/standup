@@ -6,185 +6,121 @@
       "title": "Standup EOD Tuesday, November 17th, 2026",
       "update": [
         {
-          "title": "Standup Site",
-          "status": "✅",
-          "text": {
-            "plain": "went public",
-            "pirate": "hoisted the colours, she sails public now",
-            "genz": "went public and she is not taking questions",
-            "corporate": "pleased to report a successful public listing",
-            "oneliner": "went public. A tool that tells you what you did, built by someone who needed it",
-            "observational": "went public. Now strangers can watch me forget my own day"
-          },
-          "details": {
-            "plain": [
-              "deploys on every push",
-              "the plugin is one skill, with a Slack markup style and sharper voices",
-              "a sun dial, hourly stories, a page per agent"
-            ],
-            "pirate": [
-              "launches herself at every push",
-              "one skill aboard, with a Slack markup style and voices sharpened on the whetstone",
-              "a sun dial, hourly stories and a berth for every agent"
-            ],
-            "genz": [
-              "deploys on every push, no thoughts just shipping",
-              "one skill now, slack markup, voices that finally have teeth",
-              "sun dial, hourly stories, a page per agent. the lore is deep"
-            ],
-            "corporate": [
-              "continuous deployment on every push",
-              "portfolio consolidated into one skill, with a Slack markup style and sharper voices",
-              "additional deliverables: a sun dial, hourly stories, a page per agent"
-            ],
-            "oneliner": [
-              "deploys on every push",
-              "one skill, Slack markup, sharper voices",
-              "a sun dial, hourly stories, a page per agent"
-            ],
-            "observational": [
-              "deploys itself on every push, which is more initiative than I showed",
-              "one skill, with a Slack markup style and sharper voices",
-              "a sun dial, hourly stories, a page per agent. I gave a website a sunrise"
-            ]
-          }
+          "project": "Standup Site",
+          "items": [
+            {
+              "title": "Launch",
+              "status": "✅",
+              "text": {
+                "plain": "went public",
+                "pirate": "hoisted the colours, she sails public now",
+                "genz": "went public and she is not taking questions",
+                "corporate": "pleased to report a successful public listing",
+                "oneliner": "went public. A tool that tells you what you did, built by someone who needed it",
+                "observational": "went public. Now strangers can watch me forget my own day"
+              }
+            },
+            {
+              "title": "Deploys",
+              "status": "✅",
+              "text": {
+                "plain": "on every push",
+                "pirate": "launches herself at every push",
+                "genz": "on every push, no thoughts just shipping",
+                "corporate": "continuous deployment on every push",
+                "oneliner": "on every push",
+                "observational": "itself on every push, which is more initiative than I showed"
+              }
+            },
+            {
+              "title": "Plugin",
+              "status": "✅",
+              "text": {
+                "plain": "one skill, with a Slack markup style and sharper voices",
+                "pirate": "one skill aboard, with a Slack markup style and voices sharpened on the whetstone",
+                "genz": "one skill now, slack markup, voices that finally have teeth",
+                "corporate": "portfolio consolidated into one skill, with a Slack markup style and sharper voices",
+                "oneliner": "one skill, Slack markup, sharper voices",
+                "observational": "one skill, with a Slack markup style and sharper voices"
+              }
+            }
+          ]
         },
         {
-          "title": "Jungle Cards",
-          "status": "🚧",
-          "text": {
-            "plain": "live on its own domain, not committed",
-            "pirate": "made landfall on her own domain, log still blank",
-            "genz": "live on its own domain with zero commits 💀",
-            "corporate": "market entry achieved on a dedicated domain; paperwork pending",
-            "oneliner": "live on its own domain. In production, not in git",
-            "observational": "live on its own domain, and not committed. A ghost with a URL"
-          },
-          "details": {
-            "plain": [
-              "cards drag on phones, one top bar, a monkey-hand cursor",
-              "a looping city soundtrack with sound bites, haptics, a new share picture",
-              "name kept, serparia.ro dropped"
-            ],
-            "pirate": [
-              "cards be dragged aboard on phones, one top bar, a monkey-hand cursor",
-              "a city shanty on loop, with sound bites, haptics and a new share picture",
-              "kept her name; serparia.ro walked the plank"
-            ],
-            "genz": [
-              "cards drag on phones, one top bar, a monkey-hand cursor",
-              "city soundtrack on loop with sound bites and haptics. sensory overload era",
-              "kept the name, serparia.ro got ratioed"
-            ],
-            "corporate": [
-              "mobile engagement up: cards drag on phones, one top bar, a monkey-hand cursor",
-              "ambient audio strategy: a looping city soundtrack with sound bites, haptics and a new share picture",
-              "brand equity retained; serparia.ro divested"
-            ],
-            "oneliner": [
-              "cards drag on phones, one top bar, a monkey-hand cursor",
-              "a city soundtrack with sound bites, haptics, a new share picture",
-              "name kept, serparia.ro dropped. It never had a chance"
-            ],
-            "observational": [
-              "cards drag on phones, one top bar, a monkey-hand cursor",
-              "a looping city soundtrack with sound bites and haptics. You can now be stressed by a card game through three senses",
-              "kept the name, dropped serparia.ro"
-            ]
-          }
+          "project": "Jungle Cards",
+          "items": [
+            {
+              "title": "Live site",
+              "status": "🚧",
+              "text": {
+                "plain": "live on its own domain, not committed",
+                "pirate": "made landfall on her own domain, log still blank",
+                "genz": "live on its own domain with zero commits 💀",
+                "corporate": "market entry achieved on a dedicated domain; paperwork pending",
+                "oneliner": "live on its own domain. In production, not in git",
+                "observational": "live on its own domain, and not committed. A ghost with a URL"
+              },
+              "mark": true
+            },
+            {
+              "title": "Soundtrack",
+              "status": "🚧",
+              "text": {
+                "plain": "a looping city soundtrack with sound bites, haptics, a new share picture",
+                "pirate": "a city shanty on loop, with sound bites, haptics and a new share picture",
+                "genz": "city soundtrack on loop with sound bites and haptics. sensory overload era",
+                "corporate": "ambient audio strategy: a looping city soundtrack with sound bites, haptics and a new share picture",
+                "oneliner": "a city soundtrack with sound bites, haptics, a new share picture",
+                "observational": "a looping city soundtrack with sound bites and haptics. You can now be stressed by a card game through three senses"
+              }
+            },
+            {
+              "title": "About page",
+              "status": "🚧",
+              "text": {
+                "plain": "rewritten in the game’s single voice",
+                "pirate": "the captain’s log rewritten in one voice",
+                "genz": "rewritten in one voice because “we” was giving group project",
+                "corporate": "messaging realigned to a single voice",
+                "oneliner": "rewritten in one voice",
+                "observational": "rewrote it in one voice"
+              }
+            }
+          ]
         },
         {
-          "title": "Jungle Cards About Page",
-          "status": "🚧",
-          "text": {
-            "plain": "rewritten in the game’s single voice",
-            "pirate": "the captain’s log rewritten in one voice",
-            "genz": "rewritten in one voice because “we” was giving group project",
-            "corporate": "messaging realigned to a single voice",
-            "oneliner": "rewritten in one voice",
-            "observational": "rewrote it in one voice"
-          },
-          "details": {
-            "plain": ["a bigger, snarkier author card", "picked from three painted versions"],
-            "pirate": [
-              "the captain’s portrait made bigger and snarkier",
-              "picked from three painted versions"
-            ],
-            "genz": [
-              "my card is bigger and snarkier now",
-              "picked from three painted versions, because the first one had me looking like i was begging. be so for real"
-            ],
-            "corporate": [
-              "executive presence upgraded: a bigger, snarkier author card",
-              "selected from three painted versions"
-            ],
-            "oneliner": [
-              "a bigger, snarkier author card",
-              "picked from three painted versions. Two of me were rejected. By me"
-            ],
-            "observational": [
-              "had my own card painted three times until I looked younger and less like I was asking for something",
-              "I picked the one that lies best"
-            ]
-          }
+          "project": "WCGW Brand",
+          "items": [
+            {
+              "title": "Design system",
+              "status": "✅",
+              "text": {
+                "plain": "rebuilt on the real logo",
+                "pirate": "raised a new flag on the real logo",
+                "genz": "rebuilt on the real logo after the wrong one got drawn",
+                "corporate": "brand architecture rebuilt on the real logo",
+                "oneliner": "rebuilt on the real logo",
+                "observational": "rebuilt the design system on the real logo"
+              }
+            }
+          ]
         },
         {
-          "title": "WCGW Brand",
-          "status": "✅",
-          "text": {
-            "plain": "design system rebuilt on the real logo",
-            "pirate": "raised a new flag on the real logo",
-            "genz": "design system rebuilt on the real logo after the wrong one got drawn",
-            "corporate": "brand architecture rebuilt on the real logo",
-            "oneliner": "design system rebuilt on the real logo",
-            "observational": "rebuilt the design system on the real logo"
-          },
-          "details": {
-            "plain": ["social and avatar sets", "43 picked renders, profile crops, a stop-motion loop"],
-            "pirate": [
-              "social and avatar sets",
-              "43 picked renders, profile crops and a stop-motion loop to wave from the crow’s nest"
-            ],
-            "genz": [
-              "social and avatar sets",
-              "43 picked renders, profile crops, a stop-motion loop. aura restored"
-            ],
-            "corporate": [
-              "social and avatar sets",
-              "43 picked renders, profile crops and a stop-motion loop, positioning us well going forward"
-            ],
-            "oneliner": ["social and avatar sets", "43 picked renders, profile crops, a stop-motion loop"],
-            "observational": [
-              "social and avatar sets, profile crops, a stop-motion loop",
-              "43 picked renders of a crashed UFO. I have never related to a logo more"
-            ]
-          }
-        },
-        {
-          "title": "wcgw.fun",
-          "status": "🔁",
-          "text": {
-            "plain": "four pull requests from Cursor merged",
-            "pirate": "four prizes from the Cursor’s crew hauled aboard and merged. I signed for them. I did not sail them",
-            "genz": "merged four PRs that cursor wrote. group project where i wrote my name on it",
-            "corporate": "integrated four pull requests authored by Cursor. Leadership’s contribution was approval",
-            "oneliner": "merged four pull requests I did not write. Management is going well",
-            "observational": "four pull requests merged today. Cursor wrote all four"
-          },
-          "details": {
-            "plain": ["an Astro landing, an editorial manifesto", "the WCGW mark in the masthead"],
-            "pirate": ["an Astro landing and a manifesto", "our mark on the masthead"],
-            "genz": [
-              "astro landing, manifesto, logo in the masthead",
-              "i pressed a green button four times and called it a day. bffr"
-            ],
-            "corporate": ["an Astro landing and an editorial manifesto", "masthead branding"],
-            "oneliner": ["an Astro landing, an editorial manifesto", "the WCGW mark in the masthead"],
-            "observational": [
-              "an Astro landing, an editorial manifesto, the WCGW mark in the masthead",
-              "I pressed a green button four times and I was tired after. My grandfather worked in a mine. He would have had questions"
-            ]
-          }
+          "project": "wcgw.fun",
+          "items": [
+            {
+              "title": "Cursor’s pull requests",
+              "status": "🔁",
+              "text": {
+                "plain": "four from Cursor, merged",
+                "pirate": "four prizes from the Cursor’s crew hauled aboard and merged. I signed for them. I did not sail them",
+                "genz": "merged four PRs that cursor wrote. group project where i wrote my name on it",
+                "corporate": "integrated four pull requests authored by Cursor. Leadership’s contribution was approval",
+                "oneliner": "merged four pull requests I did not write. Management is going well",
+                "observational": "four pull requests merged today. Cursor wrote all four"
+              }
+            }
+          ]
         }
       ],
       "footer": "Jungle Cards went live with no commit that day. Read the next morning, so the day is complete.",
@@ -232,8 +168,58 @@
       ],
       "cost": "≈ $192",
       "hours": {
-        "agent": [0, 0, 0, 0, 0, 0, 0, 0, 13, 3, 16, 105, 62, 43, 46, 98, 65, 4, 0, 3, 3, 2, 0, 28],
-        "asks": [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 4, 23, 12, 12, 18, 24, 22, 1, 0, 0, 1, 1, 0, 7]
+        "agent": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          13,
+          3,
+          16,
+          105,
+          62,
+          43,
+          46,
+          98,
+          65,
+          4,
+          0,
+          3,
+          3,
+          2,
+          0,
+          28
+        ],
+        "asks": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          4,
+          23,
+          12,
+          12,
+          18,
+          24,
+          22,
+          1,
+          0,
+          0,
+          1,
+          1,
+          0,
+          7
+        ]
       }
     },
     {
@@ -241,211 +227,135 @@
       "title": "Standup EOW November 9th → November 15th, 2026",
       "update": [
         {
-          "title": "Switchboard (E-077 to E-080)",
-          "status": "✅",
-          "text": {
-            "plain": "four plans shipped in three days, 112 commits",
-            "pirate": "four prizes taken in three days, and 112 entries in the log",
-            "genz": "four plans shipped in three days. 112 commits. i am 0 and 112",
-            "corporate": "delivered four plans in three days across 112 commits",
-            "oneliner": "shipped four plans in three days. The plans were shorter than the fixes",
-            "observational": "four plans shipped, and 112 commits to apologise for them"
-          },
-          "details": {
-            "plain": ["163 review runs by Claude Code and Codex", "most commits fix what they found"],
-            "pirate": [
-              "163 lookouts from Claude Code and Codex searched the hull",
-              "most entries be patches for the holes they spotted"
-            ],
-            "genz": [
-              "163 review runs by claude code and codex",
-              "they took turns reading me for filth. most commits are the fixes"
-            ],
-            "corporate": [
-              "163 independent reviews by Claude Code and Codex",
-              "the majority of commits address their findings. We welcome the feedback"
-            ],
-            "oneliner": ["163 review runs by Claude Code and Codex", "most commits fix what they found"],
-            "observational": [
-              "163 review runs by two companies’ machines, looking for what I did wrong",
-              "most of the 112 commits fix what they found. That is not engineering. That is a confession with timestamps"
-            ]
-          }
+          "project": "Switchboard (E-077 to E-080)",
+          "items": [
+            {
+              "title": "Four plans",
+              "status": "✅",
+              "text": {
+                "plain": "shipped in three days, 112 commits",
+                "pirate": "four prizes taken in three days, and 112 entries in the log",
+                "genz": "shipped in three days. 112 commits. i am 0 and 112",
+                "corporate": "delivered four plans in three days across 112 commits",
+                "oneliner": "shipped four plans in three days. The plans were shorter than the fixes",
+                "observational": "shipped, and 112 commits to apologise for them"
+              }
+            },
+            {
+              "title": "Reviews",
+              "status": "✅",
+              "text": {
+                "plain": "163 review runs by Claude Code and Codex",
+                "pirate": "163 lookouts from Claude Code and Codex searched the hull",
+                "genz": "163 review runs by claude code and codex",
+                "corporate": "163 independent reviews by Claude Code and Codex",
+                "oneliner": "163 review runs by Claude Code and Codex",
+                "observational": "163 review runs by two companies’ machines, looking for what I did wrong"
+              }
+            }
+          ]
         },
         {
-          "title": "Microfoam Index",
-          "status": "✅",
-          "text": {
-            "plain": "Bucharest on the front page",
-            "pirate": "Bucharest be on the front page now",
-            "genz": "put bucharest on the front page. she is thriving, i am not",
-            "corporate": "elevated Bucharest to the front page, strengthening our position in the flat white vertical",
-            "oneliner": "put Bucharest on the front page",
-            "observational": "Bucharest on the front page, by sector, with what a flat white costs"
-          },
-          "details": {
-            "plain": ["the sector map under it", "a filter rail on the cafés page"],
-            "pirate": ["with a chart of her sectors", "the coffee houses have a rail of filters to port"],
-            "genz": [
-              "sector map under it",
-              "cafés page got a filter rail. a site about what a flat white costs has more direction than my life"
-            ],
-            "corporate": ["a sector map alongside it", "the cafés page equipped with a filter rail"],
-            "oneliner": [
-              "a map of its sectors. It is an index of coffee prices. The map is so you know where to be upset",
-              "a filter rail on the cafés page"
-            ],
-            "observational": [
-              "a filter rail on the cafés page",
-              "people my age have children. I have a coffee map, and it took 104 commits on a Monday"
-            ]
-          }
+          "project": "Microfoam Index",
+          "items": [
+            {
+              "title": "Front page",
+              "status": "✅",
+              "text": {
+                "plain": "Bucharest on the front page",
+                "pirate": "Bucharest be on the front page now",
+                "genz": "put bucharest on the front page. she is thriving, i am not",
+                "corporate": "elevated Bucharest to the front page, strengthening our position in the flat white vertical",
+                "oneliner": "put Bucharest on the front page",
+                "observational": "Bucharest on the front page, by sector, with what a flat white costs"
+              }
+            }
+          ]
         },
         {
-          "title": "Standup",
-          "status": "✅",
-          "text": {
-            "plain": "site live on pages.dev",
-            "pirate": "the Standup be afloat on pages.dev",
-            "genz": "site is live on pages.dev. i automated talking about myself",
-            "corporate": "launched the site on pages.dev",
-            "oneliner": "built a tool that writes my status update. This is the status update. It says I built a tool",
-            "observational": "I built a thing that writes this update"
-          },
-          "details": {
-            "plain": ["the plugin gained voices and month reports", "a setup check for the first run"],
-            "pirate": [
-              "her log now speaks in five tongues",
-              "and counts by the month, with a check before the first voyage"
-            ],
-            "genz": [
-              "plugin got voices, month reports and a setup check",
-              "this update is written by the thing it is about. the therapist is going to have a field day"
-            ],
-            "corporate": [
-              "plugin expanded with voices, monthly reporting and a setup check",
-              "this report was produced by the product it describes, at no additional headcount"
-            ],
-            "oneliner": ["site live on pages.dev", "voices, month reports, a setup check"],
-            "observational": [
-              "site live on pages.dev, with voices, month reports and a setup check",
-              "so a tool is telling you that I built the tool. Nobody in this sentence did any work, and one of us still sends invoices"
-            ]
-          }
+          "project": "Standup",
+          "items": [
+            {
+              "title": "Site",
+              "status": "✅",
+              "text": {
+                "plain": "live on pages.dev",
+                "pirate": "the Standup be afloat on pages.dev",
+                "genz": "live on pages.dev. i automated talking about myself",
+                "corporate": "launched the site on pages.dev",
+                "oneliner": "built a tool that writes my status update. This is the status update. It says I built a tool",
+                "observational": "I built a thing that writes this update"
+              }
+            }
+          ]
         },
         {
-          "title": "Jungle Cards and Cotroceni Conference",
-          "status": "✅",
-          "text": {
-            "plain": "a card game and a conference page",
-            "pirate": "two new ships launched, both carrying cards",
-            "genz": "two new sites and both have cards on them. it is not a phase",
-            "corporate": "launched two properties with a shared focus on cards",
-            "oneliner": "shipped a card game and a conference page with cards on it. I have one idea",
-            "observational": "two sites this week and both have a deck of cards on them. Nobody asked"
-          },
-          "details": {
-            "plain": [
-              "the game: a daily hand, live votes and rooms",
-              "103 sound bites cut, 560 card backs painted by Codex",
-              "the conference page: tape, a card deck and sound bites"
-            ],
-            "pirate": [
-              "the game: a daily hand, live votes and rooms to play in",
-              "103 sound bites cut from the record, 560 card backs painted by Codex’s crew",
-              "the conference page: tape, a deck and sound bites"
-            ],
-            "genz": [
-              "the game: daily hand, live votes, rooms",
-              "103 sound bites of politicians saying unwell things. codex painted 560 card backs. 560",
-              "the conference page: tape, a card deck, sound bites"
-            ],
-            "corporate": [
-              "the game: a daily hand, live votes and rooms",
-              "content pipeline: 103 sound bites and 560 card backs produced by Codex. Velocity remains strong",
-              "the conference page: tape, a card deck and sound bites"
-            ],
-            "oneliner": [
-              "the game: a daily hand, live votes and rooms",
-              "103 sound bites, 560 card backs painted by Codex. Codex did the art. I did the picking",
-              "the conference page: tape, a card deck and sound bites"
-            ],
-            "observational": [
-              "the game: a daily hand, live votes and rooms",
-              "103 real things politicians said, cut and checked, and 560 card backs Codex painted in two days. Nobody bought it lunch",
-              "the conference page: tape, a card deck and sound bites"
-            ]
-          }
+          "project": "Jungle Cards",
+          "items": [
+            {
+              "title": "The game",
+              "status": "✅",
+              "text": {
+                "plain": "a daily hand, live votes and rooms",
+                "pirate": "a daily hand, live votes and rooms to play in",
+                "genz": "daily hand, live votes, rooms",
+                "corporate": "a daily hand, live votes and rooms",
+                "oneliner": "a daily hand, live votes and rooms",
+                "observational": "a daily hand, live votes and rooms"
+              }
+            }
+          ]
         },
         {
-          "title": "wcgw Starter",
-          "status": "✅",
-          "text": {
-            "plain": "a CLI that starts sites",
-            "pirate": "the starter kit now asks yer name",
-            "genz": "starter has a CLI now. it does everything except have an idea. same bestie",
-            "corporate": "the starter now offers a CLI, reducing time to first website to roughly one meeting",
-            "oneliner": "the starter now scaffolds a site in several languages. I have nothing to say in any of them yet",
-            "observational": "the starter asks for your name, then a folder, then it makes the repo and reviews your copy"
-          },
-          "details": {
-            "plain": ["languages and local URLs", "a GitHub repo step, a copywriting skill"],
-            "pirate": [
-              "speaks many tongues and charts local URLs",
-              "makes ye a GitHub repo and reads yer copy before ye shame the fleet"
-            ],
-            "genz": ["languages, local urls", "makes the github repo for you, proofreads your copy"],
-            "corporate": ["languages and local URLs", "repository creation and a copywriting skill"],
-            "oneliner": ["local URLs, a GitHub repo step", "a copywriting skill"],
-            "observational": [
-              "languages and local URLs",
-              "everything but the website. I have built a very fast way to arrive at the hard part and stop"
-            ]
-          }
+          "project": "Cotroceni Conference",
+          "items": [
+            {
+              "title": "Conference page",
+              "status": "✅",
+              "text": {
+                "plain": "tape, a card deck and sound bites",
+                "pirate": "tape, a deck and sound bites",
+                "genz": "tape, a card deck, sound bites",
+                "corporate": "tape, a card deck and sound bites",
+                "oneliner": "tape, a card deck and sound bites",
+                "observational": "tape, a card deck and sound bites"
+              }
+            }
+          ]
         },
         {
-          "title": "My Pension, wcgw.fun, wcgw Pipeline",
-          "status": "🚧",
-          "text": {
-            "plain": "about 2,200 agent turns, no commit yet",
-            "pirate": "three ships built in secret, some 2,200 turns of the capstan, not one line in the log",
-            "genz": "2,200 agent turns across three projects. commits: zero 💀",
-            "corporate": "three initiatives representing about 2,200 agent turns remain pre-commit. We view this as upside",
-            "oneliner": "about 2,200 agent turns on three projects and no commits. Schrödinger’s work week",
-            "observational": "three projects, 2,200 agent turns, zero commits. Only the computer kept notes"
-          },
-          "details": {
-            "plain": [
-              "My Pension: designed in Paper, maths tested, a 3D hero",
-              "wcgw.fun: a redesign where “wrong?” falls apart",
-              "wcgw Pipeline: headline to site, tried on its first story"
-            ],
-            "pirate": [
-              "My Pension: charted in Paper, sums tested, a 3D figurehead",
-              "wcgw.fun: a refit where “wrong?” falls to pieces",
-              "wcgw Pipeline: headline to site, sailed once"
-            ],
-            "genz": [
-              "My Pension: designed in paper, maths tested, a 3d hero",
-              "wcgw.fun: a redesign where “wrong?” falls apart on purpose",
-              "wcgw Pipeline: turns a headline into a site. tried it once. no alibi"
-            ],
-            "corporate": [
-              "My Pension: designed in Paper, with tested maths and a 3D hero",
-              "wcgw.fun: a brand refresh in which “wrong?” falls apart",
-              "wcgw Pipeline: headline-to-site capability, piloted on its first story"
-            ],
-            "oneliner": [
-              "My Pension: designed in Paper, maths tested, a 3D hero. The most realistic of the three",
-              "wcgw.fun: a redesign where “wrong?” falls apart",
-              "wcgw Pipeline: headline to site, tried on its first story"
-            ],
-            "observational": [
-              "My Pension: the maths passes every test, which is more than the pension does",
-              "wcgw.fun: a redesign where the word “wrong?” falls apart on screen",
-              "wcgw Pipeline: headline to site, tried on its first story"
-            ]
-          }
+          "project": "wcgw Starter",
+          "items": [
+            {
+              "title": "CLI",
+              "status": "✅",
+              "text": {
+                "plain": "a CLI that starts sites",
+                "pirate": "the starter kit now asks yer name",
+                "genz": "starter has a CLI now. it does everything except have an idea. same bestie",
+                "corporate": "the starter now offers a CLI, reducing time to first website to roughly one meeting",
+                "oneliner": "the starter now scaffolds a site in several languages. I have nothing to say in any of them yet",
+                "observational": "the starter asks for your name, then a folder, then it makes the repo and reviews your copy"
+              }
+            }
+          ]
+        },
+        {
+          "project": "My Pension",
+          "items": [
+            {
+              "title": "Design and maths",
+              "status": "🚧",
+              "text": {
+                "plain": "designed in Paper, maths tested, a 3D hero",
+                "pirate": "charted in Paper, sums tested, a 3D figurehead",
+                "genz": "designed in paper, maths tested, a 3d hero",
+                "corporate": "designed in Paper, with tested maths and a 3D hero",
+                "oneliner": "designed in Paper, maths tested, a 3D hero. The most realistic of the three",
+                "observational": "the maths passes every test, which is more than the pension does"
+              }
+            }
+          ]
         }
       ],
       "footer": "A full week, Monday to Sunday. Three projects are still only on disk.",
@@ -532,9 +442,57 @@
       "cost": "≈ $1,198",
       "hours": {
         "agent": [
-          219, 19, 0, 0, 0, 0, 0, 0, 3, 4, 120, 475, 452, 278, 285, 385, 351, 87, 172, 80, 111, 23, 163, 294
+          219,
+          19,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          120,
+          475,
+          452,
+          278,
+          285,
+          385,
+          351,
+          87,
+          172,
+          80,
+          111,
+          23,
+          163,
+          294
         ],
-        "asks": [42, 2, 0, 0, 0, 0, 0, 0, 0, 1, 13, 58, 67, 35, 36, 40, 26, 12, 13, 42, 10, 5, 11, 37]
+        "asks": [
+          42,
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          13,
+          58,
+          67,
+          35,
+          36,
+          40,
+          26,
+          12,
+          13,
+          42,
+          10,
+          5,
+          11,
+          37
+        ]
       }
     },
     {
@@ -542,202 +500,118 @@
       "title": "Standup November 2026, so far",
       "update": [
         {
-          "title": "Switchboard",
-          "status": "✅",
-          "text": {
-            "plain": "four plans shipped (E-077 to E-080)",
-            "pirate": "four prizes taken, E-077 to E-080",
-            "genz": "four plans shipped. she is the main character",
-            "corporate": "four plans delivered following 163 reviews",
-            "oneliner": "112 of this month’s 233 commits are one project. The others are what I call a portfolio",
-            "observational": "233 commits this month, and 112 of them are Switchboard"
-          },
-          "details": {
-            "plain": ["112 of the month’s 233 commits", "after 163 review runs"],
-            "pirate": [
-              "163 lookouts searched the hull first",
-              "112 of the month’s 233 log entries be hers alone. The other ships have filed a complaint"
-            ],
-            "genz": [
-              "163 review runs",
-              "112 of 233 commits this month. the other projects are extras who think they have lines"
-            ],
-            "corporate": [
-              "112 of 233 commits, or 48% of total output",
-              "we are monitoring our concentration risk"
-            ],
-            "oneliner": ["four plans shipped, E-077 to E-080", "163 review runs"],
-            "observational": [
-              "four plans shipped, after 163 review runs",
-              "that is not a portfolio. That is one job and a lot of ways of avoiding it"
-            ]
-          }
+          "project": "Switchboard",
+          "items": [
+            {
+              "title": "Four plans",
+              "status": "✅",
+              "text": {
+                "plain": "shipped (E-077 to E-080)",
+                "pirate": "four prizes taken, E-077 to E-080",
+                "genz": "shipped. she is the main character",
+                "corporate": "delivered following 163 reviews",
+                "oneliner": "112 of this month’s 233 commits are one project. The others are what I call a portfolio",
+                "observational": "233 commits this month, and 112 of them are Switchboard"
+              }
+            }
+          ]
         },
         {
-          "title": "Microfoam Index",
-          "status": "✅",
-          "text": {
-            "plain": "editorial no. 1 published",
-            "pirate": "the first editorial be published",
-            "genz": "published editorial no. 1",
-            "corporate": "published our inaugural editorial",
-            "oneliner": "published one editorial and five rounds of stickers. I know which one took longer",
-            "observational": "editorial no. 1 published, and five rounds on the stickers. Five"
-          },
-          "details": {
-            "plain": ["print stickers through five rounds", "Bucharest on the front page"],
-            "pirate": [
-              "the stickers went five rounds with the printer and won",
-              "Bucharest flies on the front page"
-            ],
-            "genz": [
-              "redid the stickers five times. five rounds. on stickers. of a sheep. this is what the tokens died for",
-              "put bucharest on the front page"
-            ],
-            "corporate": [
-              "completed five rounds of sticker refinement. The sheep remains a key brand asset",
-              "elevated Bucharest to the front page"
-            ],
-            "oneliner": ["Bucharest on the front page"],
-            "observational": [
-              "there is a sheep on one, and the URL had to fit under the sheep. Somewhere a data centre ran hot all night so I could nudge a sheep",
-              "Bucharest on the front page"
-            ]
-          }
+          "project": "Microfoam Index",
+          "items": [
+            {
+              "title": "Editorial no. 1",
+              "status": "✅",
+              "text": {
+                "plain": "published",
+                "pirate": "the first editorial be published",
+                "genz": "published editorial no. 1",
+                "corporate": "published our inaugural editorial",
+                "oneliner": "published one editorial and five rounds of stickers. I know which one took longer",
+                "observational": "published, and five rounds on the stickers. Five"
+              }
+            }
+          ]
         },
         {
-          "title": "wcgw Starter",
-          "status": "✅",
-          "text": {
-            "plain": "from first commit to a CLI",
-            "pirate": "from first plank to full rig in one moon",
-            "genz": "initial commit to a full CLI. glow up of the month",
-            "corporate": "progressed from initial commit to a full CLI",
-            "oneliner": "the starter went from one commit to sixteen",
-            "observational": "it is a kit that starts websites. Starting was never the problem"
-          },
-          "details": {
-            "plain": ["languages, an accent picker", "a copy review"],
-            "pirate": ["a CLI with many tongues and a choice of colours", "a bosun who reads yer copy"],
-            "genz": [
-              "languages, an accent picker, a copy review",
-              "it starts websites now. finishing them is still a me problem"
-            ],
-            "corporate": [
-              "languages, an accent picker and copy review",
-              "a 1,500% increase in commits, from a base of one"
-            ],
-            "oneliner": [
-              "languages, an accent picker, a copy review",
-              "it starts websites. Finishing them is a separate product"
-            ],
-            "observational": [
-              "languages, an accent picker, a copy review",
-              "I am to finishing what a gym is to January. Look at the last line of this update"
-            ]
-          }
+          "project": "wcgw Starter",
+          "items": [
+            {
+              "title": "CLI",
+              "status": "✅",
+              "text": {
+                "plain": "from first commit to a CLI",
+                "pirate": "from first plank to full rig in one moon",
+                "genz": "initial commit to a full CLI. glow up of the month",
+                "corporate": "progressed from initial commit to a full CLI",
+                "oneliner": "the starter went from one commit to sixteen",
+                "observational": "it is a kit that starts websites. Starting was never the problem"
+              }
+            }
+          ]
         },
         {
-          "title": "Standup",
-          "status": "✅",
-          "text": {
-            "plain": "built on the 11th, public on the 17th",
-            "pirate": "built stem to stern on the 11th, flying public colours on the 17th",
-            "genz": "built on the 11th. public on the 17th",
-            "corporate": "delivered on the 11th, publicly launched on the 17th",
-            "oneliner": "built a tool to remember what I did this month. On the 11th",
-            "observational": "I built the thing that remembers my month on the 11th. It never met the man from the first ten days"
-          },
-          "details": {
-            "plain": ["site and plugin in one day", "since the 18th it reads what you asked your agents"],
-            "pirate": ["site and log in a single tide", "since the 18th she reads what ye asked yer crew"],
-            "genz": [
-              "site and plugin in one day. the other ten days are unaccounted for",
-              "since the 18th it reads my prompts. i need to go offline"
-            ],
-            "corporate": [
-              "site and plugin in a single business day, which we do not intend to set as a precedent",
-              "since the 18th, enhanced to capture what users ask their agents. Transparency is a core value"
-            ],
-            "oneliner": ["public on the 17th", "since the 18th it reads what I asked. It has questions"],
-            "observational": [
-              "public on the 17th",
-              "since the 18th it reads what I ask my agents. There is now a written record of me asking a computer for more unhinged quotes"
-            ]
-          }
+          "project": "Standup",
+          "items": [
+            {
+              "title": "Site and plugin",
+              "status": "✅",
+              "text": {
+                "plain": "built on the 11th, public on the 17th",
+                "pirate": "built stem to stern on the 11th, flying public colours on the 17th",
+                "genz": "built on the 11th. public on the 17th",
+                "corporate": "delivered on the 11th, publicly launched on the 17th",
+                "oneliner": "built a tool to remember what I did this month. On the 11th",
+                "observational": "I built the thing that remembers my month on the 11th. It never met the man from the first ten days"
+              }
+            },
+            {
+              "title": "Reads your prompts",
+              "status": "✅",
+              "text": {
+                "plain": "since the 18th it reads what you asked your agents",
+                "pirate": "since the 18th she reads what ye asked yer crew",
+                "genz": "since the 18th it reads my prompts. i need to go offline",
+                "corporate": "since the 18th, enhanced to capture what users ask their agents. Transparency is a core value",
+                "oneliner": "since the 18th it reads what I asked. It has questions",
+                "observational": "since the 18th it reads what I ask my agents. There is now a written record of me asking a computer for more unhinged quotes"
+              }
+            }
+          ]
         },
         {
-          "title": "Jungle Cards, Cotroceni Conference, wcgw.fun",
-          "status": "✅",
-          "text": {
-            "plain": "three more sites started and committed",
-            "pirate": "three more hulls launched and logged this moon: a card game, a conference page and our own flagship’s landing",
-            "genz": "three more sites started and actually committed this time. the bar was on the floor and i stepped over it. growth",
-            "corporate": "three additional sites were initiated and, notably, committed, a first for the portfolio",
-            "oneliner": "started three more sites and committed all of them. I do not know who I am any more",
-            "observational": "three more sites. Started and committed. It took until the 14th, and I would like that on the headstone"
-          },
-          "details": {
-            "plain": [
-              "Jungle Cards is live on its own domain",
-              "103 sound bites, 560 card backs painted by Codex"
-            ],
-            "pirate": [
-              "the card game made landfall on her own domain",
-              "103 sound bites and 560 card backs painted by Codex’s crew"
-            ],
-            "genz": [
-              "jungle cards is live on its own domain",
-              "103 sound bites, 560 card backs codex painted. i picked"
-            ],
-            "corporate": [
-              "Jungle Cards reached production on a dedicated domain",
-              "supported by 103 sound bites and 560 card backs produced by Codex"
-            ],
-            "oneliner": [
-              "Jungle Cards is live on its own domain",
-              "103 sound bites, 560 card backs painted by Codex"
-            ],
-            "observational": [
-              "Jungle Cards is live on its own domain",
-              "560 card backs, painted by a machine that did not ask for credit"
-            ]
-          }
+          "project": "Jungle Cards",
+          "items": [
+            {
+              "title": "Live site",
+              "status": "✅",
+              "text": {
+                "plain": "live on its own domain",
+                "pirate": "the card game made landfall on her own domain",
+                "genz": "live on its own domain",
+                "corporate": "Jungle Cards reached production on a dedicated domain",
+                "oneliner": "live on its own domain",
+                "observational": "live on its own domain"
+              }
+            }
+          ]
         },
         {
-          "title": "My Pension, wcgw Pipeline",
-          "status": "🚧",
-          "text": {
-            "plain": "started, nothing committed",
-            "pirate": "two more hulls on the slip and not a line in the log. We call it stealth",
-            "genz": "started. not committed. this is not a private era, it is hoarding with a terminal 💀",
-            "corporate": "two initiatives are in a pre-commit phase and tracking to plan, in the sense that there is a plan",
-            "oneliner": "started two more projects and committed neither. Everyone needs a hobby they can deny",
-            "observational": "two more projects. Started. Nothing committed. You will have noticed a theme. So has everyone who ever lent me a book"
-          },
-          "details": {
-            "plain": [
-              "My Pension: maths tested, a 3D hero",
-              "wcgw Pipeline: headline to site, tried on its first story"
-            ],
-            "pirate": [
-              "My Pension: sums tested, a 3D figurehead",
-              "wcgw Pipeline: headline to site, sailed once"
-            ],
-            "genz": ["My Pension: maths tested, a 3d hero", "wcgw Pipeline: headline to site, tried once"],
-            "corporate": [
-              "My Pension: tested maths and a 3D hero",
-              "wcgw Pipeline: headline-to-site capability, piloted once"
-            ],
-            "oneliner": [
-              "My Pension: maths tested, a 3D hero",
-              "wcgw Pipeline: headline to site, tried on its first story"
-            ],
-            "observational": [
-              "My Pension: the maths passes every test, which is more than the pension does",
-              "wcgw Pipeline: headline to site, tried on its first story"
-            ]
-          }
+          "project": "My Pension",
+          "items": [
+            {
+              "title": "Design and maths",
+              "status": "🚧",
+              "text": {
+                "plain": "maths tested, a 3D hero",
+                "pirate": "sums tested, a 3D figurehead",
+                "genz": "maths tested, a 3d hero",
+                "corporate": "tested maths and a 3D hero",
+                "oneliner": "maths tested, a 3D hero",
+                "observational": "the maths passes every test, which is more than the pension does"
+              }
+            }
+          ]
         }
       ],
       "footer": "Eighteen days of thirty. Two projects are still only on disk.",
@@ -832,10 +706,57 @@
       "cost": "≈ $1,895",
       "hours": {
         "agent": [
-          399, 46, 109, 0, 1, 0, 0, 0, 18, 23, 136, 617, 528, 363, 486, 664, 515, 168, 172, 90, 114, 140, 278,
+          399,
+          46,
+          109,
+          0,
+          1,
+          0,
+          0,
+          0,
+          18,
+          23,
+          136,
+          617,
+          528,
+          363,
+          486,
+          664,
+          515,
+          168,
+          172,
+          90,
+          114,
+          140,
+          278,
           388
         ],
-        "asks": [88, 17, 32, 0, 0, 0, 0, 0, 4, 8, 17, 87, 83, 58, 76, 90, 54, 18, 13, 43, 11, 11, 12, 45]
+        "asks": [
+          88,
+          17,
+          32,
+          0,
+          0,
+          0,
+          0,
+          0,
+          4,
+          8,
+          17,
+          87,
+          83,
+          58,
+          76,
+          90,
+          54,
+          18,
+          13,
+          43,
+          11,
+          11,
+          12,
+          45
+        ]
       }
     }
   ],
