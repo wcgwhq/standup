@@ -56,4 +56,6 @@ Voices in `voices/` (or `~/.claude/standup/voices/`) change wording only when na
 
 If the report's `note` says the app shows the report view, call `standup_report` once more with the same `period` and `args` and `update` set to what you wrote, by voice (`{"plain": "…"}`). It reuses the report, so nothing is read again, and the cards show the update.
 
+Numbers the update leaves out on purpose (a `style.md` rule): when the `note` says the app shows the report view, say nothing about them, not even that the cards show them. Elsewhere, at most one plain sentence, like `Left out of the update: 14 commits and about $301 of agent work at list prices.` Never cache reads, fresh input or call counts there.
+
 One "Try next" line outside the paste, unless they asked for the update only.

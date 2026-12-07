@@ -105,7 +105,7 @@
     const rep = r.report;
     if (!scope) [scope, anchor] = placeOf(rep);
     learn(rep, scope);
-    state.report = rep; state.scope = scope; state.anchor = anchor; state.error = '';
+    state.report = rep; state.scope = scope; state.anchor = anchor; state.error = ''; state.ask = null;
     state.cache.set(keyOf(scope, anchor), rep);
     draw();
   }
@@ -134,9 +134,11 @@
     const t = today();
     if (anchor > t) anchor = t;
     const key = keyOf(scope, anchor);
-    if (state.cache.has(key)) { state.report = state.cache.get(key); state.scope = scope; state.anchor = anchor; state.error = ''; draw(); return; }
+    if (state.cache.has(key)) { state.ask = null; state.report = state.cache.get(key); state.scope = scope; state.anchor = anchor; state.error = ''; draw(); return; }
     const c = call(scope, anchor), args = [...scopeArgs(), ...c.args];
-    if (!state.caps.serverTools) { ask(`Show my standup report for ${phrase(scope, anchor)}.`); return; }
+    // A host that can't call tools: the agent has to fetch it, so the view hands over the prompt.
+    if (!state.caps.serverTools) { open('period', `Show my standup report for ${phrase(scope, anchor)}${forWhom()}.`, scope, anchor); return; }
+    state.ask = null;
     const seq = ++state.seq;
     state.scope = scope; state.anchor = anchor;
     el.classList.add('is-busy');
@@ -163,8 +165,46 @@
     const unit = flag('--unit'), path = flag('--path');
     return unit ? ` for the ${unit} unit` : path ? ` for ${path}` : '';
   }
-  async function ask(text) {
-    try { await request('ui/message', { role: 'user', content: [{ type: 'text', text }] }); } catch (e) { /* the host has no chat to send to */ }
+  // A card saved as a picture goes to the host's own download where it has one, then to the
+  // clipboard, then to a plain browser download.
+  async function save(blob, name) {
+    if (state.caps.downloadFile) {
+      const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+      const r = await request('ui/download-file', { contents: [{ type: 'resource', resource: { uri: `file:///${name}`, mimeType: 'image/png', blob: data } }] }, 120000).catch(() => null);
+      if (r && !r.isError) return 'saved';
+    }
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return 'copied'; } catch (e) { /* not allowed here */ }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    return 'saved';
+  }
+  // Anything only the agent can do (another period here, writing the update, the check) opens a
+  // step in the view: the prompt, a key to send it to the chat, a key to copy it, and a line that
+  // says what happened and what to do next. Nothing goes to the chat without the person seeing it.
+  function open(kind, text, scope, anchor) {
+    state.ask = { kind, text, scope, anchor, from: { scope: state.scope, anchor: state.anchor } };
+    draw();
+  }
+  async function answer(act) {
+    const ask = state.ask;
+    if (!ask) return '';
+    if (act === 'back') { state.ask = null; draw(); return ''; }
+    if (act === 'send') {
+      const r = await request('ui/message', { role: 'user', content: [{ type: 'text', text: ask.text }] }).catch(() => null);
+      if (!r || r.isError) return 'refused';
+      // Claude's apps say where the prompt went; other hosts just take it.
+      return r._sentToChat ? 'sent' : r._keptInBox ? 'kept' : 'taken';
+    }
+    try { await navigator.clipboard.writeText(ask.text); return 'copied'; } catch (e) { /* blocked here: try the old way */ }
+    const t = document.createElement('textarea');
+    t.value = ask.text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;opacity:0;top:0';
+    document.body.appendChild(t); t.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    t.remove();
+    return ok ? 'copied' : 'nocopy';
   }
 
   // An empty report for the blank state when the read failed.
@@ -185,8 +225,11 @@
       days: Object.keys(state.days).length ? state.days : null, first: state.first,
       onPick: pick,
       onRetry: () => { state.cache.delete(keyOf(state.scope, state.anchor)); state.error = ''; pick(state.scope, state.anchor); },
-      onCheck: () => ask('Run the Standup check and tell me what it found.'),
-      onWrite: () => ask(`Write my standup update for ${phrase(state.scope, state.anchor)}${forWhom()}, in all six voices.`),
+      ask: state.ask,
+      onAsk: answer,
+      onSave: save,
+      onCheck: () => open('check', 'Run the Standup check and tell me what it found.'),
+      onWrite: () => open('write', `Write my standup update for ${phrase(state.scope, state.anchor)}${forWhom()}, in all six voices.`),
     });
   }
 
@@ -233,7 +276,7 @@
       protocolVersion: PROTOCOL,
       appInfo: { name: 'standup-report', version: '2.0.0' },
       appCapabilities: { availableDisplayModes: ['inline'] },
-    }).then((r) => { state.caps = (r && r.hostCapabilities) || {}; notify('ui/notifications/initialized'); })
+    }).then((r) => { state.caps = (r && r.hostCapabilities) || {}; notify('ui/notifications/initialized'); if (state.report || state.error) draw(); })
       .catch(() => notify('ui/notifications/initialized'));
   }
 })();

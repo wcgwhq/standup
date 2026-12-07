@@ -57,6 +57,8 @@
 .su-name { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 1.4rem; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
 .su-logo { display: block; width: var(--bar-h); height: var(--bar-h); flex: none; }
 .u-head { align-items: center; padding-bottom: 6px; }
+.u-tail { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.rc-lock { display: flex; margin: -6px 0 0.6rem; }
 .su-voices { display: flex; align-items: center; gap: 0; margin: -6px -6px -4px 0; }
 .voice-now { margin-right: 6px; font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
 .su-voices button { all: unset; position: relative; display: grid; place-items: center; width: 34px; height: 36px; border-radius: 0.55rem; cursor: pointer; box-sizing: border-box; transition: background-color 0.15s ease-out; }
@@ -70,7 +72,20 @@
    choices sit beside it on the same raised pill, the chosen choice inked. */
 .su-when { position: relative; z-index: 5; display: flex; margin: 0 0 0 auto; }
 /* The sun in the header: the hour the colours are painted for. It opens the dial. */
-.su-skyk { z-index: 6; display: flex; }
+.su-skyk { z-index: 6; display: flex; gap: 0.5rem; }
+/* Save, beside the sun in the same well: an arrow into a tray, a tick once the card is kept. */
+.su-skybtn.su-save { padding: 0; gap: 0.4rem; color: var(--ink); }
+.su-save[data-state] { padding: 0 0.8rem 0 0.7rem; }
+.su-skybtn.su-save svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.su-skybtn.su-save:hover svg { rotate: none; translate: 0 1px; }
+.su-save .k-tick, .su-save[data-state='saved'] .k-sheets, .su-save[data-state='copied'] .k-sheets { display: none; }
+.su-save[data-state='saved'] .k-tick, .su-save[data-state='copied'] .k-tick { display: inline; }
+.su-save[data-state='busy'] { opacity: 0.55; cursor: progress; }
+.sv-say { font-family: var(--mono); font-size: 0.8125rem; line-height: 1; }
+.sv-say:empty { display: none; }
+/* A card saved as a picture: the card alone on its paper, without the controls on it. */
+.is-picture .su-voices, .is-picture .slip-foot, .is-picture .rc-more, .is-picture .su-key { display: none; }
+.is-picture .slip { cursor: auto; }
 .su-bar { flex-wrap: nowrap; container: bar / inline-size; }
 .su-bar > .su-when { min-width: 0; }
 /* Narrower, one row still: the sun drops its time (the dial shows it), then the name drops to the mark. */
@@ -205,9 +220,10 @@
 .slip-poster .slip-head { color: var(--pk); border-bottom: 0; padding-bottom: 0; }
 /* The summary's head: the mark and name on the left, in the sheet's own two colours; the date right. */
 .ps-head { align-items: center; }
-.ps-lock { --ink: var(--pk); --paper: var(--sheet); display: inline-flex; align-items: center; gap: 0.4rem; text-transform: none; letter-spacing: 0; }
+.slip-poster .ps-lock { --ink: var(--pk); --paper: var(--sheet); }
+.ps-lock { display: inline-flex; align-items: center; gap: 0.4rem; text-transform: none; letter-spacing: 0; }
 .ps-lock .su-logo { width: 18px; height: 18px; }
-.ps-lock b { font-family: var(--sans); font-size: 0.9375rem; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+.ps-lock b { color: var(--ink); font-family: var(--sans); font-size: 0.9375rem; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
 .ps {
   flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto auto;
   gap: 1.5px; background: var(--pk); border: 1.5px solid var(--pk);
@@ -669,6 +685,15 @@
 .ps-go:focus-visible, .ps-alt:focus-visible { outline: 2px solid var(--pk); outline-offset: -5px; }
 .ps-go:focus-visible { outline-color: var(--sheet); }
 .su-pile.is-blank .slip { cursor: default; }
+/* Asking the agent: what to do on top, the prompt, then send or copy. Back sits beside the title. */
+.ps-ask { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto auto; grid-template-areas: 'msg msg msg back' 'pr pr pr pr' 'go go cp cp'; }
+.ps-ask .ps-title { font-size: clamp(1.7rem, 5.2cqi, 2.9rem); }
+.ps-ask .ps-line { max-width: 52ch; font-size: 0.875rem; }
+.ps-prc { gap: 0.35rem; }
+.ps-prc > span { font-family: var(--mono); font-size: 0.75rem; }
+.ps-pr { margin: 0; font-family: var(--mono); font-size: 0.9375rem; line-height: 1.45; user-select: all; -webkit-user-select: all; cursor: text; overflow-wrap: anywhere; }
+.ps-ask [data-state='busy'] { opacity: 0.6; cursor: progress; }
+.ps-ask .ps-go[data-state='done'] svg { translate: none; }
 .su-pile.is-blank + .su-mini { display: none; }
 
 @container (max-width: 760px) {
@@ -728,6 +753,7 @@
   .ps-blank { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'msg' 'go' 'alt'; grid-template-rows: minmax(0, 1fr) auto auto; }
   .ps-blank.no-alt { grid-template-areas: 'msg' 'go'; grid-template-rows: minmax(0, 1fr) auto; }
   .ps-blank .ps-x { display: none; }
+  .ps-ask { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto auto auto; grid-template-areas: 'msg msg' 'pr pr' 'go go' 'cp back'; }
   .ps-cell { padding: 7px 10px 8px; }
   .ps-stat { min-height: 3.1rem; gap: 0.3rem; }
   .ps-stat b { font-size: 1.35rem; }

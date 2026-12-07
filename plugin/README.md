@@ -215,7 +215,10 @@ voices as you fill it in, and **Set up Standup**. Claude Code lists them as
 Apps that show MCP Apps display the report as four cards: a poster of the
 period, the update in six voices, an hour-by-hour map of agent work, your asks
 and commits, and a receipt of tokens and cost. Pick a day, week, month or all of
-it in the view's header; **Write the update** asks your agent, and the text it
+it in the view's header (where the app doesn't let the view run the tool
+itself, the card shows the prompt for your agent, with keys to send or copy it), and
+save the card on top as a PNG with the key beside the sun: the app saves it as a
+file where it can, or it goes to the clipboard. **Write the update** asks your agent, and the text it
 writes appears in the update card, in the voice you asked for. Only an app that says
 it shows MCP Apps gets the cards' data; the others get the report as text, and the
 agent is never sent the report twice to fill the cards. The

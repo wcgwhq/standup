@@ -553,6 +553,9 @@
   const SLIPS = ['Summary', 'Update', 'Map', 'Receipt'];
   // The site's copy key: two sheets that become a tick.
   const COPY_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><rect class="k-sheets" x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path class="k-sheets" d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/><path class="k-tick" d="m3.5 8.5 3 3 6-7"/></svg>`;
+  // The lockup every card carries top left: the mark and the name, so a saved card says where it came from.
+  const LOCK = `<span class="ps-lock">${LOGO}<b>standup</b></span>`;
+  const SAVE_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path class="k-sheets" d="M8 2.5v7.5M4.75 7 8 10.25 11.25 7M3 13h10"/><path class="k-tick" d="m3.5 8.5 3 3 6-7"/></svg>`;
   const PEN_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path class="k-sheets" d="M10.8 2.7a1.6 1.6 0 0 1 2.3 2.3L6 12.1l-3.1.8.8-3.1z"/><path class="k-sheets" d="M9.6 3.9l2.5 2.5"/></svg>`;
   const PULL_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5v-9M4.5 7 8 3.5 11.5 7"/></svg>`;
 
@@ -609,6 +612,7 @@
     const unit = esc((unitName || '').toUpperCase());
     // Printed the way a till prints its header: the name in double height, then the facts, left and right.
     return `<div class="rc-paper">
+      <header class="rc-lock">${LOCK}</header>
       <header class="rc-top"><p class="rc-brand">STANDUP</p><p class="rc-kind">${kind}</p>
         ${d.kind === 'day' ? kv(`DATE ${esc(d.w.start)}`, unit && `UNIT ${unit}`) : kv(`FROM ${esc(d.w.start)}`, `TO ${esc(d.w.end)}`) + (unit ? kv(`UNIT ${unit}`, '') : '')}
       </header>
@@ -987,6 +991,55 @@
     const k = dir < 0 ? [...keys].reverse().find((x) => x < r.start) : keys.find((x) => x > r.end && x <= o.today);
     return k ? range(scope, k).start : null;
   }
+  // ---- Asking the agent ----
+  // Where the view can't do a thing itself, it says so on the card, shows the prompt that does
+  // it, and keeps saying what happened: in the message box, sent, copied, or what to try instead.
+  const TICK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const ASK_SAY = {
+    period: 'These cards can’t load another period in this app. Your agent can: send it this prompt and the report opens as new cards in the chat.',
+    write: 'Your agent writes the update. Send it this prompt and the update shows in the new cards in the chat.',
+    check: 'Your agent runs the check. Send it this prompt and it answers in the chat.',
+    kept: 'It’s in your message box. Press Enter to send it.',
+    sent: 'Sent. Your agent answers in the chat; a report comes back as new cards.',
+    taken: 'Passed to the app. If it’s waiting in your message box, press Enter to send it.',
+    refused: 'The app didn’t take it. Copy the prompt, paste it into your message box and press Enter.',
+    copied: 'Copied. Paste it into your message box and press Enter.',
+    nocopy: `This app blocks copying, so the prompt is selected: press ${/Mac|iP/.test(navigator.platform) ? '⌘C' : 'Ctrl+C'}, paste it into your message box and press Enter.`,
+  };
+  const ASK_DONE = { kept: 'In your message box', sent: 'Sent', taken: 'Passed to the app' };
+  function askHTML(ask, o) {
+    const name = ask.scope ? periodName(ask.scope, ask.anchor, o) : '';
+    const lower = name.charAt(0).toLowerCase() + name.slice(1);
+    const title = ask.kind === 'period' ? `Ask your agent for ${/^(Today|Yesterday|This|Last|All)\b/.test(name) ? lower : name}.` : ask.kind === 'write' ? 'Ask your agent to write the update.' : 'Ask your agent to run the check.';
+    const from = ask.from && ask.from.scope ? periodName(ask.from.scope, ask.from.anchor, o) : 'the report';
+    return `<header class="slip-head ps-head"><span class="ps-lock">${LOGO}<b>standup</b></span><span>${esc(name || 'Your agent')}</span></header>
+      <div class="ps ps-ask">
+        <div class="ps-cell ps-msg" style="grid-area:msg"><p class="ps-title">${esc(title)}</p><p class="ps-line" aria-live="polite">${esc(ASK_SAY[ask.kind])}</p></div>
+        <button type="button" class="ps-cell ps-alt" data-ask="back" style="grid-area:back"><span>Back to</span><b>${esc(from)}</b></button>
+        <div class="ps-cell ps-prc" style="grid-area:pr"><span>The prompt</span><p class="ps-pr">${esc(ask.text)}</p></div>
+        <button type="button" class="ps-cell ps-go" data-ask="send" style="grid-area:go"><span>Send to the chat</span>${CHEVRON(1)}</button>
+        <button type="button" class="ps-cell ps-alt" data-ask="copy" style="grid-area:cp"><span>Or</span><b>Copy the prompt</b></button>
+      </div>`;
+  }
+  function wireAsk(el, opts) {
+    const line = el.querySelector('.ps-ask .ps-line');
+    el.querySelectorAll('.ps-ask [data-ask]').forEach((b) => b.addEventListener('click', async () => {
+      const act = b.dataset.ask;
+      if (act === 'back') { opts.onAsk('back'); return; }
+      if (b.dataset.state === 'busy') return;
+      b.dataset.state = 'busy';
+      const said = await opts.onAsk(act);
+      delete b.dataset.state;
+      if (!el.contains(b)) return;
+      line.textContent = ASK_SAY[said] || '';
+      if (act === 'send' && ASK_DONE[said]) { b.dataset.state = 'done'; b.innerHTML = `<span>${ASK_DONE[said]}</span>${TICK}`; }
+      if (act === 'copy' && said === 'copied') { b.dataset.state = 'done'; b.querySelector('b').textContent = 'Copied'; }
+      if (said === 'nocopy') { const p = el.querySelector('.ps-pr'), r = document.createRange(); r.selectNodeContents(p); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+      const cell = line.closest('.ps-msg');
+      if (window.gsap && !matchMedia('(prefers-reduced-motion: reduce)').matches) window.gsap.fromTo(cell, { backgroundColor: 'color-mix(in srgb, var(--pk) 14%, var(--sheet))' }, { backgroundColor: 'var(--sheet)', duration: 0.9, ease: 'power2.out', clearProps: 'backgroundColor' });
+    }));
+  }
+
   function blankHTML(d, o, scope, a) {
     const r = range(scope, a, o), live = r.end >= o.today, name = periodName(scope, a, o);
     const lower = name.charAt(0).toLowerCase() + name.slice(1);
@@ -1032,18 +1085,18 @@
     const s = date(d.w.start), e = date(d.w.end);
     // Where the nav stands: the scope and the date it is anchored on. The day index (date → how much
     // work) feeds the calendar's dots and the blank state's way out.
-    const scope = opts.scope || d.kind, anchor = opts.anchor || d.w.start;
+    const ask = opts.ask, scope = ask && ask.scope ? ask.scope : opts.scope || d.kind, anchor = ask && ask.anchor ? ask.anchor : opts.anchor || d.w.start;
     const dayKeys = opts.days ? Object.keys(opts.days).filter((k) => opts.days[k] > 0).sort() : null;
     const o = { today: opts.today || d.w.end, first: opts.first || (dayKeys && dayKeys[0]), days: opts.days, dayKeys,
-      daysTop: opts.days ? Math.max(1, ...Object.values(opts.days)) : 1, onPick: opts.onPick, error: opts.error, nowMin: opts.nowMin ?? st.real };
-    const blank = opts.error || (!d.commits.length && !d.cells.length && !d.totalTurns && !(d.cost > 0));
+      daysTop: opts.days ? Math.max(1, ...Object.values(opts.days)) : 1, onPick: opts.onPick, onRetry: opts.onRetry, error: opts.error, nowMin: opts.nowMin ?? st.real };
+    const blank = ask || opts.error || (!d.commits.length && !d.cells.length && !d.totalTurns && !(d.cost > 0));
     const f0 = date(o.first || d.w.start);
     const when = d.kind === 'day' ? `${DOW[s.getDay()].slice(0, 3)} ${s.getDate()} ${MON[s.getMonth()]}`
       : d.kind === 'month' ? (d.w.label || `${FULLMON[s.getMonth()]} ${s.getFullYear()}`)
       : d.kind === 'all' ? `since ${f0.getDate()} ${MON[f0.getMonth()]} ${f0.getFullYear()}` : `${s.getDate()} ${MON[s.getMonth()]} – ${e.getDate()} ${MON[e.getMonth()]}`;
     const tag = { day: 'EOD', week: 'EOW', month: 'EOM', all: 'All of it' }[d.kind];
     const texts = rep.updates || {};
-    const lockup = `<header class="slip-head ps-head"><span class="ps-lock">${LOGO}<b>standup</b></span><span>${esc(when)}</span></header>`;
+    const lockup = `<header class="slip-head ps-head">${LOCK}<span>${esc(when)}</span></header>`;
     const head = (i, title, extra) => `<header class="slip-head"><span>Standup ${tag} · ${esc(when)}</span></header><h3 class="slip-title">${title}${extra ? ` <span class="su-muted">${extra}</span>` : ''}</h3>`;
     // The voice only changes the update, so the six voices live in the update's own header.
     // The six voices sit in the update's header line: small characters, the chosen one's name beside them.
@@ -1055,16 +1108,16 @@
       <div class="su-bar">
         <span class="su-name">${LOGO}<bdi>standup</bdi></span>
         <div class="su-skyk"><button class="su-skybtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Time of day, for the colours"><svg viewBox="0 0 48 48" aria-hidden="true">${SUN}${MOON}</svg><span class="sk-time"></span></button>
-          <div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div></div>
+          <div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div>${opts.onSave && !blank ? `<button class="su-skybtn su-save" type="button" data-act="save" aria-label="Save this card as a picture" title="Save this card as a picture">${SAVE_ICON}<span class="sv-say" aria-live="polite"></span></button>` : ''}</div>
         ${whenHTML(scope, anchor, o)}
       </div>
-      ${blank ? `<div class="su-stage"><div class="su-pile is-blank"><article class="slip slip-poster slip-blank" style="--sheet:${sheet(d, st.minute)[0]};--pk:${sheet(d, st.minute)[1]}" aria-label="${esc(periodName(scope, anchor, o))}">${lockup}${blankHTML(d, o, scope, anchor)}</article></div></div>` : `<div class="su-stage">
+      ${blank ? `<div class="su-stage"><div class="su-pile is-blank"><article class="slip slip-poster slip-blank" style="--sheet:${sheet(d, st.minute)[0]};--pk:${sheet(d, st.minute)[1]}" aria-label="${esc(ask ? 'Ask your agent' : periodName(scope, anchor, o))}">${ask ? askHTML(ask, o) : `${lockup}${blankHTML(d, o, scope, anchor)}`}</article></div></div>` : `<div class="su-stage">
       <button class="su-key su-arrow" data-dir="-1" type="button" aria-label="Previous card">${CHEVRON(-1)}</button>
       <button class="su-key su-arrow" data-dir="1" type="button" aria-label="Next card">${CHEVRON(1)}</button>
       <div class="su-pile" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Report cards. Swipe, or use the arrow keys.">
         <article class="slip slip-poster" style="--sheet:${sheet(d, st.minute)[0]};--pk:${sheet(d, st.minute)[1]}" aria-roledescription="slide" aria-label="Summary">${lockup}${poster(d, v, o)}</article>
-        <article class="slip" aria-roledescription="slide" aria-label="Update"><header class="slip-head u-head"><span>Standup ${tag} · ${esc(when)}</span>${voicesHTML}</header>${updateBody()}</article>
-        <article class="slip slip-poster slip-map" style="--sheet:${sheet(d, st.minute)[0]};--pk:${sheet(d, st.minute)[1]}" aria-roledescription="slide" aria-label="Map"><header class="slip-head"><span>Standup ${tag} · ${esc(when)}</span></header>
+        <article class="slip" aria-roledescription="slide" aria-label="Update"><header class="slip-head u-head">${LOCK}<span class="u-tail"><span>${tag} · ${esc(when)}</span>${voicesHTML}</span></header>${updateBody()}</article>
+        <article class="slip slip-poster slip-map" style="--sheet:${sheet(d, st.minute)[0]};--pk:${sheet(d, st.minute)[1]}" aria-roledescription="slide" aria-label="Map"><header class="slip-head ps-head">${LOCK}<span>${tag} · ${esc(when)}</span></header>
           <div class="ps ps-map${d.cells.length ? '' : ' no-legend'}"><div class="ps-cell ps-mt" style="grid-area:title"><h3>${d.cells.length ? (d.kind === 'all' ? 'Every day' : d.kind === 'month' ? 'Every day, hour by hour' : 'Hour by hour') : isLong(d) ? 'Commits by day' : 'Every commit'}</h3></div>${d.cells.length ? `<div class="ps-cell ps-lg" style="grid-area:legend">${LEGEND(d.kind)}</div>` : ''}<div class="ps-cell ps-mapcell" style="grid-area:map"><div class="su-mapbox"></div></div></div>
         </article>
         <article class="slip slip-receipt" aria-roledescription="slide" aria-label="Receipt"><div class="rc">${receipt(d, rep, opts.unitName)}</div><p class="rc-more" aria-hidden="true">${PULL_ICON}<span></span></p></article>
@@ -1075,6 +1128,17 @@
     <div class="su-tip" role="tooltip"></div>`;
 
     const pile = el.querySelector('.su-pile'), slips = [...pile.children], n = slips.length;
+    // Save: the top card as a PNG, handed to the host to keep.
+    const sv = el.querySelector('[data-act="save"]');
+    if (sv) sv.addEventListener('click', async () => {
+      if (sv.dataset.state === 'busy') return;
+      sv.dataset.state = 'busy';
+      let done;
+      try { done = await opts.onSave(await picture(el, slips[st.slide]), `standup-${SLIPS[st.slide].toLowerCase()}-${d.w.start || opts.today}.png`); } catch (e) { done = 'failed'; }
+      sv.dataset.state = done;
+      sv.lastChild.textContent = { saved: 'Saved', copied: 'Copied', failed: 'Couldn’t save here' }[done] || '';
+      clearTimeout(sv._t); sv._t = setTimeout(() => { delete sv.dataset.state; sv.lastChild.textContent = ''; }, 2200);
+    });
     const still = opts.still || !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The nav: a scope keeps the date; a quick key or the calendar moves it.
     el.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => b.dataset.scope !== scope && opts.onPick && opts.onPick(b.dataset.scope, anchor)));
@@ -1092,8 +1156,9 @@
         else if (act === 'check') opts.onCheck && opts.onCheck();
         else if (act === 'retry') opts.onRetry && opts.onRetry();
       }));
+      if (ask) wireAsk(el, opts);
       horizon(el, st, recolour);
-      if (!still) window.gsap.from(el.querySelectorAll('.ps-blank > *'), { autoAlpha: 0, y: 8, duration: 0.45, ease: 'power3.out', stagger: 0.05 });
+      if (!still) window.gsap.from(el.querySelectorAll('.ps-blank > *, .ps-ask > *'), { autoAlpha: 0, y: 8, duration: 0.45, ease: 'power3.out', stagger: 0.05 });
       el._rendered = true;
       return;
     }
@@ -1506,6 +1571,47 @@
       });
       box.addEventListener('pointerleave', () => { tip.style.opacity = 0; svg && svg.classList.remove('is-pointing'); });
     });
+  }
+
+  // ---- A card as a picture ----
+  // The card as it is on screen, drawn into a PNG through an SVG foreignObject. The page already
+  // holds every style and font, so nothing is fetched. A card fills the picture edge to edge; the
+  // receipt is a strip of paper, so it lies on a dark ground. The update and the receipt come out
+  // at full length; the controls on a card stay behind.
+  async function picture(el, slip) {
+    const long = !slip.classList.contains('slip-poster');
+    const paper = slip.classList.contains('slip-receipt');
+    const w = slip.offsetWidth, h = slip.offsetHeight, pad = paper ? Math.round(Math.max(32, w * 0.1)) : 0;
+    const frame = document.createElement('div');
+    frame.className = `${el.className} is-picture`;
+    frame.setAttribute('style', el.getAttribute('style') || '');
+    for (const a of el.attributes) if (a.name.startsWith('data-')) frame.setAttribute(a.name, a.value);
+    Object.assign(frame.style, { position: 'fixed', left: '-100000px', top: '0', width: `${w + 2 * pad}px`, padding: `${pad}px`, boxSizing: 'border-box', borderRadius: '0', background: paper ? '#1c1b19' : 'transparent' });
+    const card = slip.cloneNode(true);
+    card.removeAttribute('aria-hidden');
+    Object.assign(card.style, { position: 'relative', inset: 'auto', transform: 'none', translate: 'none', rotate: 'none', scale: 'none',
+      opacity: '1', visibility: 'visible', zIndex: 'auto', width: `${w}px`, height: long ? 'auto' : `${h}px` });
+    card.style.setProperty('--shade', '0'); card.style.setProperty('--lift', '0');
+    if (paper) card.style.filter = 'none'; else Object.assign(card.style, { borderRadius: '0', boxShadow: 'none' });
+    if (long && !paper) card.style.minHeight = `${w}px`;
+    card.querySelectorAll('.rc').forEach((r) => { r.style.height = 'auto'; r.style.setProperty('--fa', '0px'); r.style.setProperty('--fb', '0px'); });
+    card.querySelectorAll('.rc-paper').forEach((p) => { p.style.transform = 'none'; p.style.translate = 'none'; });
+    frame.appendChild(card);
+    document.body.appendChild(frame);
+    const W = frame.offsetWidth, H = frame.offsetHeight;
+    frame.style.position = 'relative'; frame.style.left = '0';
+    const xhtml = new XMLSerializer().serializeToString(frame);
+    frame.remove();
+    const css = [...document.querySelectorAll('style')].map((x) => x.textContent).join('\n').replace(/]]>/g, ']]]]><![CDATA[>');
+    const s = Math.min(3, Math.max(2, 2400 / W), 8000 / H);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W * s)}" height="${Math.round(H * s)}" viewBox="0 0 ${W} ${H}"><foreignObject width="${W}" height="${H}"><div xmlns="http://www.w3.org/1999/xhtml"><style><![CDATA[${css}]]></style>${xhtml}</div></foreignObject></svg>`;
+    const img = new Image();
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    await img.decode();
+    const c = document.createElement('canvas');
+    c.width = Math.round(W * s); c.height = Math.round(H * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('No picture'))), 'image/png'));
   }
 
   window.StandupView = { render, paint };
