@@ -29,6 +29,8 @@
   --color-rule: #d2d8d5;
   --color-accent: #155dfc;
   --color-accent-soft: #dbeafe;
+  /* The accent where it sets words, not rules (the Wrapped sheet): 4.5:1 on paper at every hour. */
+  --color-accent-text: #155dfc;
   /* The sun on the dial (src/components/SunDial.astro). Not used for text. */
   --color-sun: #d98a00;
   /* The receipt: thermal paper and its ink. Fixed, so the slip keeps its own paper at every hour. */
@@ -86,6 +88,11 @@
   inherits: true;
   initial-value: #dbeafe;
 }
+@property --color-accent-text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #155dfc;
+}
 @property --color-sun {
   syntax: '<color>';
   inherits: true;
@@ -96,7 +103,7 @@
   :root.sky-moves {
     transition-property:
       --color-paper, --color-ink, --color-muted, --color-rule, --color-accent, --color-accent-soft,
-      --color-sun;
+      --color-accent-text, --color-sun;
     transition-duration: 240ms;
     transition-timing-function: ease-out;
   }
@@ -125,6 +132,7 @@
       --color-rule: #34322d;
       --color-accent: #51a2ff;
       --color-accent-soft: #162456;
+      --color-accent-text: #51a2ff;
       --color-sun: #ffc04d;
     }
   }

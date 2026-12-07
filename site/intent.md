@@ -25,6 +25,7 @@ The homepage exists to make visitors do **one** thing:
 - `/`: the homepage, with the one job above.
 - One page per agent Standup installs in (`/claude-code/`, `/codex/`, `/cursor/`, `/gemini-cli/`, `/grok/`, `/opencode/`): what it reads from that agent, and that agent's install command. They exist so a search for "daily standup plugin for Codex" lands on the Codex command. Each says only what is true of its agent; a page with nothing of its own to say is not added.
 - `/about/`.
+- `/wrapped/`: Standup Wrapped, the year in posters. What it is, the install command, a gallery of real output, what stays on the machine, which agents it reads, and one live room the page ends in, from edge to edge. The page is on that room's display: scrolling on from the page's end draws back from the display into the room, which the visitor can then look round and walk through. It is the room a poster hangs in, lived in and empty, lit by the sun dial's hour and by its own lamps, where the display is left on, the chair still turns, and whoever sat in it is out in the garden with the kids. Its job is the homepage's job: copy the install command.
 
 ## Success looks like
 
