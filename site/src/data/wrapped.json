@@ -11,7 +11,8 @@
   "reads": [
     {
       "name": "git",
-      "kind": "commits"
+      "kind": "commits",
+      "id": "git"
     },
     {
       "name": "Claude Code",
@@ -22,7 +23,7 @@
     {
       "name": "Cowork",
       "kind": "turns",
-      "id": "claude"
+      "id": "cowork"
     },
     {
       "name": "Codex",
@@ -50,14 +51,14 @@
     },
     {
       "name": "Cursor",
-      "kind": "sessions",
+      "kind": "tokens",
       "id": "cursor",
       "slug": "cursor"
     },
     {
       "name": "Antigravity",
-      "kind": "sessions",
-      "id": "other"
+      "kind": "tokens",
+      "id": "antigravity"
     }
   ],
   "room": {
@@ -161,7 +162,7 @@
     },
     {
       "file": "04",
-      "alt": "Yellow grid poster. Your most repeated prompt, ship it, 14 times, a cell for every two, then go go go, do it, commit all, commit and deploy, and try again."
+      "alt": "Yellow grid poster. Your most repeated prompt, ship it, 14 times, a cell for every time, then go go go, do it, commit all, commit and deploy, and try again."
     },
     {
       "file": "05",

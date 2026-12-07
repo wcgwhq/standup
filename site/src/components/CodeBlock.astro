@@ -19,11 +19,13 @@ interface Props {
   copy: string;
   copied: string;
   shell?: boolean;
+  /** Prompt sign drawn before a shell line; defaults to '>' for slash commands and '$' otherwise. */
+  sign?: string;
   mark?: string;
   /** Label for the phone-only button that opens the share sheet. */
   send?: string;
 }
-const { code, labelledby, copy, copied, shell = false, mark, send } = Astro.props;
+const { code, labelledby, copy, copied, shell = false, sign, mark, send } = Astro.props;
 
 const kind = (token: string, index: number) =>
   index === 0
@@ -44,7 +46,7 @@ const kind = (token: string, index: number) =>
         <div class="code-line">
           {/* A slash command is typed into the agent; anything else into a shell. */}
           <span class="code-sign" aria-hidden="true">
-            {line.startsWith('/') ? '>' : '$'}
+            {sign ?? (line.startsWith('/') ? '>' : '$')}
           </span>
           <code>
             {line.split(' ').map((token, index) => (
