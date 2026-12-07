@@ -2,6 +2,23 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.8.6",
+      "date": "2026-12-07",
+      "added": [
+        "Codex starts Standup's server, so in the ChatGPT app the report cards show in the chat, and Codex in a terminal gets the same tools as Claude Code."
+      ],
+      "changed": [
+        "Setup opens with a welcome that names its four questions, then Start or Not now.",
+        "The period picker stays on one line: when the header is short of room the sun drops its time, then the name drops to the mark, then the picker takes a line of its own. Only on a phone do the choices drop under it.",
+        "Each answer in setup has a radio mark that fills when it is chosen, and each project has a Work or Personal switch and a pencil on its name to rename it.",
+        "When the cards are narrow, each voice in setup shows its icon beside its name, as on a phone."
+      ],
+      "fixed": [
+        "In setup, a long sample line pushed a voice's name and icon out of its box.",
+        "The cards in the browser no longer hang while the browser holds a spare connection open."
+      ]
+    },
+    {
       "version": "0.8.5",
       "date": "2026-12-07",
       "added": [

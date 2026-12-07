@@ -196,8 +196,8 @@ paths, commit subjects, the names of changed files, short excerpts of what you a
 your agents and what they answered and, when a repo has commits by someone else, their
 email address.
 
-In Claude Code and the Claude app, the plugin also starts a small local MCP server,
-`standup_mcp.py`, and the skill gets its report from it wherever the agent has it. It
+In Claude Code, the Claude app and Codex, the plugin also starts a small local MCP server,
+`standup_mcp.py` (Codex finds it in `mcp.json`), and the skill gets its report from it wherever the agent has it. It
 runs the same scripts on your computer, as you, and gives the agent the same report.
 That is what makes Claude Cowork work, whose sandbox can't see your agents' session
 files. So a Cowork session reads, through it, folders that Cowork itself does
@@ -227,8 +227,8 @@ file when an app asks for it: GSAP (its Standard licence) and the fonts
 Bricolage Grotesque and JetBrains Mono (SIL Open Font License, in `app/fonts/`)
 are inlined, so the view makes no network requests.
 
-Agents that can't show the cards (Codex, Cursor, Gemini CLI, Grok, opencode, Claude
-Code in a terminal) open them in your browser instead, once the update is written:
+Codex in the ChatGPT app shows the cards in the chat. Agents that can't show them (Codex,
+Cursor, Gemini CLI, Grok, opencode and Claude Code, each in a terminal) open them in your browser instead, once the update is written:
 `python3 skills/standup/standup_mcp.py --view day --unit work --updates -`, the update as
 JSON on stdin. It serves the same view from your computer on `127.0.0.1`, under a
 random path no other page can guess, and stops after 30 minutes with no tab open.

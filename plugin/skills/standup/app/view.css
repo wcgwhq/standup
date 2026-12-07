@@ -92,16 +92,21 @@
 .is-picture .slip { cursor: auto; }
 .su-bar { flex-wrap: nowrap; container: bar / inline-size; }
 .su-bar > .su-when { min-width: 0; }
-/* Narrower, one row still: the sun drops its time (the dial shows it), then the name drops to the mark. */
-@container bar (max-width: 700px) { .su-name bdi { display: none; } }
+/* Narrower, one row still: the sun drops its time (the dial shows it), then the name drops to the
+   mark; then the picker takes a line of its own, whole. seg() in view.js picks the first that fits. */
+.su-bar[data-fit~='no-name'] .su-name bdi, .su-bar[data-fit~='no-time'] .sk-time { display: none; }
+.su-bar[data-fit~='no-time'] .su-skyk .su-skybtn:not(.su-save) { padding: 0; }
+.su-bar[data-fit='stacked'] { flex-wrap: wrap; }
+.su-bar[data-fit='stacked'] .su-skyk { margin-left: auto; }
+.su-bar[data-fit='stacked'] .su-when { flex: 1 1 100%; margin: 0; }
+.su-bar[data-fit='stacked'] .su-seg { display: flex; flex: 1 1 auto; }
+.su-bar[data-fit='stacked'] .seg-k { flex: 1 1 auto; justify-content: center; }
 /* Same well as the time picker: same height, corners and inset, so the row reads as one. */
 .su-skybtn { all: unset; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; height: var(--bar-h); min-width: var(--bar-h); padding: 0 0.8rem 0 0.45rem; border-radius: 0.8rem; cursor: pointer; box-sizing: border-box;
   background: var(--surface-well); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.14); transition: background-color 0.15s ease-out; }
 .su-skybtn:hover, .su-skybtn[aria-expanded='true'] { background: color-mix(in srgb, var(--ink) 10%, var(--surface-well)); }
 .su-skybtn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .su-skybtn svg { display: block; width: 1.9rem; height: 1.9rem; flex: none; overflow: visible; }
-/* Narrower, the sun drops its time and sits dead centre in a square. */
-@container bar (max-width: 790px) { .sk-time { display: none; } .su-skybtn { padding: 0; } }
 .su-skybtn .sd-sun .sd-air > circle:first-child, .su-skybtn .sd-moon .sd-air { display: none; }
 .su-skybtn[data-sky='night'] .sd-sun, .su-skybtn:not([data-sky='night']) .sd-moon { display: none; }
 .su-skybtn:hover svg { rotate: -8deg; }
@@ -712,10 +717,10 @@
 .ps-setup { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'msg msg msg back' 'opts opts opts opts' 'go go go go'; }
 .ps-setup .ps-title { font-size: clamp(1.7rem, 5.2cqi, 2.9rem); }
 .ps-setup .ps-line { max-width: 52ch; font-size: 0.875rem; }
-.ps-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(4.4rem, auto); gap: 1.5px; min-height: 0; overflow-y: auto; scrollbar-width: thin; background: var(--pk); }
+.ps-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(min-content, auto); gap: 1.5px; min-height: 0; overflow-y: auto; scrollbar-width: thin; background: var(--pk); }
 .ps-su-audience .ps-opts, .ps-su-voice .ps-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ps-su-projects .ps-opts, .ps-su-learned .ps-opts { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; align-content: start; }
-.su .ps-opt { all: unset; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.3rem; padding: 12px 14px; background: var(--sheet); color: var(--pk); cursor: pointer;
+.su .ps-opt { all: unset; position: relative; box-sizing: border-box; min-height: 4.4rem; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.3rem; padding: 12px 14px; background: var(--sheet); color: var(--pk); cursor: pointer;
   transition: background-color 0.18s ease-out, color 0.18s ease-out; }
 .ps-opt b { font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.1; }
 .ps-opt span { font-family: var(--mono); font-size: 0.75rem; line-height: 1.35; }
@@ -723,16 +728,39 @@
 .su .ps-opt[aria-pressed='true'] { background: var(--pk); color: var(--sheet); }
 .ps-opt:focus-visible { outline: 2px solid var(--pk); outline-offset: -5px; }
 .ps-opt[aria-pressed='true']:focus-visible { outline-color: var(--sheet); }
+/* The radio mark: a ring that fills with a dot on the chosen answer. */
+.ps-mark { position: absolute; top: 12px; right: 12px; width: 1rem; height: 1rem; box-sizing: border-box; border: 1.5px solid currentColor; border-radius: 50%; opacity: 0.5; transition: opacity 0.15s; }
+.su .ps-opt:hover .ps-mark { opacity: 0.85; }
+.su .ps-opt[aria-pressed='true'] .ps-mark { opacity: 1; background: radial-gradient(circle, currentColor 0 30%, transparent 36%); }
+/* The welcome names the four questions; they read as the sheet's cells, not as keys. */
+.ps-intro { justify-content: space-between; gap: 0.5rem; padding: 12px 14px; }
+.ps-intro span { font-family: var(--mono); font-size: 0.75rem; }
+.ps-intro b { font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.1; }
+/* Lists (projects, learned) sit on the sheet, ruled under each row, so a short list leaves paper, not a dark block. */
+.ps-su-projects .ps-opts, .ps-su-learned .ps-opts { gap: 0; background: var(--sheet); }
+.ps-su-projects .ps-proj, .ps-su-learned .ps-proj { border-bottom: 1.5px solid var(--pk); }
 .ps-voice { justify-content: flex-start; }
 .ps-voice .voice-icon { width: 2.6rem; height: 2.2rem; margin-bottom: 0.2rem; }
 .ps-voice:hover .voice-icon, .ps-voice[aria-pressed='true'] .voice-icon { filter: none; opacity: 1; rotate: -6deg; }
-.ps-voice span { font-family: var(--sans); font-size: 0.875rem; line-height: 1.3; text-wrap: pretty; }
+.ps-voice span { font-family: var(--sans); font-size: 0.875rem; line-height: 1.3; text-wrap: pretty; flex: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .ps-proj { flex-direction: row; align-items: center; gap: 0.75rem; padding: 8px 10px 8px 14px; }
 .ps-proj p { flex: 1; margin: 0; font-size: 0.9375rem; line-height: 1.35; }
 .ps-proj input { all: unset; flex: 1; min-width: 0; box-sizing: border-box; height: 2.25rem; padding: 0 0.5rem; margin-left: -0.5rem; border-radius: 0.4rem;
   font-family: var(--sans); font-size: 1.0625rem; font-weight: 500; letter-spacing: -0.015em; color: var(--pk); cursor: text; }
 .ps-proj input:hover { background: color-mix(in srgb, var(--pk) 8%, var(--sheet)); }
 .ps-proj input:focus { background: color-mix(in srgb, var(--pk) 10%, var(--sheet)); outline: none; box-shadow: inset 0 -1.5px 0 var(--pk); }
+.ps-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.2rem; cursor: text; }
+.ps-proj .ps-name input { margin-left: 0; }
+.ps-pencil { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; opacity: 0.55; }
+.ps-name:hover .ps-pencil, .ps-name:focus-within .ps-pencil { opacity: 1; }
+/* Work or personal: a two-way switch, the side it is on filled. */
+.ps-seg { flex: none; display: inline-flex; border: 1.5px solid var(--pk); border-radius: 0.45rem; overflow: hidden; }
+.su .ps-seg button { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; height: 2.1rem; padding: 0 0.75rem; font-size: 0.9375rem; font-weight: 500; color: var(--pk); cursor: pointer; transition: background-color 0.15s ease-out, color 0.15s ease-out; }
+.su .ps-seg button + button { border-left: 1.5px solid var(--pk); }
+.su .ps-seg button:hover { background: color-mix(in srgb, var(--pk) 10%, var(--sheet)); }
+.su .ps-seg button[aria-pressed='true'] { background: var(--pk); color: var(--sheet); }
+.ps-seg button:focus-visible { outline: 2px solid var(--pk); outline-offset: -4px; }
+.ps-seg button[aria-pressed='true']:focus-visible { outline-color: var(--sheet); }
 .su .ps-tog { all: unset; flex: none; box-sizing: border-box; display: inline-flex; align-items: center; height: 2.25rem; padding: 0 0.8rem; border: 1.5px solid var(--pk); border-radius: 0.45rem;
   font-size: 0.9375rem; font-weight: 500; color: var(--pk); cursor: pointer; transition: background-color 0.15s ease-out, color 0.15s ease-out; }
 .su .ps-tog[aria-pressed='true'] { background: var(--pk); color: var(--sheet); }
@@ -756,6 +784,12 @@
 
 @container (max-width: 760px) {
   .su-pop { left: 0; right: 0; width: auto; max-width: 22rem; margin-left: auto; }
+  .su .ps-opt { min-height: 2.9rem; }
+  /* Too short a card for the sample lines: each voice is its icon beside its name. */
+  .su .ps-voice { flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.6rem; }
+  .su .ps-voice .voice-icon { flex: none; width: 2rem; height: 1.8rem; margin: 0; }
+  .su .ps-voice .ps-mark { top: 50%; translate: 0 -50%; }
+  .ps-voice span { display: none; }
 }
 
 @container (max-width: 520px) {
@@ -814,11 +848,8 @@
   .ps-ask { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto auto auto; grid-template-areas: 'msg msg' 'pr pr' 'go go' 'cp back'; }
   .ps-ask.is-local { grid-template-areas: 'msg msg' 'pr pr' 'go go' 'back back'; }
   .ps-setup { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'msg' 'opts' 'go' 'back'; grid-template-rows: auto minmax(0, 1fr) auto auto; }
-  .ps-opts, .ps-su-audience .ps-opts, .ps-su-voice .ps-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(2.9rem, auto); }
+  .ps-opts, .ps-su-audience .ps-opts, .ps-su-voice .ps-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ps-su-audience .ps-opts { grid-template-columns: minmax(0, 1fr); }
-  .su .ps-voice { flex-direction: row; justify-content: flex-start; align-items: center; gap: 0.6rem; }
-  .su .ps-voice .voice-icon { flex: none; width: 2rem; height: 1.8rem; margin: 0; }
-  .ps-voice span { display: none; }
   .ps-cell { padding: 7px 10px 8px; }
   .ps-stat { min-height: 3.1rem; gap: 0.3rem; }
   .ps-stat b { font-size: 1.35rem; }

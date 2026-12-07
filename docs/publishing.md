@@ -20,7 +20,7 @@ Run from the repository root. Each one was green on 16 November 2026.
 | Agent | Check | What it proves |
 | --- | --- | --- |
 | Claude Code | `claude plugin validate .` and `claude plugin validate plugin` | The marketplace file and the plugin manifest are valid. |
-| Codex | `codex plugin marketplace add "$PWD"`, `codex plugin list`, then `codex plugin marketplace remove standup` | Codex finds `standup@standup` with its source at `plugin/`. |
+| Codex | `codex plugin marketplace add "$PWD"`, `codex plugin list`, a `codex exec` that calls `standup_check`, then `codex plugin marketplace remove standup` | Codex finds `standup@standup` with its source at `plugin/`, and starts its server from `plugin/mcp.json`. |
 | Gemini CLI | `gemini extensions validate .`, `gemini extensions link "$PWD"`, `gemini skills list`, then `gemini extensions uninstall standup` | The extension loads and the skill is discovered. |
 | Grok | `grok plugin validate plugin` | The manifest is valid. |
 | Cursor | none run | The `.cursor-plugin/` files follow Cursor's docs and have never been loaded. |
