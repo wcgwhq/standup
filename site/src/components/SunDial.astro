@@ -902,12 +902,16 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       const blue = light ? [21, 93, 252] : [81, 162, 255];
       let accent = blue;
       for (let t = 0.1; ratio(accent, paper) < 3 && t <= 1; t += 0.1) accent = mix(blue, ink, t);
+      // Words set in the accent need 4.5:1, so that cut leans further.
+      let accentText = accent;
+      for (let t = 0.05; ratio(accentText, paper) < 4.5 && t <= 1; t += 0.05) accentText = mix(blue, ink, t);
       const set = (name, c) => root.style.setProperty(name, css(c));
       set('--color-paper', paper);
       set('--color-ink', ink);
       set('--color-muted', mix(ink, paper, Math.max(0, soft)));
       set('--color-rule', mix(paper, ink, 0.15));
       set('--color-accent', accent);
+      set('--color-accent-text', accentText);
       set('--color-accent-soft', mix(paper, accent, 0.18));
       set('--color-sun', light ? [217, 138, 0] : [255, 192, 77]);
       root.style.colorScheme = light ? 'light' : 'dark';
