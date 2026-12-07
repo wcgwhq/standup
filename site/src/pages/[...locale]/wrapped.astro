@@ -1,0 +1,631 @@
+---
+/**
+ * Standup Wrapped: what it is, how to get it, what it prints, what stays on the machine and
+ * what it reads. The page is one poster sheet in the grammar of the posters themselves: one
+ * ink on paper, thin rules, every cell holding something. The ink is the accent token, so the
+ * sheet follows the hour and the dark appearance like the rest of the site.
+ * The gallery and its numbers are one real year (src/data/wrapped.json).
+ * A production build includes the page while `released` is true in that file (it is, since
+ * 2026-12-07). `npm run dev` always shows it.
+ */
+import '@fontsource-variable/bricolage-grotesque/wdth.css';
+import AgentIcon from '@/components/AgentIcon.astro';
+import BrandBar from '@/components/BrandBar.astro';
+import CodeBlock from '@/components/CodeBlock.astro';
+import PosterViewer from '@/components/PosterViewer.astro';
+import WrappedRoom from '@/components/WrappedRoom.astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { copy, localePath, localeStaticPaths } from '@/i18n';
+import install from '@/data/install.json';
+import wrapped from '@/data/wrapped.json';
+
+export const getStaticPaths = () => (wrapped.released || import.meta.env.DEV ? localeStaticPaths() : []);
+
+interface Props {
+  locale: string;
+}
+
+const { locale } = Astro.props;
+const ui = copy(locale);
+
+const number = (n: number) => n.toLocaleString(locale);
+const day = (iso: string, year = false) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'short',
+    year: year ? 'numeric' : undefined,
+    timeZone: 'UTC',
+  });
+const galleryBody = ui.wrappedGalleryBody
+  .replace('{prompts}', number(wrapped.prompts))
+  .replace('{conversations}', number(wrapped.conversations))
+  .replace('{from}', day(wrapped.from))
+  .replace('{to}', day(wrapped.to, true))
+  .replace('{shown}', number(wrapped.gallery.length))
+  .replace('{posters}', number(wrapped.posters));
+
+const kinds: Record<string, string> = {
+  commits: ui.wrappedReadsCommits,
+  turns: ui.wrappedReadsTurns,
+  tokens: ui.wrappedReadsTokens,
+  sessions: ui.wrappedReadsSessions,
+};
+const credits: Record<string, string> = {
+  grid: ui.wrappedCreditsGrid,
+  film: ui.wrappedCreditsFilm,
+  pictures: ui.wrappedCreditsPictures,
+  room: ui.wrappedCreditsRoom,
+  type: ui.wrappedCreditsType,
+};
+const facts = [
+  { figure: number(wrapped.perRun), note: ui.wrappedFactRun },
+  { figure: number(wrapped.posters), note: ui.wrappedFactDeck },
+  { figure: '9:16', note: ui.wrappedFactSize },
+];
+const year = wrapped.to.slice(0, 4);
+---
+
+<BaseLayout
+  locale={locale}
+  title={ui.wrappedTitle}
+  description={ui.wrappedDescription}
+  dateModified={wrapped.asOf}
+>
+  <main id="main" class="wr">
+    <div class="wr-sheet">
+      <div class="wr-top">
+        <BrandBar facts={ui.brandFacts} href={localePath(locale)} homeLabel={ui.backHome} />
+      </div>
+
+      {/* The first screen: the name in letter cells, one sentence, the command. */}
+      <header class="wr-grid">
+        <h1 class="wr-word" aria-label={ui.wrappedName} data-md-text={ui.wrappedName}>
+          {'STANDUP'.split('').map((letter) => (
+            <span aria-hidden="true">{letter}</span>
+          ))}
+        </h1>
+        <p class="wr-lede">{ui.wrappedLede}</p>
+        <div class="wr-slash" aria-hidden="true">
+          <svg viewBox="0 0 10 10" preserveAspectRatio="none">
+            <path d="M0 10L10 0"></path>
+          </svg>
+        </div>
+        <p class="wr-year" aria-hidden="true">
+          {year}
+        </p>
+        <p class="wr-word" aria-hidden="true">
+          {'WRAPPED'.split('').map((letter) => (
+            <span>{letter}</span>
+          ))}
+        </p>
+        <h2 id="wrapped-install" class="wr-label">
+          {ui.wrappedGet}
+          <svg class="wr-rest" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 10L10 0"></path>
+          </svg>
+        </h2>
+        <div class="wr-install">
+          <CodeBlock
+            code={install.command}
+            labelledby="wrapped-install"
+            copy={ui.copyCommand}
+            copied={ui.copied}
+            send={ui.sendLater}
+            shell
+          />
+          <p>{ui.wrappedThen}</p>
+        </div>
+      </header>
+
+      <section class="wr-grid" aria-labelledby="wrapped-does">
+        <p class="wr-label">
+          <span aria-hidden="true">01</span>
+          <svg class="wr-rest" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 10L10 0"></path>
+          </svg>
+        </p>
+        <div class="wr-body">
+          <h2 id="wrapped-does" class="wr-title">
+            {ui.wrappedDoesTitle}
+          </h2>
+          <p class="wr-prose">{ui.wrappedDoesBody}</p>
+        </div>
+        <ul class="wr-facts">
+          {facts.map((fact) => (
+            <li data-md-text={`${fact.figure} ${fact.note}`}>
+              <span class="wr-figure">{fact.figure}</span>
+              <span class="wr-note">{fact.note}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="wr-grid" aria-labelledby="wrapped-gallery">
+        <p class="wr-label">
+          <span aria-hidden="true">02</span>
+          <svg class="wr-rest" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 10L10 0"></path>
+          </svg>
+        </p>
+        <div class="wr-body">
+          <h2 id="wrapped-gallery" class="wr-title">
+            {ui.wrappedGalleryTitle}
+          </h2>
+          <p class="wr-prose">{galleryBody}</p>
+        </div>
+        <ul class="wr-wall">
+          {wrapped.gallery.map((poster, index) => (
+            <li data-md-text={poster.alt}>
+              <a href={`/wrapped/large/${poster.file}.webp`} data-poster-open={index}>
+                <img
+                  src={`/wrapped/${poster.file}.webp`}
+                  alt={poster.alt}
+                  width="720"
+                  height="1280"
+                  loading={index < 6 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="wr-grid" aria-labelledby="wrapped-privacy">
+        <p class="wr-label">
+          <span aria-hidden="true">03</span>
+          <svg class="wr-rest" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 10L10 0"></path>
+          </svg>
+        </p>
+        <div class="wr-body">
+          <h2 id="wrapped-privacy" class="wr-title">
+            {ui.wrappedPrivacyTitle}
+          </h2>
+          <p class="wr-prose">{ui.wrappedPrivacyBody}</p>
+          <p class="wr-prose">
+            {ui.wrappedPrivacyShare} <a href={localePath(locale, '/privacy/')}>{ui.wrappedPrivacyLink}</a>
+          </p>
+        </div>
+      </section>
+
+      <section class="wr-grid" aria-labelledby="wrapped-reads">
+        <p class="wr-label">
+          <span aria-hidden="true">04</span>
+          <svg class="wr-rest" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 10L10 0"></path>
+          </svg>
+        </p>
+        <div class="wr-body">
+          <h2 id="wrapped-reads" class="wr-title">
+            {ui.wrappedReadsTitle}
+          </h2>
+          <ul class="wr-reads">
+            {wrapped.reads.map((source) => (
+              <li data-md-text={`${source.name}: ${kinds[source.kind]}`}>
+                {source.id ? <AgentIcon agent={source.id} /> : <span class="wr-git" aria-hidden="true" />}
+                {source.slug ? (
+                  <a
+                    href={localePath(locale, `/${source.slug}/`)}
+                    aria-label={ui.wrappedReadsInstall.replace('{agent}', source.name)}
+                  >
+                    {source.name}
+                  </a>
+                ) : (
+                  <span>{source.name}</span>
+                )}
+                <span class="wr-kind">{kinds[source.kind]}</span>
+              </li>
+            ))}
+          </ul>
+          <p class="wr-prose">{ui.wrappedReadsNote}</p>
+        </div>
+      </section>
+
+      <section class="wr-grid" aria-labelledby="wrapped-credits">
+        <p class="wr-label">
+          <span aria-hidden="true">05</span>
+          <svg class="wr-rest" viewBox="0 0 10 10" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 10L10 0"></path>
+          </svg>
+        </p>
+        <div class="wr-body">
+          <h2 id="wrapped-credits" class="wr-title">
+            {ui.wrappedCreditsTitle}
+          </h2>
+          <dl class="wr-credits">
+            {wrapped.credits.map((credit) => (
+              <div
+                data-md-text={`${credits[credit.kind]}: ${credit.names.map((entry) => entry.name).join(', ')}`}
+              >
+                <dt>{credits[credit.kind]}</dt>
+                <dd>
+                  {credit.names.map((entry) => (
+                    <span>
+                      {'url' in entry && entry.url ? <a href={entry.url}>{entry.name}</a> : entry.name}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+    </div>
+    <PosterViewer
+      posters={wrapped.gallery}
+      label={ui.wrappedViewerLabel}
+      close={ui.wrappedViewerClose}
+      previous={ui.wrappedViewerPrevious}
+      next={ui.wrappedViewerNext}
+      poster={ui.wrappedViewerPoster}
+    />
+  </main>
+  {/* Where the page ends: the room one of these ends up in, with this page on its display. */}
+  <WrappedRoom slot="end" label={ui.wrappedRoomAlt} hint={ui.wrappedRoomHint} poster={wrapped.room.poster} />
+</BaseLayout>
+
+<style>
+  /* One ink: everything on the sheet is drawn in the accent, rules included. It is the accent's
+     text cut, which holds 4.5:1 on paper at every hour of the dial. */
+  .wr {
+    flex: 1;
+    width: 100%;
+    padding: 1.25rem 1rem 4rem;
+    color: var(--color-accent-text);
+  }
+  .wr-sheet {
+    --rule: 1.5px;
+    max-width: 68rem;
+    margin-inline: auto;
+    container-type: inline-size;
+  }
+  /* The brand bar is on the sheet, so it is in the sheet's ink: mark, name, hairline and facts. */
+  .wr-top {
+    --color-ink: var(--color-accent-text);
+    --color-muted: var(--color-accent-text);
+    --color-rule: var(--color-accent-text);
+    padding-bottom: 1rem;
+  }
+
+  /* Seven columns, as on the posters. A band's cells carry their own right and bottom rule;
+     the band draws the top and left ones. Bands stack with the rule between them shared. */
+  .wr-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-inline-start: var(--rule) solid;
+  }
+  header.wr-grid {
+    border-block-start: var(--rule) solid;
+  }
+  .wr-grid > * {
+    min-width: 0;
+    margin: 0;
+    border-inline-end: var(--rule) solid;
+    border-block-end: var(--rule) solid;
+  }
+
+  /* The name: one letter to a cell, in the condensed cut the posters use. */
+  .wr-word {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    /* As large as the cells allow, and never so tall that the command leaves the first screen. */
+    font-size: min(17cqw, 21dvh);
+    font-stretch: 75%;
+    font-weight: 700;
+    line-height: 1.08;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .wr-word span:not(:last-child) {
+    border-inline-end: var(--rule) solid;
+  }
+  .wr-lede {
+    display: flex;
+    grid-column: span 5;
+    align-items: center;
+    padding: 1.1rem clamp(0.8rem, 2.4cqw, 1.75rem);
+    font-size: clamp(1.15rem, 3.3cqw, 2.3rem);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+  /* An empty cell is struck through corner to corner, as on the posters. */
+  .wr-slash {
+    position: relative;
+  }
+  .wr-slash svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .wr-slash path,
+  .wr-rest path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.5;
+    vector-effect: non-scaling-stroke;
+  }
+  .wr-year {
+    display: flex;
+    align-items: flex-end;
+    padding: 0.6rem clamp(0.5rem, 1.4cqw, 0.9rem);
+    font-family: var(--font-mono);
+    font-size: clamp(0.7rem, 1.5cqw, 0.85rem);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  /* A band's label: its number, or for the command a word in mono capitals. */
+  .wr-label {
+    display: flex;
+    grid-column: span 2;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 1rem clamp(0.8rem, 2cqw, 1.25rem);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+  /* Height 0 and a zero basis: the drawing fills what the row leaves, and never sets the row's height. */
+  .wr-rest {
+    flex: 1 1 0;
+    width: calc(100% + 2 * clamp(0.8rem, 2cqw, 1.25rem));
+    height: 0;
+    min-height: 0;
+    margin: 0.65rem calc(-1 * clamp(0.8rem, 2cqw, 1.25rem)) -1rem;
+    border-block-start: var(--rule) solid;
+  }
+  .wr-label span {
+    font-family: var(--font-sans);
+    font-size: clamp(2.4rem, 7cqw, 4.5rem);
+    font-stretch: 75%;
+    letter-spacing: 0;
+    line-height: 0.9;
+  }
+  .wr-install {
+    grid-column: span 5;
+    padding: 1rem clamp(0.8rem, 2cqw, 1.25rem);
+  }
+  .wr-install p {
+    margin: 0.7rem 0 0;
+    font-size: 0.95rem;
+  }
+  /* The command sits on the sheet as a ruled cell, in the sheet's ink. */
+  .wr-install :global(.code-block) {
+    border: var(--rule) solid currentColor;
+    border-radius: 0;
+    background: none;
+  }
+  .wr-install :global(.code-sign),
+  .wr-install :global([data-tok='flag']),
+  .wr-install :global(.key) {
+    color: inherit;
+  }
+  .wr-install :global(.key) {
+    border-color: currentColor;
+    border-radius: 0;
+    background: none;
+  }
+  /* The box clips an outer ring, and a blue ring would vanish into its blue rule. */
+  .wr-install :global(.code-lines:focus-visible) {
+    outline-color: var(--color-ink);
+    outline-offset: -4px;
+  }
+
+  .wr-body {
+    grid-column: span 5;
+    padding: clamp(1.25rem, 3.5cqw, 2.5rem) clamp(0.8rem, 2.4cqw, 1.75rem);
+  }
+  .wr-title {
+    max-width: 14ch;
+    font-size: clamp(2.3rem, 8cqw, 5.2rem);
+    font-stretch: 75%;
+    font-weight: 700;
+    line-height: 0.92;
+    text-transform: uppercase;
+    text-wrap: balance;
+  }
+  .wr-prose {
+    max-width: 48ch;
+    margin: 1.1rem 0 0;
+    text-wrap: pretty;
+  }
+
+  /* Three facts, a cell each. */
+  .wr-facts {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0;
+    list-style: none;
+  }
+  .wr-facts li {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.9rem clamp(0.7rem, 2cqw, 1.25rem) 1.1rem;
+  }
+  .wr-facts li:not(:last-child) {
+    border-inline-end: var(--rule) solid;
+  }
+  .wr-figure {
+    font-size: clamp(2.6rem, 11cqw, 7.5rem);
+    font-stretch: 75%;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 0.9;
+  }
+  .wr-note {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.4;
+  }
+
+  /* The wall: a poster to a cell, like a contact sheet. */
+  .wr-wall {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+    list-style: none;
+  }
+  .wr-wall li {
+    padding: clamp(0.4rem, 1cqw, 0.7rem);
+    border-block-end: var(--rule) solid;
+    border-inline-end: var(--rule) solid;
+  }
+  .wr-wall a {
+    display: block;
+    cursor: zoom-in;
+    transition: translate 0.18s ease-out;
+  }
+  .wr-wall a:hover {
+    translate: 0 -3px;
+  }
+  .wr-wall img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  /* Each poster's cell carries the right and bottom rule, so the wall itself draws none. */
+  .wr-grid > .wr-wall {
+    border: 0;
+  }
+
+  /* Credits: what is owed on the left in mono, to whom on the right. */
+  .wr-credits {
+    max-width: 40rem;
+    margin: 1.4rem 0 0;
+    border-block-start: var(--rule) solid;
+  }
+  .wr-credits div {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: 0.2rem 1rem;
+    padding: 0.7rem 0;
+    border-block-end: var(--rule) solid;
+  }
+  .wr-credits dt {
+    padding-top: 0.25rem;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+  }
+  .wr-credits dd {
+    margin: 0;
+    font-weight: 500;
+  }
+  /* Names run on as a sentence would, a comma after each but the last. */
+  .wr-credits span:not(:last-child)::after {
+    content: ', ';
+  }
+  .wr-credits a {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.25em;
+  }
+
+  /* What it reads: a ruled list, the kind of thing each source gives set right in mono. */
+  .wr-reads {
+    max-width: 34rem;
+    margin: 1.4rem 0 0;
+    padding: 0;
+    border-block-start: var(--rule) solid;
+    list-style: none;
+  }
+  .wr-reads li {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 2.75rem;
+    border-block-end: var(--rule) solid;
+    font-weight: 500;
+  }
+  .wr-reads :global(.agent-icon) {
+    flex: none;
+  }
+  /* The link is as tall as its row, and underlined so it reads as one. */
+  .wr-reads a {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.25em;
+  }
+  .wr-git {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    border: var(--rule) solid;
+    border-radius: 50%;
+  }
+  .wr-kind {
+    margin-inline-start: auto;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    text-align: end;
+  }
+
+  @media (min-width: 44rem) {
+    .wr {
+      padding: 2rem 1.5rem 5rem;
+    }
+    .wr-wall {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    /* Beside a label the facts take the sheet's own columns, so their rules meet the label's. */
+    .wr-facts {
+      grid-template-columns: subgrid;
+    }
+    .wr-facts li {
+      grid-column: span 2;
+    }
+    .wr-facts li:last-child {
+      grid-column: span 3;
+    }
+  }
+  @media (min-width: 68rem) {
+    .wr-wall {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+  }
+
+  /* On a phone a band's label lies across the top of its cell instead of beside it. */
+  @media (max-width: 43.99rem) {
+    .wr-label {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      align-items: baseline;
+      gap: 0.6rem;
+    }
+    .wr-label span {
+      font-size: 1.6rem;
+    }
+    .wr-rest {
+      display: none;
+    }
+    .wr-credits div {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .wr-install,
+    .wr-body {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wr-wall a {
+      transition: none;
+    }
+    .wr-wall a:hover {
+      translate: none;
+    }
+  }
+</style>

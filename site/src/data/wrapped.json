@@ -1,0 +1,247 @@
+{
+  "_note": "What the /wrapped/ page shows. The numbers and the pictures are one real year: Radu's own report, 2026-02-04 to 2026-12-06, built with launch/variants/e-grid/build.py (not in this repository yet) and saved through the page's own Save button (1080 x 1920, stored at 720 x 1280 in public/wrapped/ for the wall and at full size in public/wrapped/large/ for the viewer). Posters that name a repo or a conversation are left out on purpose (the repo map, the longest conversation); his repeated prompts stay. `perRun` and `posters` are what that build dealt: 17 a run, 49 with every one shown. `reads` says what each source gives Wrapped, from the collectors in plugin/skills/standup/standup.py: prompts and replies come from the three readers that keep turns (Claude Code and Cowork, Codex, opencode). `released` says whether a production build includes /wrapped/. It has been true since 2026-12-07, at Radu's call to ship the page, listed, before the launch, knowing that the shipped plugin (0.8.5) does not print these posters yet; false leaves the page out of production builds (`npm run dev` still shows it). When the posters are wired into the plugin, check `perRun`, `posters`, the PNG size and the privacy copy against what the plugin then does. `room` feeds the scene the page ends on: the poster that hangs on the wall (its light on the room is baked by scripts/room/room.py, so run that again after changing it). The display on its desk shows this page itself, drawn there by the page. `credits` is what the posters owe: the reference posters each grid poster follows (named as in launch/variants/e-grid/README.md, from Radu's scans, which carry no source links), the skill whose layouts the film posters follow, the tool the pictures were made with, where the room's furniture and floor come from (Poly Haven, all CC0; the list is in scripts/room/room.py), and the typefaces (all SIL Open Font License). A name with a `url` is a link. To refresh: rebuild the posters, export the same names in the same order, update the numbers and the alt text together.",
+  "released": true,
+  "asOf": "2026-12-06",
+  "from": "2026-02-04",
+  "to": "2026-12-06",
+  "prompts": 2670,
+  "conversations": 181,
+  "perRun": 17,
+  "posters": 49,
+  "reads": [
+    {
+      "name": "git",
+      "kind": "commits"
+    },
+    {
+      "name": "Claude Code",
+      "kind": "turns",
+      "id": "claude",
+      "slug": "claude-code"
+    },
+    {
+      "name": "Cowork",
+      "kind": "turns",
+      "id": "claude"
+    },
+    {
+      "name": "Codex",
+      "kind": "turns",
+      "id": "codex",
+      "slug": "codex"
+    },
+    {
+      "name": "opencode",
+      "kind": "turns",
+      "id": "opencode",
+      "slug": "opencode"
+    },
+    {
+      "name": "Gemini CLI",
+      "kind": "tokens",
+      "id": "gemini",
+      "slug": "gemini-cli"
+    },
+    {
+      "name": "Grok",
+      "kind": "tokens",
+      "id": "grok",
+      "slug": "grok"
+    },
+    {
+      "name": "Cursor",
+      "kind": "sessions",
+      "id": "cursor",
+      "slug": "cursor"
+    },
+    {
+      "name": "Antigravity",
+      "kind": "sessions",
+      "id": "other"
+    }
+  ],
+  "room": {
+    "poster": "04"
+  },
+  "credits": [
+    {
+      "kind": "grid",
+      "names": [
+        {
+          "name": "Explore-Vospace"
+        },
+        {
+          "name": "HSU at Strelka"
+        },
+        {
+          "name": "Festival des Faubourgs"
+        },
+        {
+          "name": "Wolfgang Weingart's typed letter"
+        },
+        {
+          "name": "Native Sun at SXSW '19"
+        },
+        {
+          "name": "Making Books: A Dutch Landscape"
+        }
+      ]
+    },
+    {
+      "kind": "film",
+      "names": [
+        {
+          "name": "vane-cinematic-poster, by VaneAi888",
+          "url": "https://github.com/VaneAi888/vane-gpt-image-skills"
+        }
+      ]
+    },
+    {
+      "kind": "pictures",
+      "names": [
+        {
+          "name": "Amplifiers"
+        }
+      ]
+    },
+    {
+      "kind": "room",
+      "names": [
+        {
+          "name": "Poly Haven",
+          "url": "https://polyhaven.com"
+        }
+      ]
+    },
+    {
+      "kind": "type",
+      "names": [
+        {
+          "name": "Bricolage Grotesque"
+        },
+        {
+          "name": "JetBrains Mono"
+        },
+        {
+          "name": "Instrument Serif"
+        },
+        {
+          "name": "Abril Fatface"
+        },
+        {
+          "name": "Alfa Slab One"
+        },
+        {
+          "name": "Cinzel"
+        },
+        {
+          "name": "Unbounded"
+        },
+        {
+          "name": "Pirata One"
+        },
+        {
+          "name": "Courier Prime"
+        }
+      ]
+    }
+  ],
+  "gallery": [
+    {
+      "file": "01",
+      "alt": "Grid poster in blue ink: 2,670 prompts in 2026, one character to a cell, above a field of 2,670 slashes."
+    },
+    {
+      "file": "02",
+      "alt": "Oops, in blackletter. 147 times your agents admitted they got it wrong. I didn't check, 49. I missed that, 20."
+    },
+    {
+      "file": "03",
+      "alt": "Film poster of a dog tilting its head. You're right: 131 times your agents told you so."
+    },
+    {
+      "file": "04",
+      "alt": "Yellow grid poster. Your most repeated prompt, ship it, 14 times, a cell for every two, then go go go, do it, commit all, commit and deploy, and try again."
+    },
+    {
+      "file": "05",
+      "alt": "A stripe for each weekday, as tall as its prompts. Thursdays lead with 563."
+    },
+    {
+      "file": "06",
+      "alt": "Film poster of a cat reaching up. Please: 139 times you said please or thanks."
+    },
+    {
+      "file": "07",
+      "alt": "2026 as a calendar: a bar for each of 148 days with a prompt, a dot for each day without."
+    },
+    {
+      "file": "08",
+      "alt": "Should work now, said 6 times by an agent. No: 2 times your next prompt said no, fix or revert."
+    },
+    {
+      "file": "09",
+      "alt": "Peak 2 PM in orange serif capitals: 284 prompts at the peak, a bar for each hour, and the day in eight three-hour bands."
+    },
+    {
+      "file": "10",
+      "alt": "12 Days Straight: a figure walking an empty desert road. You asked every day from Sep 4 to Sep 15."
+    },
+    {
+      "file": "11",
+      "alt": "Agent bingo: 16 of 16 squares your agents said this year, each with its count."
+    },
+    {
+      "file": "12",
+      "alt": "November 18: a clerk on a ladder at a wall of pigeonholes full of envelopes. 177 prompts in one day, the busiest of the year."
+    },
+    {
+      "file": "13",
+      "alt": "A typewritten form: one prompt sets off 26 model calls, 7.6M tokens read and 24K written, list price $4.54."
+    },
+    {
+      "file": "14",
+      "alt": "LOUD in slab capitals filling the sheet: 2 prompts typed in all caps."
+    },
+    {
+      "file": "15",
+      "alt": "Film poster of a dog curled up asleep. Sorry, in blackletter: 6 apologies from your agents."
+    },
+    {
+      "file": "16",
+      "alt": "One and Done: a tile for each of 181 conversations, with its number of prompts. 46 were a single prompt."
+    },
+    {
+      "file": "17",
+      "alt": "A typed letter to your agents, the words please and no once for each prompt that said them: 139 said please or thanks, 217 said no, fix or revert."
+    },
+    {
+      "file": "18",
+      "alt": "Day above, night below: 1,783 prompts between 6 AM and 6 PM, 887 after dark, a star for each."
+    },
+    {
+      "file": "19",
+      "alt": "Film poster of a long dark corridor with a cat sitting at the far end. No: 217 times you said no, fix or revert."
+    },
+    {
+      "file": "20",
+      "alt": "Opening lines, the first words of your agents' replies: Done 157, Yes 101, Good 98."
+    },
+    {
+      "file": "21",
+      "alt": "A wall of question marks, one for each of 482 prompts that ended in one. Any questions?"
+    },
+    {
+      "file": "22",
+      "alt": "Film poster of a cat at a window over a city at night. Up Late: 405 prompts between midnight and six."
+    },
+    {
+      "file": "23",
+      "alt": "The Cast: a strip for each agent, as wide as its prompts. Claude Code 1,537, Cowork 1,126."
+    },
+    {
+      "file": "24",
+      "alt": "The last sheet: Standup Wrapped 2026 in letter cells, the year's numbers between them and the install command."
+    }
+  ]
+}

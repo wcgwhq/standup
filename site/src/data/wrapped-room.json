@@ -1,0 +1,2402 @@
+{
+ "_note": "Written by scripts/room/room.py; do not edit by hand. public/wrapped/room/room.bin.gz holds the meshes, gzipped: two counts (corners, indices), then 28 bytes a corner (place, facing, where it falls on its paint, where it falls on the light), then the triangles, drawn in the groups listed here. public/wrapped/room/light.webp holds eight pictures of light, two across and four down (sky, lamps and display, moon, then the sun at five points of its day), each as (value / scale) ^ (1 / gamma). A paint's picture is a file in public/wrapped, or \"poster\" for the poster on the wall. A group's part says how it is drawn: 0 as it stands, 1 turning with the seat, and out of doors 2 as it stands, 3 the land, 4 the walkers, 10 and up a plant, once for each of its copies. A paint's relief is a second picture: slopes in red and green, roughness in blue.",
+ "samples": 256,
+ "gamma": 2.6,
+ "size": 2048,
+ "scales": [
+  0.90975,
+  0.85794,
+  0.1428,
+  0.01397,
+  0.19102,
+  0.18425,
+  0.13903,
+  0.01763
+ ],
+ "sunStops": [
+  0.04,
+  0.27,
+  0.5,
+  0.73,
+  0.96
+ ],
+ "eye": [
+  3.4000000953674316,
+  1.399999976158142,
+  6.0
+ ],
+ "turn": 50.0,
+ "chair": [
+  0.4000000059604645,
+  2.549999952316284
+ ],
+ "screen": [
+  [
+   -0.87662,
+   0.8764,
+   3.299
+  ],
+  [
+   -0.87662,
+   0.8764,
+   2.701
+  ],
+  [
+   -0.91017,
+   1.21072,
+   2.701
+  ],
+  [
+   -0.91017,
+   1.21072,
+   3.299
+  ]
+ ],
+ "room": [
+  -2.0,
+  5.0,
+  0.0,
+  3.6,
+  0.0,
+  8.0
+ ],
+ "opening": [
+  -2.22,
+  -2.0,
+  0.0,
+  3.3,
+  0.9,
+  5.7
+ ],
+ "land": {
+  "middle": [
+   -2.22,
+   3.3
+  ],
+  "edge": -26.0,
+  "foot": -0.45,
+  "fall": [
+   1.6,
+   2.0,
+   60.0
+  ],
+  "waves": [
+   [
+    0.11,
+    0.07,
+    0.7,
+    0.35,
+    30.0,
+    55.0
+   ],
+   [
+    -0.05,
+    0.09,
+    2.1,
+    0.9,
+    32.0,
+    75.0
+   ],
+   [
+    0.023,
+    -0.031,
+    4.0,
+    3.0,
+    50.0,
+    160.0
+   ],
+   [
+    0.011,
+    0.016,
+    1.3,
+    7.0,
+    120.0,
+    300.0
+   ]
+  ],
+  "knoll": [
+   -41.0,
+   -22.0,
+   3.0,
+   13.0
+  ],
+  "ridge": [
+   8.0,
+   150.0,
+   400.0
+  ],
+  "reach": 420.0,
+  "lawn": [
+   -26.0,
+   -2.22,
+   -14.0,
+   22.0
+  ],
+  "deck": [
+   -6.42,
+   -4.0,
+   12.0
+  ]
+ },
+ "plants": {
+  "canopy": {
+   "part": 12,
+   "shade": true,
+   "casts": 12,
+   "reach": 11.54,
+   "copies": [
+    [
+     -32.5,
+     1.5537,
+     -15.0,
+     20,
+     1.05
+    ],
+    [
+     -32.0,
+     0.5374,
+     -6.0,
+     130,
+     0.98
+    ],
+    [
+     -33.0,
+     -0.2033,
+     3.0,
+     250,
+     1.1
+    ],
+    [
+     -31.5,
+     -0.4541,
+     12.0,
+     70,
+     0.62
+    ],
+    [
+     -31.5,
+     -0.5484,
+     20.5,
+     310,
+     0.66
+    ],
+    [
+     -32.5,
+     -0.6433,
+     29.5,
+     160,
+     0.85
+    ],
+    [
+     -22.0,
+     0.4842,
+     -20.5,
+     200,
+     0.9
+    ],
+    [
+     -11.0,
+     -0.3432,
+     -20.0,
+     95,
+     1.0
+    ],
+    [
+     0.5,
+     -0.5237,
+     -21.0,
+     300,
+     0.92
+    ],
+    [
+     -22.0,
+     -0.5357,
+     28.5,
+     30,
+     0.88
+    ],
+    [
+     -11.0,
+     -0.5469,
+     28.0,
+     160,
+     0.97
+    ],
+    [
+     0.5,
+     -0.54,
+     29.0,
+     240,
+     0.9
+    ],
+    [
+     -40.0,
+     2.5986,
+     -21.0,
+     60,
+     1.15
+    ],
+    [
+     -40.5,
+     1.4064,
+     -10.5,
+     330,
+     1.1
+    ],
+    [
+     -39.5,
+     0.14,
+     -1.5,
+     110,
+     1.2
+    ],
+    [
+     -40.0,
+     -0.5492,
+     7.5,
+     210,
+     1.05
+    ],
+    [
+     -40.0,
+     -0.7872,
+     16.5,
+     15,
+     0.75
+    ],
+    [
+     -40.5,
+     -0.8858,
+     25.5,
+     280,
+     0.78
+    ],
+    [
+     -39.5,
+     -0.7512,
+     35.0,
+     140,
+     1.1
+    ],
+    [
+     -28.0,
+     1.2609,
+     -28.5,
+     45,
+     1.1
+    ],
+    [
+     -15.5,
+     -0.1571,
+     -27.5,
+     170,
+     1.05
+    ],
+    [
+     -4.0,
+     -0.521,
+     -28.0,
+     260,
+     1.15
+    ],
+    [
+     -28.0,
+     -0.4714,
+     36.5,
+     100,
+     1.1
+    ],
+    [
+     -16.0,
+     -0.5145,
+     36.0,
+     350,
+     1.05
+    ],
+    [
+     -4.0,
+     -0.5584,
+     36.0,
+     190,
+     1.12
+    ]
+   ]
+  },
+  "hedge": {
+   "part": 13,
+   "shade": true,
+   "casts": 22,
+   "reach": 4.41,
+   "copies": [
+    [
+     -28.62885464322753,
+     1.2366,
+     -15.5,
+     258.02,
+     1.022
+    ],
+    [
+     -29.087796416250058,
+     0.969,
+     -11.475205108430236,
+     274.78,
+     1.025
+    ],
+    [
+     -28.50964786885306,
+     0.5827,
+     -7.7060790625866495,
+     270.63,
+     1.086
+    ],
+    [
+     -28.779103649943135,
+     0.2623,
+     -3.663217158382758,
+     258.63,
+     1.025
+    ],
+    [
+     -28.40534896305762,
+     -0.0097,
+     0.13080639904364988,
+     279.63,
+     1.085
+    ],
+    [
+     -28.42750077305827,
+     -0.1978,
+     4.048872560076417,
+     93.95,
+     1.055
+    ],
+    [
+     -29.264426649734375,
+     -0.3064,
+     7.73723208284937,
+     93.52,
+     1.163
+    ],
+    [
+     -29.295052984612994,
+     -0.3834,
+     11.737904860405251,
+     277.35,
+     0.961
+    ],
+    [
+     -28.987514994153752,
+     -0.4216,
+     15.608627649210394,
+     279.5,
+     1.192
+    ],
+    [
+     -28.510290122334844,
+     -0.4399,
+     19.48885097531602,
+     265.28,
+     0.988
+    ],
+    [
+     -28.559633289743214,
+     -0.457,
+     23.18475975696929,
+     264.51,
+     0.956
+    ],
+    [
+     -24.5,
+     0.7969,
+     -17.050874896161258,
+     168.37,
+     1.02
+    ],
+    [
+     -20.41515381182544,
+     0.3395,
+     -16.757349392399192,
+     -8.95,
+     1.127
+    ],
+    [
+     -16.379563246341423,
+     0.006,
+     -16.47020408976823,
+     1.91,
+     1.073
+    ],
+    [
+     -12.383160336408764,
+     -0.2053,
+     -16.69372858852148,
+     9.1,
+     1.071
+    ],
+    [
+     -8.22530414601788,
+     -0.3349,
+     -16.722601561807096,
+     179.66,
+     0.98
+    ],
+    [
+     -24.5,
+     -0.4484,
+     24.853803626075386,
+     -4.17,
+     1.195
+    ],
+    [
+     -20.689732582028956,
+     -0.4487,
+     24.987385382689535,
+     173.36,
+     1.106
+    ],
+    [
+     -16.869215596979483,
+     -0.4491,
+     24.53490700647235,
+     187.1,
+     0.907
+    ],
+    [
+     -12.760144845163449,
+     -0.4496,
+     24.746409824304283,
+     185.59,
+     1.021
+    ],
+    [
+     -9.009633823577314,
+     -0.4498,
+     24.433128593489528,
+     9.47,
+     0.924
+    ],
+    [
+     -5.090847326256334,
+     -0.4499,
+     24.614791983552276,
+     -0.25,
+     1.056
+    ]
+   ]
+  },
+  "tree": {
+   "part": 10,
+   "shade": true,
+   "casts": 4,
+   "reach": 8.86,
+   "copies": [
+    [
+     -9.3,
+     -0.6554,
+     6.2,
+     0,
+     1.0
+    ],
+    [
+     -7.4,
+     -0.563,
+     7.6,
+     75,
+     0.55
+    ],
+    [
+     -18.5,
+     -0.3438,
+     -5.5,
+     140,
+     0.88
+    ],
+    [
+     -22.0,
+     -0.6784,
+     15.0,
+     250,
+     1.12
+    ]
+   ]
+  },
+  "flowers": {
+   "part": 11,
+   "shade": false,
+   "casts": 33,
+   "reach": 2.42,
+   "copies": [
+    [
+     -25.47650549639948,
+     0.7134,
+     -13.1,
+     131.31,
+     1.084
+    ],
+    [
+     -25.336159610142932,
+     0.5633,
+     -10.976908023562281,
+     294.9,
+     0.929
+    ],
+    [
+     -25.48753214874305,
+     0.417,
+     -8.623043547756968,
+     325.12,
+     0.916
+    ],
+    [
+     -25.525508771417663,
+     0.2782,
+     -6.537148944381622,
+     279.69,
+     0.929
+    ],
+    [
+     -25.48091607061215,
+     0.1603,
+     -4.755219869688151,
+     238.06,
+     0.926
+    ],
+    [
+     -25.42404330051504,
+     0.0647,
+     -3.2064577179960887,
+     175.24,
+     1.208
+    ],
+    [
+     -25.33623051182367,
+     -0.0741,
+     -0.6306722706183772,
+     153.75,
+     1.184
+    ],
+    [
+     -25.526085592759774,
+     -0.1485,
+     1.1752873349003514,
+     119.44,
+     1.229
+    ],
+    [
+     -25.452837344934235,
+     -0.2938,
+     5.515674324892464,
+     47.09,
+     1.224
+    ],
+    [
+     -25.526488895365038,
+     -0.3353,
+     7.388575549423697,
+     230.72,
+     1.267
+    ],
+    [
+     -25.385955501464196,
+     -0.3647,
+     8.975888610444965,
+     167.69,
+     1.108
+    ],
+    [
+     -25.50681921450887,
+     -0.3982,
+     11.643092160671952,
+     81.35,
+     1.048
+    ],
+    [
+     -25.351474295859227,
+     -0.4137,
+     13.317307213507595,
+     202.21,
+     1.268
+    ],
+    [
+     -25.421940937661567,
+     -0.4239,
+     14.890188683569434,
+     97.87,
+     0.836
+    ],
+    [
+     -25.41004226480145,
+     -0.4342,
+     17.13133938815445,
+     24.0,
+     0.962
+    ],
+    [
+     -25.34025711810682,
+     -0.4392,
+     18.683730884641413,
+     49.56,
+     0.814
+    ],
+    [
+     -25.425561118801124,
+     -0.4443,
+     21.30636551883072,
+     359.46,
+     0.838
+    ],
+    [
+     -24.8,
+     0.6578,
+     -13.381568514206446,
+     107.65,
+     1.161
+    ],
+    [
+     -22.323134355992078,
+     0.4074,
+     -13.369287304696627,
+     203.96,
+     1.271
+    ],
+    [
+     -19.481474807858465,
+     0.1582,
+     -13.261800151900388,
+     27.57,
+     1.281
+    ],
+    [
+     -17.03799025341868,
+     -0.0079,
+     -13.455183568154462,
+     110.45,
+     1.245
+    ],
+    [
+     -13.644099831581112,
+     -0.1857,
+     -13.46897788720671,
+     243.74,
+     1.072
+    ],
+    [
+     -11.644964670389887,
+     -0.2607,
+     -13.506520516169257,
+     190.37,
+     1.255
+    ],
+    [
+     -9.779603853821751,
+     -0.3161,
+     -13.270454968721605,
+     196.81,
+     1.222
+    ],
+    [
+     -24.8,
+     -0.4447,
+     21.353728179563767,
+     27.28,
+     1.251
+    ],
+    [
+     -22.79701459482312,
+     -0.4457,
+     21.35138860011939,
+     13.45,
+     1.041
+    ],
+    [
+     -19.829968971014022,
+     -0.4469,
+     21.36349757548887,
+     142.78,
+     1.104
+    ],
+    [
+     -17.775020579248665,
+     -0.4477,
+     21.484466502652502,
+     138.59,
+     0.821
+    ],
+    [
+     -15.139190441370008,
+     -0.4484,
+     21.299132269923575,
+     335.07,
+     1.106
+    ],
+    [
+     -12.327861929684875,
+     -0.449,
+     21.330883477651515,
+     0.22,
+     1.226
+    ],
+    [
+     -9.839916265010832,
+     -0.4494,
+     21.412149940175006,
+     289.98,
+     1.006
+    ],
+    [
+     -6.92,
+     -0.4254,
+     -0.5,
+     40,
+     1.1
+    ],
+    [
+     -6.97,
+     -0.442,
+     7.05,
+     200,
+     1.25
+    ]
+   ]
+  }
+ },
+ "garden": [
+  -46.0,
+  -2.22,
+  -1.0,
+  16.0,
+  -33.0,
+  41.0
+ ],
+ "porch": [
+  -5.82,
+  -2.22,
+  -0.015,
+  1.1,
+  0.30000000000000004,
+  6.3
+ ],
+ "avoid": [
+  [
+   0.4000000059604645,
+   2.549999952316284,
+   0.6
+  ],
+  [
+   -1.2999999523162842,
+   0.550000011920929,
+   0.85
+  ],
+  [
+   -0.7000000476837158,
+   3.549999952316284,
+   0.62
+  ],
+  [
+   -0.7000000476837158,
+   3.0,
+   0.62
+  ],
+  [
+   -0.7000000476837158,
+   2.450000047683716,
+   0.62
+  ],
+  [
+   1.5,
+   1.55,
+   0.8
+  ],
+  [
+   2.35,
+   1.15,
+   0.5
+  ],
+  [
+   -1.25,
+   7.2,
+   0.75
+  ],
+  [
+   -0.55,
+   0.42,
+   0.5
+  ],
+  [
+   2.78,
+   7.72,
+   0.45
+  ],
+  [
+   -0.550000011920929,
+   7.5,
+   0.5
+  ],
+  [
+   0.3,
+   0.05,
+   0.8
+  ],
+  [
+   0.8500000000000001,
+   0.05,
+   0.8
+  ],
+  [
+   1.4000000000000001,
+   0.05,
+   0.8
+  ],
+  [
+   1.9500000000000002,
+   0.05,
+   0.8
+  ],
+  [
+   2.5,
+   0.05,
+   0.8
+  ],
+  [
+   3.05,
+   0.05,
+   0.8
+  ],
+  [
+   3.6,
+   0.05,
+   0.8
+  ],
+  [
+   4.15,
+   0.05,
+   0.8
+  ],
+  [
+   4.7,
+   0.05,
+   0.8
+  ],
+  [
+   4.4799999999999995,
+   2.2,
+   0.8
+  ],
+  [
+   4.4799999999999995,
+   2.8000000000000003,
+   0.8
+  ],
+  [
+   4.4799999999999995,
+   3.4,
+   0.8
+  ],
+  [
+   4.4799999999999995,
+   4.0,
+   0.8
+  ],
+  [
+   3.3,
+   2.75,
+   0.55
+  ],
+  [
+   3.3,
+   3.45,
+   0.55
+  ],
+  [
+   4.6,
+   4.85,
+   0.4
+  ],
+  [
+   4.55,
+   5.3,
+   0.55
+  ],
+  [
+   4.5,
+   7.45,
+   0.65
+  ],
+  [
+   0.6,
+   7.75,
+   0.6
+  ],
+  [
+   1.25,
+   7.75,
+   0.6
+  ],
+  [
+   1.9,
+   7.75,
+   0.6
+  ]
+ ],
+ "corners": 912730,
+ "triangles": 1019195,
+ "groups": [
+  {
+   "paint": "alu",
+   "part": 0,
+   "first": 0,
+   "count": 8424
+  },
+  {
+   "paint": "ball",
+   "part": 0,
+   "first": 8424,
+   "count": 4884
+  },
+  {
+   "paint": "ball",
+   "part": 4,
+   "first": 13308,
+   "count": 1680
+  },
+  {
+   "paint": "basket",
+   "part": 0,
+   "first": 14988,
+   "count": 66828
+  },
+  {
+   "paint": "bistro",
+   "part": 0,
+   "first": 81816,
+   "count": 22512
+  },
+  {
+   "paint": "bistro_2",
+   "part": 0,
+   "first": 104328,
+   "count": 6972
+  },
+  {
+   "paint": "black",
+   "part": 0,
+   "first": 111300,
+   "count": 84
+  },
+  {
+   "paint": "block",
+   "part": 0,
+   "first": 111384,
+   "count": 972
+  },
+  {
+   "paint": "block_blue",
+   "part": 0,
+   "first": 112356,
+   "count": 972
+  },
+  {
+   "paint": "block_yellow",
+   "part": 0,
+   "first": 113328,
+   "count": 972
+  },
+  {
+   "paint": "block_yellow",
+   "part": 4,
+   "first": 114300,
+   "count": 1680
+  },
+  {
+   "paint": "blue",
+   "part": 0,
+   "first": 115980,
+   "count": 396
+  },
+  {
+   "paint": "bowl",
+   "part": 0,
+   "first": 116376,
+   "count": 42366
+  },
+  {
+   "paint": "brass",
+   "part": 0,
+   "first": 158742,
+   "count": 23424
+  },
+  {
+   "paint": "bulb",
+   "part": 0,
+   "first": 182166,
+   "count": 2160
+  },
+  {
+   "paint": "bush",
+   "part": 0,
+   "first": 184326,
+   "count": 168000
+  },
+  {
+   "paint": "bush_2",
+   "part": 0,
+   "first": 352326,
+   "count": 191997
+  },
+  {
+   "paint": "canopy",
+   "part": 12,
+   "first": 544323,
+   "count": 89994
+  },
+  {
+   "paint": "canopy_2",
+   "part": 12,
+   "first": 634317,
+   "count": 48321
+  },
+  {
+   "paint": "canopy_3",
+   "part": 12,
+   "first": 682638,
+   "count": 242685
+  },
+  {
+   "paint": "ceiling",
+   "part": 0,
+   "first": 925323,
+   "count": 6
+  },
+  {
+   "paint": "chrome",
+   "part": 0,
+   "first": 925329,
+   "count": 384
+  },
+  {
+   "paint": "cloth",
+   "part": 1,
+   "first": 925713,
+   "count": 4584
+  },
+  {
+   "paint": "coffee",
+   "part": 0,
+   "first": 930297,
+   "count": 120
+  },
+  {
+   "paint": "curtain",
+   "part": 0,
+   "first": 930417,
+   "count": 4320
+  },
+  {
+   "paint": "deck",
+   "part": 0,
+   "first": 934737,
+   "count": 26784
+  },
+  {
+   "paint": "denim",
+   "part": 4,
+   "first": 961521,
+   "count": 3600
+  },
+  {
+   "paint": "duck",
+   "part": 0,
+   "first": 965121,
+   "count": 12864
+  },
+  {
+   "paint": "elephant",
+   "part": 0,
+   "first": 977985,
+   "count": 8256
+  },
+  {
+   "paint": "felt",
+   "part": 0,
+   "first": 986241,
+   "count": 486
+  },
+  {
+   "paint": "floor",
+   "part": 0,
+   "first": 986727,
+   "count": 6
+  },
+  {
+   "paint": "flowers",
+   "part": 11,
+   "first": 986733,
+   "count": 26898
+  },
+  {
+   "paint": "folio",
+   "part": 0,
+   "first": 1013631,
+   "count": 54231
+  },
+  {
+   "paint": "frame",
+   "part": 0,
+   "first": 1067862,
+   "count": 6774
+  },
+  {
+   "paint": "framed_03",
+   "part": 0,
+   "first": 1074636,
+   "count": 6
+  },
+  {
+   "paint": "framed_08",
+   "part": 0,
+   "first": 1074642,
+   "count": 6
+  },
+  {
+   "paint": "framed_14",
+   "part": 0,
+   "first": 1074648,
+   "count": 6
+  },
+  {
+   "paint": "globe",
+   "part": 0,
+   "first": 1074654,
+   "count": 5760
+  },
+  {
+   "paint": "grass",
+   "part": 3,
+   "first": 1080414,
+   "count": 51840
+  },
+  {
+   "paint": "hamper",
+   "part": 0,
+   "first": 1132254,
+   "count": 53550
+  },
+  {
+   "paint": "hedge",
+   "part": 13,
+   "first": 1185804,
+   "count": 150069
+  },
+  {
+   "paint": "hedge_2",
+   "part": 13,
+   "first": 1335873,
+   "count": 83298
+  },
+  {
+   "paint": "hedge_3",
+   "part": 13,
+   "first": 1419171,
+   "count": 21366
+  },
+  {
+   "paint": "jar",
+   "part": 0,
+   "first": 1440537,
+   "count": 27000
+  },
+  {
+   "paint": "joist",
+   "part": 0,
+   "first": 1467537,
+   "count": 6
+  },
+  {
+   "paint": "lantern",
+   "part": 0,
+   "first": 1467543,
+   "count": 24819
+  },
+  {
+   "paint": "leaf",
+   "part": 0,
+   "first": 1492362,
+   "count": 19008
+  },
+  {
+   "paint": "led",
+   "part": 0,
+   "first": 1511370,
+   "count": 12
+  },
+  {
+   "paint": "linen",
+   "part": 0,
+   "first": 1511382,
+   "count": 396
+  },
+  {
+   "paint": "lounge",
+   "part": 0,
+   "first": 1511778,
+   "count": 18444
+  },
+  {
+   "paint": "low",
+   "part": 0,
+   "first": 1530222,
+   "count": 13512
+  },
+  {
+   "paint": "mustard",
+   "part": 0,
+   "first": 1543734,
+   "count": 396
+  },
+  {
+   "paint": "oak",
+   "part": 0,
+   "first": 1544130,
+   "count": 7278
+  },
+  {
+   "paint": "pages",
+   "part": 0,
+   "first": 1551408,
+   "count": 2316
+  },
+  {
+   "paint": "palm",
+   "part": 0,
+   "first": 1553724,
+   "count": 153891
+  },
+  {
+   "paint": "palm_2",
+   "part": 0,
+   "first": 1707615,
+   "count": 26106
+  },
+  {
+   "paint": "photo",
+   "part": 0,
+   "first": 1733721,
+   "count": 6
+  },
+  {
+   "paint": "photo_2",
+   "part": 0,
+   "first": 1733727,
+   "count": 8946
+  },
+  {
+   "paint": "picket",
+   "part": 2,
+   "first": 1742673,
+   "count": 48012
+  },
+  {
+   "paint": "pillows",
+   "part": 0,
+   "first": 1790685,
+   "count": 19086
+  },
+  {
+   "paint": "plastic",
+   "part": 0,
+   "first": 1809771,
+   "count": 19056
+  },
+  {
+   "paint": "plastic",
+   "part": 1,
+   "first": 1828827,
+   "count": 2484
+  },
+  {
+   "paint": "poster",
+   "part": 0,
+   "first": 1831311,
+   "count": 168
+  },
+  {
+   "paint": "pot",
+   "part": 0,
+   "first": 1831479,
+   "count": 2016
+  },
+  {
+   "paint": "rug",
+   "part": 0,
+   "first": 1833495,
+   "count": 324
+  },
+  {
+   "paint": "screen",
+   "part": 0,
+   "first": 1833819,
+   "count": 6
+  },
+  {
+   "paint": "shade",
+   "part": 0,
+   "first": 1833825,
+   "count": 912
+  },
+  {
+   "paint": "shelf",
+   "part": 0,
+   "first": 1834737,
+   "count": 120
+  },
+  {
+   "paint": "shirt",
+   "part": 4,
+   "first": 1834857,
+   "count": 1680
+  },
+  {
+   "paint": "sideboard",
+   "part": 0,
+   "first": 1836537,
+   "count": 74928
+  },
+  {
+   "paint": "skin",
+   "part": 4,
+   "first": 1911465,
+   "count": 2592
+  },
+  {
+   "paint": "snapshot_2",
+   "part": 0,
+   "first": 1914057,
+   "count": 6
+  },
+  {
+   "paint": "snapshot_3",
+   "part": 0,
+   "first": 1914063,
+   "count": 4890
+  },
+  {
+   "paint": "sofa",
+   "part": 0,
+   "first": 1918953,
+   "count": 29928
+  },
+  {
+   "paint": "soil",
+   "part": 0,
+   "first": 1948881,
+   "count": 144
+  },
+  {
+   "paint": "spines",
+   "part": 0,
+   "first": 1949025,
+   "count": 14292
+  },
+  {
+   "paint": "sprig",
+   "part": 0,
+   "first": 1963317,
+   "count": 26787
+  },
+  {
+   "paint": "steel",
+   "part": 0,
+   "first": 1990104,
+   "count": 11328
+  },
+  {
+   "paint": "stem",
+   "part": 0,
+   "first": 2001432,
+   "count": 4176
+  },
+  {
+   "paint": "stone",
+   "part": 2,
+   "first": 2005608,
+   "count": 13536
+  },
+  {
+   "paint": "stoneware",
+   "part": 0,
+   "first": 2019144,
+   "count": 6264
+  },
+  {
+   "paint": "succulent",
+   "part": 0,
+   "first": 2025408,
+   "count": 26787
+  },
+  {
+   "paint": "table",
+   "part": 0,
+   "first": 2052195,
+   "count": 8268
+  },
+  {
+   "paint": "throw",
+   "part": 0,
+   "first": 2060463,
+   "count": 14400
+  },
+  {
+   "paint": "tree",
+   "part": 10,
+   "first": 2074863,
+   "count": 104361
+  },
+  {
+   "paint": "tree_2",
+   "part": 10,
+   "first": 2179224,
+   "count": 638208
+  },
+  {
+   "paint": "tree_3",
+   "part": 10,
+   "first": 2817432,
+   "count": 144537
+  },
+  {
+   "paint": "ukulele",
+   "part": 0,
+   "first": 2961969,
+   "count": 26736
+  },
+  {
+   "paint": "urn",
+   "part": 0,
+   "first": 2988705,
+   "count": 33384
+  },
+  {
+   "paint": "vase",
+   "part": 0,
+   "first": 3022089,
+   "count": 30888
+  },
+  {
+   "paint": "wall",
+   "part": 0,
+   "first": 3052977,
+   "count": 36
+  },
+  {
+   "paint": "walnut",
+   "part": 0,
+   "first": 3053013,
+   "count": 2778
+  },
+  {
+   "paint": "white",
+   "part": 0,
+   "first": 3055791,
+   "count": 1470
+  },
+  {
+   "paint": "wool",
+   "part": 0,
+   "first": 3057261,
+   "count": 324
+  }
+ ],
+ "paints": {
+  "wall": {
+   "colour": [
+    0.84,
+    0.8,
+    0.73
+   ],
+   "rough": 0.85,
+   "picture": "room/wall.webp",
+   "relief": "room/wall-n.webp",
+   "wrap": "repeat"
+  },
+  "white": {
+   "colour": [
+    0.82,
+    0.8,
+    0.76
+   ],
+   "rough": 0.7
+  },
+  "ceiling": {
+   "colour": [
+    0.87,
+    0.85,
+    0.81
+   ],
+   "rough": 0.9
+  },
+  "floor": {
+   "colour": [
+    0.6,
+    0.5,
+    0.38
+   ],
+   "rough": 0.4,
+   "picture": "room/floor.webp",
+   "relief": "room/floor-n.webp",
+   "wrap": "repeat",
+   "gloss": 0.8,
+   "tint": [
+    1.2,
+    1.17,
+    1.12
+   ]
+  },
+  "deck": {
+   "colour": [
+    0.4,
+    0.3,
+    0.22
+   ],
+   "rough": 0.75,
+   "picture": "room/deck.webp",
+   "relief": "room/deck-n.webp",
+   "wrap": "repeat"
+  },
+  "oak": {
+   "colour": [
+    0.55,
+    0.4,
+    0.25
+   ],
+   "rough": 0.45,
+   "picture": "room/oak.webp",
+   "relief": "room/oak-n.webp",
+   "wrap": "repeat"
+  },
+  "walnut": {
+   "colour": [
+    0.3,
+    0.2,
+    0.13
+   ],
+   "rough": 0.5,
+   "picture": "room/walnut.webp",
+   "relief": "room/walnut-n.webp",
+   "wrap": "repeat",
+   "tint": [
+    0.62,
+    0.5,
+    0.42
+   ]
+  },
+  "rug": {
+   "colour": [
+    0.62,
+    0.5,
+    0.36
+   ],
+   "rough": 1.0,
+   "picture": "room/jute.webp",
+   "relief": "room/jute-n.webp",
+   "wrap": "repeat"
+  },
+  "wool": {
+   "colour": [
+    0.6,
+    0.55,
+    0.45
+   ],
+   "rough": 1.0,
+   "picture": "room/rug.webp",
+   "relief": "room/rug-n.webp",
+   "wrap": "repeat"
+  },
+  "steel": {
+   "colour": [
+    0.035,
+    0.035,
+    0.035
+   ],
+   "rough": 0.45
+  },
+  "frame": {
+   "colour": [
+    0.045,
+    0.045,
+    0.045
+   ],
+   "rough": 0.5
+  },
+  "alu": {
+   "colour": [
+    0.62,
+    0.63,
+    0.65
+   ],
+   "rough": 0.35,
+   "metal": 1.0
+  },
+  "black": {
+   "colour": [
+    0.03,
+    0.03,
+    0.03
+   ],
+   "rough": 0.4
+  },
+  "screen": {
+   "colour": [
+    0.02,
+    0.02,
+    0.02
+   ],
+   "rough": 0.1,
+   "glow": [
+    0.93,
+    0.94,
+    0.92
+   ],
+   "power": 1.2
+  },
+  "cloth": {
+   "colour": [
+    0.3,
+    0.285,
+    0.265
+   ],
+   "rough": 1.0
+  },
+  "plastic": {
+   "colour": [
+    0.04,
+    0.04,
+    0.04
+   ],
+   "rough": 0.5
+  },
+  "chrome": {
+   "colour": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "rough": 0.15,
+   "metal": 1.0
+  },
+  "poster": {
+   "colour": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "rough": 0.6,
+   "picture": "poster"
+  },
+  "leaf": {
+   "colour": [
+    0.07,
+    0.16,
+    0.04
+   ],
+   "rough": 0.35,
+   "thin": 0.7
+  },
+  "stem": {
+   "colour": [
+    0.17,
+    0.12,
+    0.08
+   ],
+   "rough": 0.8
+  },
+  "pot": {
+   "colour": [
+    0.52,
+    0.25,
+    0.14
+   ],
+   "rough": 0.85
+  },
+  "soil": {
+   "colour": [
+    0.03,
+    0.024,
+    0.018
+   ],
+   "rough": 1.0
+  },
+  "linen": {
+   "colour": [
+    0.66,
+    0.63,
+    0.56
+   ],
+   "rough": 0.9
+  },
+  "sofa": {
+   "colour": [
+    0.82,
+    0.75,
+    0.66
+   ],
+   "rough": 1.0,
+   "picture": "room/boucle.webp",
+   "relief": "room/boucle-n.webp",
+   "wrap": "repeat"
+  },
+  "throw": {
+   "colour": [
+    0.75,
+    0.45,
+    0.05
+   ],
+   "rough": 1.0,
+   "picture": "room/waffle.webp",
+   "relief": "room/waffle-n.webp",
+   "wrap": "repeat"
+  },
+  "felt": {
+   "colour": [
+    0.035,
+    0.032,
+    0.03
+   ],
+   "rough": 1.0
+  },
+  "brass": {
+   "colour": [
+    0.78,
+    0.57,
+    0.26
+   ],
+   "rough": 0.3,
+   "metal": 1.0
+  },
+  "mustard": {
+   "colour": [
+    0.55,
+    0.36,
+    0.07
+   ],
+   "rough": 0.8
+  },
+  "blue": {
+   "colour": [
+    0.06,
+    0.12,
+    0.42
+   ],
+   "rough": 0.8
+  },
+  "pages": {
+   "colour": [
+    0.72,
+    0.69,
+    0.6
+   ],
+   "rough": 0.9
+  },
+  "stoneware": {
+   "colour": [
+    0.78,
+    0.76,
+    0.72
+   ],
+   "rough": 0.35
+  },
+  "coffee": {
+   "colour": [
+    0.05,
+    0.026,
+    0.012
+   ],
+   "rough": 0.05
+  },
+  "ball": {
+   "colour": [
+    0.6,
+    0.1,
+    0.05
+   ],
+   "rough": 0.4
+  },
+  "block": {
+   "colour": [
+    0.56,
+    0.42,
+    0.26
+   ],
+   "rough": 0.6
+  },
+  "block_blue": {
+   "colour": [
+    0.07,
+    0.16,
+    0.45
+   ],
+   "rough": 0.5
+  },
+  "block_yellow": {
+   "colour": [
+    0.7,
+    0.5,
+    0.08
+   ],
+   "rough": 0.5
+  },
+  "bulb": {
+   "colour": [
+    1.0,
+    0.9,
+    0.8
+   ],
+   "rough": 0.5,
+   "glow": [
+    1.0,
+    0.58,
+    0.26
+   ],
+   "power": 30.0,
+   "shown": 6.0
+  },
+  "shade": {
+   "colour": [
+    0.8,
+    0.74,
+    0.62
+   ],
+   "rough": 0.9,
+   "glow": [
+    1.0,
+    0.72,
+    0.42
+   ],
+   "power": 2.2,
+   "shown": 1.5
+  },
+  "globe": {
+   "colour": [
+    0.9,
+    0.88,
+    0.84
+   ],
+   "rough": 0.3,
+   "glow": [
+    1.0,
+    0.8,
+    0.58
+   ],
+   "power": 9.0,
+   "shown": 2.6
+  },
+  "shelf": {
+   "colour": [
+    1.0,
+    0.9,
+    0.8
+   ],
+   "rough": 0.5,
+   "glow": [
+    1.0,
+    0.7,
+    0.42
+   ],
+   "power": 2.2,
+   "shown": 3.0
+  },
+  "led": {
+   "colour": [
+    1.0,
+    0.9,
+    0.8
+   ],
+   "rough": 0.5,
+   "glow": [
+    1.0,
+    0.68,
+    0.38
+   ],
+   "power": 10.0,
+   "shown": 4.0
+  },
+  "curtain": {
+   "colour": [
+    0.82,
+    0.79,
+    0.72
+   ],
+   "rough": 1.0,
+   "thin": 0.6,
+   "picture": "room/linen.webp",
+   "relief": "room/linen-n.webp",
+   "wrap": "repeat"
+  },
+  "spines": {
+   "colour": [
+    0.5,
+    0.4,
+    0.3
+   ],
+   "rough": 0.7,
+   "picture": "room/spines.webp"
+  },
+  "joist": {
+   "colour": [
+    0.02,
+    0.017,
+    0.014
+   ],
+   "rough": 1.0
+  },
+  "picket": {
+   "colour": [
+    0.8,
+    0.79,
+    0.76
+   ],
+   "rough": 0.6
+  },
+  "stone": {
+   "colour": [
+    0.34,
+    0.32,
+    0.29
+   ],
+   "rough": 0.9
+  },
+  "grass": {
+   "colour": [
+    0.13,
+    0.2,
+    0.04
+   ],
+   "rough": 1.0
+  },
+  "skin": {
+   "colour": [
+    0.5,
+    0.33,
+    0.24
+   ],
+   "rough": 0.7
+  },
+  "shirt": {
+   "colour": [
+    0.72,
+    0.71,
+    0.68
+   ],
+   "rough": 0.9
+  },
+  "denim": {
+   "colour": [
+    0.07,
+    0.1,
+    0.2
+   ],
+   "rough": 0.9
+  },
+  "framed_03": {
+   "colour": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "rough": 0.6,
+   "picture": "03.webp"
+  },
+  "framed_08": {
+   "colour": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "rough": 0.6,
+   "picture": "08.webp"
+  },
+  "framed_14": {
+   "colour": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "rough": 0.6,
+   "picture": "14.webp"
+  },
+  "lounge": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.5,
+   "picture": "room/m-lounge.webp",
+   "relief": "room/m-lounge-n.webp"
+  },
+  "table": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.5,
+   "picture": "room/m-table.webp",
+   "relief": "room/m-table-n.webp"
+  },
+  "vase": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.3,
+   "picture": "room/m-vase.webp",
+   "relief": "room/m-vase-n.webp"
+  },
+  "basket": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.8,
+   "picture": "room/m-basket.webp",
+   "relief": "room/m-basket-n.webp"
+  },
+  "duck": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.35,
+   "picture": "room/m-duck.webp",
+   "relief": "room/m-duck-n.webp"
+  },
+  "elephant": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-elephant.webp"
+  },
+  "snapshot_2": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.5,
+   "picture": "room/m-snapshot_2.webp"
+  },
+  "snapshot_3": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.5,
+   "picture": "room/m-snapshot_3.webp",
+   "relief": "room/m-snapshot_3-n.webp"
+  },
+  "succulent": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-succulent.webp",
+   "relief": "room/m-succulent-n.webp"
+  },
+  "sprig": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-sprig.webp",
+   "relief": "room/m-sprig-n.webp"
+  },
+  "palm": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-palm.webp"
+  },
+  "palm_2": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-palm_2.webp"
+  },
+  "sideboard": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.5,
+   "picture": "room/m-sideboard.webp",
+   "relief": "room/m-sideboard-n.webp"
+  },
+  "pillows": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.9,
+   "picture": "room/m-pillows.webp"
+  },
+  "low": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.5,
+   "picture": "room/m-low.webp"
+  },
+  "jar": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.3,
+   "picture": "room/m-jar.webp"
+  },
+  "bowl": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.5,
+   "picture": "room/m-bowl.webp",
+   "relief": "room/m-bowl-n.webp"
+  },
+  "urn": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.3,
+   "picture": "room/m-urn.webp"
+  },
+  "photo": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.5,
+   "picture": "room/m-photo.webp"
+  },
+  "photo_2": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.5,
+   "picture": "room/m-photo_2.webp",
+   "relief": "room/m-photo_2-n.webp"
+  },
+  "bush": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-bush.webp"
+  },
+  "bush_2": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-bush_2.webp"
+  },
+  "hamper": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.8,
+   "picture": "room/m-hamper.webp",
+   "relief": "room/m-hamper-n.webp"
+  },
+  "folio": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-folio.webp",
+   "relief": "room/m-folio-n.webp"
+  },
+  "ukulele": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.4,
+   "picture": "room/m-ukulele.webp",
+   "relief": "room/m-ukulele-n.webp"
+  },
+  "bistro": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-bistro.webp",
+   "relief": "room/m-bistro-n.webp"
+  },
+  "bistro_2": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-bistro_2.webp",
+   "relief": "room/m-bistro_2-n.webp"
+  },
+  "lantern": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.7,
+   "picture": "room/m-lantern.webp",
+   "relief": "room/m-lantern-n.webp"
+  },
+  "canopy": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-canopy.webp",
+   "relief": "room/m-canopy-n.webp"
+  },
+  "canopy_2": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-canopy_2.webp",
+   "relief": "room/m-canopy_2-n.webp"
+  },
+  "canopy_3": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "thin": 0.6,
+   "picture": "room/m-canopy_3.webp",
+   "relief": "room/m-canopy_3-n.webp"
+  },
+  "hedge": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "thin": 0.6,
+   "picture": "room/m-hedge.webp",
+   "relief": "room/m-hedge-n.webp"
+  },
+  "hedge_2": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "thin": 0.6,
+   "picture": "room/m-hedge_2.webp",
+   "relief": "room/m-hedge_2-n.webp"
+  },
+  "hedge_3": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-hedge_3.webp",
+   "relief": "room/m-hedge_3-n.webp"
+  },
+  "tree": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "picture": "room/m-tree.webp",
+   "relief": "room/m-tree-n.webp"
+  },
+  "tree_2": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "thin": 0.6,
+   "picture": "room/m-tree_2.webp",
+   "relief": "room/m-tree_2-n.webp"
+  },
+  "tree_3": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "thin": 0.6,
+   "picture": "room/m-tree_3.webp",
+   "relief": "room/m-tree_3-n.webp"
+  },
+  "flowers": {
+   "colour": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "rough": 0.6,
+   "thin": 0.6,
+   "picture": "room/m-flowers.webp",
+   "relief": "room/m-flowers-n.webp"
+  }
+ }
+}
