@@ -12,7 +12,7 @@
 //   4. what falls through it: rain streaks and snow in depth, as instanced particles; the bolt.
 //   5. the glass: drops that run down it and leave a wet trail, or frost grown in from the edges,
 //      each refracting the sky behind.
-// The horizon haze in front of the page (#sky-haze-weather) gets a copy of the band near the dial.
+// The horizon haze in front of the page (#sky-haze-weather) gets the same band near the dial.
 // Without WebGL2 nothing is drawn and the CSS sky (glow, rays, stars) stays. Reduced motion draws
 // one still frame; a hidden tab stops. The eye turns a degree or two toward the mouse.
 
@@ -205,7 +205,8 @@ float cloud(vec3 p, bool fine) {
   q.y += uTime * 0.004;
   float b = noise(q * vec3(0.36, 0.5, 0.36)) * 0.56 + noise(q * 0.85 + 3.1) * 0.29 + noise(q * 1.83 + 7.7) * 0.15;
   // A layer breaks into cells and rolls (stratocumulus), not one smooth sheet.
-  b = mix(b, b * 0.62 + noise(q * vec3(1.25, 0.8, 1.25) + 11.0) * 0.38, (1.0 - uPuff) * 0.85);
+  float layer = (1.0 - uPuff) * 0.85;
+  if (layer > 0.001) b = mix(b, b * 0.62 + noise(q * vec3(1.25, 0.8, 1.25) + 11.0) * 0.38, layer);
   b = clamp((b - 0.5) * 1.9 + 0.5, 0.0, 1.0);
   float c = uCover * shape(h);
   float d = (b - (1.0 - c)) / max(c, 0.04);
@@ -260,7 +261,8 @@ void main() {
     float far = 60.0;
     if (t0 < far) {
       t1 = min(min(t1, t0 + 9.0 * uThick), far);
-      float n = uSteps;
+      // Seen through fog the deck shows no fine shape, and half the steps draw the same picture.
+      float n = floor(uSteps * (1.0 - 0.5 * uFog));
       float dt = (t1 - t0) / n;
       float t = t0 + dt * jit;
       float ph = mix(mix(hg(mu, 0.62), hg(mu, -0.2), 0.55), 0.9, 0.75 * smoothstep(0.75, 1.0, uCover));
@@ -480,9 +482,12 @@ void main() {
   }
 
   c.rgb += vec3(0.9, 0.92, 1.0) * uFlash * 0.06;
-  // Bright cloud and glare roll off gently instead of clipping to white.
+  // Bright cloud and glare roll off gently instead of clipping to white. The roll-off starts
+  // early and runs long: sunlit cloud is two or three times brighter than the sky, and a short
+  // one turned every sunlit top into the same flat white. A heatwave keeps its glare.
   vec3 u = c.rgb / max(c.a, 1e-4);
-  u = mix(u, 0.78 + 0.22 * (1.0 - exp(-(u - 0.78) / 0.22)), step(0.78, u));
+  float knee = mix(0.6, 0.78, uHeat);
+  u = mix(u, knee + (1.0 - knee) * (1.0 - exp(-(u - knee) / (1.0 - knee))), step(knee, u));
   // The page's text must stay readable: by day no cloud is darker than a mid grey, by night
   // none brighter than one.
   float lum = dot(u, vec3(0.2126, 0.7152, 0.0722));
@@ -492,35 +497,51 @@ void main() {
 }`;
 
 // 4a. Rain: streaks as long as the drop travels in the eye's blink, far ones fine and faint.
+// Nothing falls in step: big drops fall faster than small ones, gusts sweep across in bands
+// (stronger here, weaker there), each drop catches the wind a little differently, and in a
+// storm the rain comes in sheets.
 const RAIN_VS = `#version 300 es
 precision highp float;
 uniform vec2 uView;
-uniform float uTime, uAmount, uWindV, uWindX, uHorizon, uLen;
+uniform float uTime, uAmount, uWindV, uWindS, uWindX, uHorizon, uLen;
 out vec2 vQ;
 out float vA;
 float h(float n) { return fract(sin(n) * 43758.5453123); }
+float vn(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n = dot(i, vec2(1.0, 57.0));
+  return mix(mix(h(n), h(n + 1.0), f.x), mix(h(n + 57.0), h(n + 58.0), f.x), f.y);
+}
 void main() {
   float id = float(gl_InstanceID);
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
   float h1 = h(id * 1.137 + 0.3), h2 = h(id * 7.31 + 1.7), h3 = h(id * 3.71 + 4.2), h4 = h(id * 9.17 + 2.3);
+  float h5 = h(id * 5.71 + 3.9), h6 = h(id * 2.93 + 6.1);
   if (h4 > uAmount) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   float z = pow(h1, 1.7);
-  float vy = mix(700.0, 2100.0, z);
-  float vx = uWindV * mix(0.45, 1.25, z);
-  float len = mix(10.0, 64.0, z) * uLen;
+  float drop = mix(0.78, 1.22, h5);
+  float vy = mix(700.0, 2100.0, z) * drop;
+  float len = mix(10.0, 64.0, z) * uLen * drop;
   float wid = mix(0.55, 1.6, z);
   float soft = smoothstep(0.82, 1.0, z);
   wid *= 1.0 + soft * 1.8;
   float period = uHorizon + len + 40.0;
   float y = mod(h2 * period + uTime * vy, period) - len;
   float span = uView.x + 400.0;
-  float x = mod(h3 * span + uWindX * mix(0.45, 1.25, z) + vx * (y + len) / vy, span) - 200.0;
+  float bx = h3 * span + uWindX * mix(0.45, 1.25, z);
+  float dir0 = uWindS < 0.0 ? -1.0 : 1.0;
+  float gust = 0.55 + 0.9 * vn(vec2(bx * 0.0016 - uTime * 0.35 * dir0, y * 0.0009 + uTime * 0.1));
+  float vx = uWindS * mix(0.45, 1.25, z) * gust * mix(0.85, 1.15, h6) + (h6 - 0.5) * 40.0;
+  float x = mod(bx + vx * (y + len) / vy, span) - 200.0;
   vec2 dir = normalize(vec2(vx, vy));
   vec2 side = vec2(-dir.y, dir.x);
   vec2 head = vec2(x, y);
   vec2 p = head - dir * len * (0.5 - 0.5 * corner.y) + side * corner.x * (wid + 1.0);
   vQ = vec2(corner.x * (wid + 1.0) / wid, corner.y);
-  vA = mix(0.16, 0.42, z) * (1.0 - soft * 0.55) * step(p.y, uHorizon);
+  float storm = clamp(abs(uWindS) / 350.0, 0.0, 1.0) * 0.8;
+  float sheet = vn(vec2(bx * 0.0009 - uTime * 0.25 * dir0, uTime * 0.05 + 3.0));
+  vA = mix(0.16, 0.42, z) * (1.0 - soft * 0.55) * step(p.y, uHorizon) * mix(1.0, 0.35 + 1.1 * sheet, storm);
   vec2 c = p / uView * 2.0 - 1.0;
   gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
 }`;
@@ -542,10 +563,16 @@ void main() {
 const FLAKE_VS = `#version 300 es
 precision highp float;
 uniform vec2 uView;
-uniform float uTime, uAmount, uWindV, uWindX, uHorizon, uMode, uStreak;
+uniform float uTime, uAmount, uWindV, uWindS, uWindX, uHorizon, uMode, uStreak;
 out vec2 vQ;
-out float vA, vSoft, vStretch, vSeed;
+out float vA, vSoft, vStretch, vSeed, vSpin;
 float h(float n) { return fract(sin(n) * 43758.5453123); }
+float vn(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n = dot(i, vec2(1.0, 57.0));
+  return mix(mix(h(n), h(n + 1.0), f.x), mix(h(n + 57.0), h(n + 58.0), f.x), f.y);
+}
 void main() {
   float id = float(gl_InstanceID);
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0 - 1.0;
@@ -557,19 +584,32 @@ void main() {
   float bokeh = smoothstep(0.86, 1.0, z) * (1.0 - dust);
   size = mix(size, mix(12.0, 30.0, h5), bokeh);
   size *= mix(1.0, 0.7, dust);
-  float vy = mix(24.0, 95.0, z) * (1.0 + abs(uWindV) * 0.0012) * (1.0 - dust * 1.15);
-  float period = uHorizon + 80.0;
-  float y = mod(h2 * period + uTime * vy, period) - 40.0;
-  float sway = sin(uTime * mix(0.5, 1.3, h5) + h2 * 6.283) * mix(4.0, 26.0, z) + sin(uTime * 2.3 + h3 * 9.0) * 3.0 * z;
+  float h6 = h(id * 2.93 + 6.1);
+  // Flakes fall at their own pace: a dense clump drops, a loose star drifts.
+  float vy = mix(24.0, 95.0, z) * mix(0.6, 1.4, h6) * (1.0 + abs(uWindV) * 0.0012) * (1.0 - dust * 1.15);
+  // Each flake is born and lost well beyond the window, further than an eddy can carry it.
+  float period = uHorizon + 200.0;
+  float y = mod(h2 * period + uTime * vy, period) - 100.0;
   float span = uView.x + 400.0;
-  float x = mod(h3 * span + uWindX * mix(0.35, 1.2, z) + sway, span) - 200.0;
-  vec2 vel = vec2(uWindV * mix(0.35, 1.2, z), vy);
+  float bx = h3 * span + uWindX * mix(0.35, 1.2, z);
+  // The air turns in slow eddies, and flakes near each other turn together, sometimes lifting.
+  vec2 q = vec2(bx, y) * 0.0035 + vec2(-uTime * 0.07, uTime * 0.05);
+  vec2 eddy = (vec2(vn(q), vn(q + 17.3)) - 0.5) * mix(30.0, 90.0, z) * (1.0 + abs(uWindS) * 0.002);
+  // Gusts sweep across in bands; each flake also flutters on its own, never quite repeating.
+  float dir0 = uWindS < 0.0 ? -1.0 : 1.0;
+  float gust = vn(vec2(bx * 0.0014 - uTime * 0.3 * dir0, uTime * 0.07 + 5.0)) - 0.5;
+  float sway = (sin(uTime * mix(0.5, 1.3, h5) + h2 * 6.283) * 0.6 + sin(uTime * mix(1.7, 2.9, h6) + h3 * 9.0) * 0.4) * mix(4.0, 22.0, z);
+  float x = mod(bx + sway + eddy.x + uWindS * gust * mix(0.35, 1.2, z) * 1.2, span) - 200.0;
+  y += eddy.y * 0.6;
+  vec2 vel = vec2(uWindV * mix(0.35, 1.2, z) * (1.0 + gust), vy);
   float st = uStreak * length(vel) * 0.022 * (1.0 - bokeh);
   vec2 dir = normalize(vel + vec2(0.0, 0.001));
   vec2 side = vec2(-dir.y, dir.x);
   vec2 p = vec2(x, y) + side * corner.x * size + dir * corner.y * (size + st);
   vQ = corner;
   vSeed = h5 * 40.0;
+  // And it tumbles as it falls.
+  vSpin = uTime * mix(-1.6, 1.6, h6);
   vStretch = (size + st) / size;
   vSoft = mix(mix(0.55, 0.8, h3), 0.95, bokeh);
   vA = mix(mix(0.5, 0.95, z) * mix(0.7, 1.0, h2), 0.22, bokeh) * step(p.y, uHorizon);
@@ -580,7 +620,7 @@ void main() {
 const FLAKE_FS = `#version 300 es
 precision highp float;
 in vec2 vQ;
-in float vA, vSoft, vStretch, vSeed;
+in float vA, vSoft, vStretch, vSeed, vSpin;
 out vec4 o;
 uniform vec3 uCol;
 uniform float uMode;
@@ -594,7 +634,7 @@ void main() {
     a = across * along * inversesqrt(vStretch) * 0.8;
   } else {
     // A flake is a ragged clump of crystals, not a dot.
-    float an = atan(vQ.y, vQ.x);
+    float an = atan(vQ.y, vQ.x) + vSpin;
     float rag = 1.0 + 0.14 * sin(an * 3.0 + vSeed) + 0.08 * sin(an * 5.0 + vSeed * 1.7);
     a = 1.0 - smoothstep(1.0 - vSoft, 1.0, length(vQ) * rag);
     a *= a;
@@ -646,6 +686,8 @@ uniform vec2 uSunPx;
 // a line of droplets it left. Returns (refraction offset in px, drop mask, trail mask).
 vec4 runLayer(vec2 p, vec2 cell, float rate, float rMin, float rMax, float seed, float amount) {
   float col = floor(p.x / cell.x);
+  // Each column of the pane runs at its own pace, so no two streams keep step.
+  rate *= mix(0.5, 1.6, hash12(vec2(col, seed + 3.7)));
   float stride = 0.55;
   float scroll = uTime * rate * stride;
   vec2 q = vec2(p.x / cell.x, p.y / cell.y - scroll + hash12(vec2(col, seed)) * 7.0);
@@ -653,7 +695,8 @@ vec4 runLayer(vec2 p, vec2 cell, float rate, float rMin, float rMax, float seed,
   vec2 f = fract(q) - 0.5;
   vec3 r = hash32(id + seed);
   if (r.x > amount) return vec4(0.0);
-  float tau = uTime * rate * (0.8 + 0.4 * r.y) + r.z * 7.0;
+  // A drop that sits creeps down a little, never up.
+  float tau = uTime * rate * (0.75 + 0.25 * r.y) + r.z * 7.0;
   float fr = fract(tau);
   float slide = smoothstep(0.55, 1.0, fr);
   float yl = stride * (slide - fr + 0.3);
@@ -701,19 +744,37 @@ float frostDepth(vec2 uv) {
   return d / max(uFrostGrow, 1e-3);
 }
 
-// Ice ferns: ridges of warped noise branch like veins; they run in toward the middle of the pane.
-float ferns(vec2 p) {
-  vec2 w = vec2(fbm2(p * 0.004), fbm2(p * 0.004 + 7.3)) - 0.5;
-  vec2 q = p * 0.02 + w * 6.0;
-  float v = 0.0, a = 0.6, f = 1.0;
-  for (int i = 0; i < 4; i++) {
-    float n = noise2(q * f + float(i) * 17.0);
-    float r = 1.0 - abs(n * 2.0 - 1.0);
-    v += a * pow(r, 7.0);
-    f *= 2.15;
-    a *= 0.62;
+// Frost on a pane is flat and thin: feathers of ice, each a straight stem with barbs set at
+// the same angle toward its tip, crossing one another. p is from the feather's root in CSS px.
+float feather(vec2 p, vec2 dir, float len, float sp, float seed) {
+  float s = dot(p, dir);
+  if (s < 0.0 || s > len) return 0.0;
+  float t = abs(dot(p, vec2(-dir.y, dir.x)));
+  float k = s / len;
+  float w = len * 0.34 * smoothstep(0.0, 0.12, k) * pow(1.0 - k, 0.75);
+  if (t > w + 1.5) return 0.0;
+  float stem = 1.0 - smoothstep(0.35, 1.1 - 0.5 * k, t);
+  float u = s - t * 0.6;
+  float i = floor(u / sp + seed);
+  float f = fract(u / sp + seed);
+  float d = min(f, 1.0 - f) * sp * 0.857;
+  float reach = w * mix(0.45, 1.0, hash12(vec2(i, seed * 91.0)));
+  float barb = (1.0 - smoothstep(0.25, 0.85, d)) * (1.0 - smoothstep(0.7, 1.0, t / max(reach, 0.01)));
+  return max(stem, barb * 0.75) * (1.0 - 0.5 * smoothstep(0.8, 1.0, k));
+}
+// A layer of feathers, one rooted in each cell, growing in from the frame and fanning out.
+float lace(vec2 px, float ang, float cell, float seed) {
+  vec2 id = floor(px / cell);
+  float v = 0.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 c = id + vec2(float(i), float(j));
+    vec3 r = hash32(c + seed);
+    vec2 root = (c + r.xy) * cell;
+    float an = ang + (r.z - 0.5) * 2.2;
+    float len = cell * mix(0.6, 0.98, fract(r.z * 7.3));
+    v = max(v, feather(px - root, vec2(cos(an), sin(an)), len, mix(2.6, 4.2, r.x), r.y));
   }
-  return clamp(v * 1.4, 0.0, 1.0);
+  return v;
 }
 
 void main() {
@@ -760,30 +821,30 @@ void main() {
   if (uFrost > 0.0) {
     float depth = frostDepth(vec2(px.x / res.x, px.y / res.y));
     if (depth < 1.35) {
-      // Near the frame the ice is a milky crust; toward its edge only the fern tips reach out.
+      // Near the frame the ice is a frosted crust of fine grains; past it feathers reach in,
+      // only their tips at the growing edge.
       float crust = 1.0 - smoothstep(0.15, 0.85, depth);
       float reach = 1.0 - smoothstep(0.7, 1.35, depth);
-      float f0 = ferns(px);
-      float fern = f0 * reach;
-      float fine = ferns(px * 2.3 + 40.0) * crust;
-      float mk = clamp(crust * 0.75 + fern * 0.8 + fine * 0.2, 0.0, 1.0) * uFrost;
-      vec2 g = vec2(ferns(px + vec2(1.5, 0.0)) - f0, ferns(px + vec2(0.0, 1.5)) - f0) * reach;
-      vec2 suv = uv + g * 0.02;
+      vec2 e = vec2(frostDepth(vec2((px.x + 4.0) / res.x, px.y / res.y)), frostDepth(vec2(px.x / res.x, (px.y + 4.0) / res.y))) - depth;
+      float ang = atan(e.y, e.x);
+      float big = reach > 0.0 ? lace(px, ang, 74.0, 3.0) * reach : 0.0;
+      float small = lace(px + 17.0, ang + 0.4, 31.0, 11.0) * max(crust, reach * 0.6);
+      float tiny = crust > 0.0 ? lace(px + 5.0, ang - 0.5, 12.0, 23.0) * crust : 0.0;
+      float grain = smoothstep(0.55, 0.95, hash12(floor(px / 1.5))) * crust;
+      float line = max(max(big, small * 0.85), tiny * 0.7);
+      float mk = clamp(crust * 0.5 + line * 0.9 + grain * 0.25, 0.0, 1.0) * uFrost;
       vec4 blur = vec4(0.0);
       for (int i = 0; i < 6; i++) {
         float an = float(i) * 1.0472 + 0.5;
-        blur += textureLod(uScene, suv + vec2(cos(an), sin(an)) * 6.0 / res, 3.0 + crust);
+        blur += textureLod(uScene, uv + vec2(cos(an), sin(an)) * 6.0 / res, 3.0 + crust);
       }
       blur /= 6.0;
-      vec3 ice = uLightPaper > 0.5 ? vec3(0.95, 0.97, 1.0) : vec3(0.42, 0.47, 0.56);
-      float milk = mk * (0.55 + 0.45 * max(fern, fine));
+      vec3 ice = uLightPaper > 0.5 ? vec3(0.96, 0.975, 1.0) : vec3(0.5, 0.55, 0.64);
+      float milk = mk * (0.45 + 0.55 * line);
       vec4 f = vec4(mix(blur.rgb, ice * max(blur.a, 0.7), milk), max(blur.a, milk * 0.92));
-      // Ice on pale paper reads by its shadowed side; a few crystals glitter.
-      if (uLightPaper > 0.5) {
-        float shade = (g.x - g.y) * 6.0;
-        f.rgb *= 1.0 - clamp(shade, -0.1, 0.12) * uFrost;
-        f.a = max(f.a, mk * 0.25 * (1.0 - fern));
-      }
+      // Against a pale sky the crystals show by a faint grey line where the light bends.
+      if (uLightPaper > 0.5) f.rgb *= 1.0 - 0.07 * line * (1.0 - crust) * uFrost;
+      float fern = line;
       vec2 cell = floor(px / 3.0);
       float sp = hash12(cell);
       float glit = step(0.992, sp) * pow(0.5 + 0.5 * sin(uTime * (1.0 + sp * 3.0) + sp * 80.0), 16.0) * (fern + crust) * uFrost;
@@ -807,14 +868,19 @@ export function startSky() {
   const haze = document.getElementById('sky-haze-weather');
   const dial = document.getElementById('sun-dial');
   if (!canvas) return;
-  const gl = canvas.getContext('webgl2', {
-    alpha: true,
-    premultipliedAlpha: true,
-    antialias: false,
-    depth: false,
-  });
+  // One WebGL context draws the sky offscreen and hands each frame to both canvases, the sky behind
+  // the page and the haze in front of it, without copying it. Copying a WebGL canvas into a 2D one
+  // every frame cost Chrome more than drawing the sky. Where WebGL can't draw offscreen (Safari
+  // before 17), it draws into the sky's canvas and the haze copies the band near the dial.
+  const opts = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false };
+  const off = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(1, 1) : null;
+  let gl = off && off.getContext('webgl2', opts);
+  const out = gl ? off : canvas;
+  if (!gl) gl = canvas.getContext('webgl2', opts);
   if (!gl) return;
-  const hazeCtx = haze && haze.getContext('2d');
+  const skyShow = out === off ? canvas.getContext('bitmaprenderer') : null;
+  const hazeShow = out === off && haze ? haze.getContext('bitmaprenderer') : null;
+  const hazeCtx = out === canvas && haze ? haze.getContext('2d') : null;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   const programs = {
@@ -885,6 +951,7 @@ export function startSky() {
   let scene = null;
   let horizon = 0;
   let colW = 720;
+  let hazeTop = 0;
 
   const measure = () => {
     W = innerWidth;
@@ -893,11 +960,16 @@ export function startSky() {
     if (W * H * dpr * dpr > 3.4e6) dpr = Math.sqrt(3.4e6 / (W * H));
     const cw = Math.max(1, Math.round(W * dpr));
     const ch = Math.max(1, Math.round(H * dpr));
-    canvas.width = cw;
-    canvas.height = ch;
-    if (haze) {
+    out.width = cw;
+    out.height = ch;
+    if (hazeCtx) {
       haze.width = cw;
       haze.height = ch;
+    }
+    // The haze's picture is the sky's height, pinned to the bottom of its band (SunDial.astro).
+    if (haze) {
+      haze.style.height = `${canvas.getBoundingClientRect().height}px`;
+      hazeTop = haze.parentElement.getBoundingClientRect().top;
     }
     const frost = document.querySelector('.sun-dial-frost');
     horizon = frost ? frost.getBoundingClientRect().bottom + 1 : H - 32;
@@ -911,7 +983,7 @@ export function startSky() {
     const ah = Math.max(16, Math.round(H * airScale));
     air = [target(gl, aw, ah), target(gl, aw, ah)];
     rays = target(gl, Math.max(8, aw >> 1), Math.max(8, ah >> 1));
-    scene = target(gl, canvas.width, canvas.height, { mip: true });
+    scene = target(gl, out.width, out.height, { mip: true });
     blend = 1;
   };
 
@@ -1058,6 +1130,12 @@ export function startSky() {
   const render = (ms) => {
     raf = 0;
     const moving = !still.matches;
+    // Weather this slow looks the same at 60 frames a second as at 120: on a faster screen
+    // (a 120 Hz laptop, a 144 Hz monitor) every other frame is skipped, which halves the work.
+    if (moving && last && ms - last < 9.5) {
+      raf = requestAnimationFrame(render);
+      return;
+    }
     const time = moving ? (ms - t0) / 1000 : 30;
     const dt = Math.min(0.05, last ? (ms - last) / 1000 : 0.016);
     last = ms;
@@ -1219,7 +1297,11 @@ export function startSky() {
     gl.bindVertexArray(empty);
     const view = [W, H];
     const area = (W * H) / 1e6;
-    const windV = (now.wind > 0.6 ? 1 : 0.45) * wind * 260;
+    // The wind's speed, and the same without the gusts: what moves things sideways over seconds
+    // (how far a drop has drifted, how wide the eddies turn) follows the steady wind, so a gust
+    // never shifts every drop and flake at once.
+    const windS = (0.45 + 0.55 * smooth(0.5, 0.7, now.wind)) * now.wind * 260;
+    const windV = windS * gust;
     if (now.rain > 0.01 && moving) {
       const count = Math.round(5200 * area + 400);
       uni(programs.rain, {
@@ -1227,6 +1309,7 @@ export function startSky() {
         uTime: time,
         uAmount: now.rain,
         uWindV: windV,
+        uWindS: windS,
         uWindX: windX,
         uHorizon: horizon,
         uLen: 0.6 + 0.4 * now.rain,
@@ -1239,12 +1322,13 @@ export function startSky() {
     const flakes = now.snow > 0.01 ? now.snow : now.motes > 0.01 ? now.motes : 0;
     if (flakes) {
       const dust = now.motes > now.snow ? 1 : 0;
-      const count = Math.round((dust ? 380 : 2600) * area + 100);
+      const count = Math.round((dust ? 380 : 2950) * area + 100);
       uni(programs.flake, {
         uView: view,
         uTime: time,
         uAmount: flakes,
         uWindV: windV,
+        uWindS: windS,
         uWindX: windX,
         uHorizon: horizon,
         uMode: dust,
@@ -1277,9 +1361,9 @@ export function startSky() {
       glass || frostOn ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR,
     );
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.viewport(0, 0, out.width, out.height);
     uni(programs.glass, {
-      uRes: [canvas.width, canvas.height],
+      uRes: [out.width, out.height],
       uDpr: dpr,
       uTime: time,
       uGlass: now.glass,
@@ -1295,12 +1379,22 @@ export function startSky() {
     bindTex(gl, 1, scene.tex, programs.glass.u.uScene);
     draw();
 
-    // The haze in front of the page carries on the same sky near the dial.
-    if (hazeCtx) {
+    // The haze in front of the page carries on the same sky near the dial: the glass drawn again,
+    // only in that band, into a fresh frame.
+    const top = Math.max(0, Math.floor(hazeTop * dpr));
+    const band = out.height - top;
+    if (skyShow) {
+      skyShow.transferFromImageBitmap(off.transferToImageBitmap());
+      if (hazeShow && band > 0) {
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, 0, out.width, band);
+        draw();
+        gl.disable(gl.SCISSOR_TEST);
+        hazeShow.transferFromImageBitmap(off.transferToImageBitmap());
+      }
+    } else if (hazeCtx) {
       hazeCtx.clearRect(0, 0, haze.width, haze.height);
-      const top = Math.max(0, Math.floor((horizon - Math.min(W * 0.5, 480)) * dpr));
-      const h = canvas.height - top;
-      if (h > 0) hazeCtx.drawImage(canvas, 0, top, canvas.width, h, 0, top, canvas.width, h);
+      if (band > 0) hazeCtx.drawImage(canvas, 0, top, out.width, band, 0, top, out.width, band);
     }
 
     // Keep up: if frames run long, march fewer steps at a lower resolution.
@@ -1327,11 +1421,11 @@ export function startSky() {
     raf = requestAnimationFrame(render);
   };
 
-  measure();
   canvas.hidden = false;
   if (haze) haze.hidden = false;
   root.dataset.gl = '';
-  canvas.addEventListener('webglcontextlost', (e) => {
+  measure();
+  out.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     cancelAnimationFrame(raf);
     raf = 0;

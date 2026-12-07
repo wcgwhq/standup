@@ -86,7 +86,8 @@ void main() {
     float veil = uVeil;
     float bloom = (exp(-rr * mix(0.5, 0.32, low)) * mix(0.55, 0.8, low) + exp(-rr * 1.6) * 0.5) * (1.0 - veil * 0.45);
     float an = atan(q.y, q.x);
-    float flick = fbm(vec3(an * 3.0, r * 0.6 - uTime * 0.25, uTime * 0.1));
+    // The corona's flicker only shows within a few radii; beyond them it is under one level of 255.
+    float flick = r < 6.0 ? fbm(vec3(an * 3.0, r * 0.6 - uTime * 0.25, uTime * 0.1)) : 0.5;
     float corona = exp(-max(r - 1.0, 0.0) * mix(2.4, 1.6, uHover)) * (0.55 + 0.6 * flick) * (1.0 - veil * 0.7);
     float spikes = 0.0;
     for (int i = 0; i < 3; i++) {

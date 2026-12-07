@@ -323,6 +323,16 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     -webkit-mask-image: var(--haze);
     mask-image: var(--haze);
   }
+  /* With WebGL the haze is only as tall as its circle reaches (rail + 0.28 of the chord + 0.65 of
+     the ball), so the browser masks that band each frame instead of the whole window. The sky's
+     picture in it stays the window's size, pinned to the bottom (sky.js sets its height). */
+  :root[data-gl] .sky-haze {
+    top: auto;
+    height: calc(var(--rail) + var(--w) * 0.3 + var(--ball));
+  }
+  :root[data-gl] .sky-haze .sky-weather {
+    top: auto;
+  }
   .sky-glow,
   .sky-rays,
   .sky-stars {
