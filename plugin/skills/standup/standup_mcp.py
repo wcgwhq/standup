@@ -53,6 +53,7 @@ import platform
 import re
 import subprocess
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -638,6 +639,8 @@ def view(argv: list) -> int:
     token = secrets.token_urlsafe(18)
     last = [time.time()]
 
+    busy = threading.Lock()
+
     class Handler(http.server.BaseHTTPRequestHandler):
         def send(self, code: int, body: bytes = b"", kind: str = "text/plain; charset=utf-8") -> None:
             self.send_response(code)
@@ -671,13 +674,15 @@ def view(argv: list) -> int:
                 params = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
             except ValueError:
                 return self.send(400, b"Bad JSON")
-            reply = handle({"id": 1, "method": "tools/call", "params": params})
+            with busy:  # one tool call at a time, as over stdio
+                reply = handle({"id": 1, "method": "tools/call", "params": params})
             self.send(200, json.dumps(reply.get("result") or {}).encode("utf-8"), "application/json")
 
         def log_message(self, *args) -> None:
             pass
 
-    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    # Threads, so a browser's idle spare connection can't hold up the page.
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     url = f"http://127.0.0.1:{server.server_address[1]}/{token}/"
     # Leave the terminal at once, so an agent's command returns; serve from a child.
     if hasattr(os, "fork") and os.fork() > 0:
