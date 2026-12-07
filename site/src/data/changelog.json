@@ -7,6 +7,7 @@
       "added": [
         "Any card can be saved as a PNG to share: the key beside the sun saves the card on top, edge to edge, at two to three times screen size; the receipt lies on a dark ground. The update and the receipt come out at full length, without the buttons on them, and the update is never less than square. Every card carries the Standup logo top left, so a shared card says where it came from. Where the app can't save a file, the picture goes to the clipboard."
       ],
+      "changed": [],
       "fixed": [
         "When your style keeps numbers out of the update, the agent no longer adds them in a line of token jargon under it. The cards already show them; without the cards it adds one plain sentence.",
         "In apps where the cards can't fetch a report themselves, such as the Claude app, choosing a period put a prompt in your message box with no word on the cards. Now the card shows the prompt, a key to send it to the chat and one to copy it, and says what happened and what to do next. Write the update and the check work the same way."
