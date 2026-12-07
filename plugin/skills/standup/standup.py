@@ -20,10 +20,12 @@ as such — never quote it as billed cost.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import bisect
 import collections
 import datetime as dt
 import glob
+import functools
 import json
 import os
 import hashlib
@@ -34,6 +36,11 @@ import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
+
+try:
+    import fcntl
+except ImportError:  # Windows: no lock, the rename still keeps each file whole.
+    fcntl = None
 
 HOME = os.path.expanduser("~")
 # Claude Code's own folder; CLAUDE_CONFIG_DIR moves it.
@@ -208,7 +215,7 @@ def run_git(path: str, *args: str) -> str:
     try:
         out = subprocess.run(
             ["git", "-C", path, *args],
-            capture_output=True, text=True, check=False,
+            capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL, timeout=120,
         )
         return out.stdout.strip()
     except Exception:
@@ -225,13 +232,20 @@ def pmap(fn, items) -> list:
         return list(pool.map(fn, items))
 
 
+def _n(d, key: str):
+    """A token count from another app's record: a number, or 0 when it is missing, null or not a number."""
+    v = d.get(key) if isinstance(d, dict) else None
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+
+
 def load_json(path: str) -> dict:
     """Lenient: for other apps' files, where a bad file just means no data."""
     try:
-        with open(path) as fh:
-            return json.load(fh)
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            data = json.load(fh)
     except Exception:
         return {}
+    return data if isinstance(data, dict) else {}
 
 
 def load_user_json(path: str) -> dict:
@@ -239,7 +253,7 @@ def load_user_json(path: str) -> dict:
     config that silently reads as empty folds personal or client work into the
     work totals."""
     try:
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
     except ValueError as exc:
         sys.exit(f"{path} is not valid JSON: {exc}. Fix that line, or move the file away to run without it.")
@@ -394,7 +408,18 @@ def _encoded_dirs(dev_roots: list) -> dict:
     return _ENCODED_CACHE[key]
 
 
+_CWD_CACHE: dict = {}
+
+
 def normalize_cwd(cwd: str | None, dev_roots: list) -> str | None:
+    """_normalize_cwd, worked out once per folder: readers call it on every line."""
+    key = (cwd, tuple(dev_roots))
+    if key not in _CWD_CACHE:
+        _CWD_CACHE[key] = _normalize_cwd(cwd, dev_roots)
+    return _CWD_CACHE[key]
+
+
+def _normalize_cwd(cwd: str | None, dev_roots: list) -> str | None:
     """Map a recorded cwd to the real repo path it belongs to.
 
     Claude/Codex/Grok launched by an orchestrator (T3 Code, Superconductor,
@@ -459,10 +484,22 @@ def is_personal(norm_cwd: str | None, personal: list, dev_roots: list) -> bool:
             repo = os.path.join(root, name).rstrip("/")
             if p == repo or p.startswith(repo + "/"):
                 return True
-        # Fallback for sources that record the real path directly (Grok/Codex):
-        if p.endswith("/" + name) or ("/" + name + "/") in p:
+        # Fallback for sources that record the real path directly (Grok/Codex): the folder itself,
+        # or a folder inside it, but only where that folder is a repository, so a name that is also
+        # the home folder's ("radu") or a subfolder's ("src/api") claims nothing.
+        if p.endswith("/" + name):
             return True
+        at = p.find("/" + name + "/")
+        while at != -1:
+            if _is_repo(p[:at + 1 + len(name)]):
+                return True
+            at = p.find("/" + name + "/", at + 1)
     return False
+
+
+@functools.lru_cache(maxsize=None)
+def _is_repo(path: str) -> bool:
+    return os.path.exists(os.path.join(path, ".git"))
 
 
 def parse_day(value: str, flag: str) -> dt.date:
@@ -500,11 +537,13 @@ def resolve_unit(args) -> dict:
 
     path = os.path.abspath(os.path.expanduser(
         args.path or unit.get("path") or os.getcwd()))
+    if not os.path.isdir(path):
+        sys.exit(f"No folder at {path}. Check the path" + (f" of unit '{args.unit}'." if args.unit and not args.path else "."))
 
     all_branches = args.all_branches or unit.get("all_branches", False)
     branch = None
     if not all_branches:
-        branch = args.branch or unit.get("branch") or run_git(path, "rev-parse", "--abbrev-ref", "HEAD") or None
+        branch = args.branch or unit.get("branch") or run_git(path, "symbolic-ref", "--short", "-q", "HEAD") or None
 
     all_authors = args.all_authors or unit.get("all_authors", False)
     author = None
@@ -606,7 +645,9 @@ def _log_repo(repo: str, unit: dict, start: dt.date, end: dt.date) -> list[dict]
     who = list(unit.get("authors") or [])
     if who:
         who += [a for ids in AGENT_IDS.values() for a in ids.get("authors") or []]
-    cmd += [f"--author={a}" for a in who]
+    # Plain text, any case: "claude[bot]" is a name, not a pattern, and an email's case means nothing.
+    if who:
+        cmd += ["--fixed-strings", "--regexp-ignore-case"] + [f"--author={a}" for a in who]
     cmd += rev_args
     tag = os.path.basename(repo.rstrip("/"))
     commits = []
@@ -893,8 +934,7 @@ def collect_hours(unit: dict, start: dt.date, end: dt.date, commits: list, turns
             claude_file(path, "Claude Code")
     folder_cache: dict = {}
     for root in COWORK_ROOTS if cowork else ():
-        for path in glob.glob(os.path.join(root, "**", ".claude", "projects", "**", "*.jsonl"),
-                              recursive=True):
+        for path in files_like(root, "**", ".claude", "projects", "**", "*.jsonl"):
             if not changed_since(path, start):
                 continue
             folders = [f for f in cowork_session_folders(path, folder_cache) if f]
@@ -905,7 +945,7 @@ def collect_hours(unit: dict, start: dt.date, end: dt.date, commits: list, turns
 
     # Codex rollouts: asks, token deltas and event times.
     for root in ("sessions", "archived_sessions") if codex else ():
-        for path in glob.glob(os.path.join(CODEX_DIR, root, "**", "rollout-*.jsonl"), recursive=True):
+        for path in files_like(CODEX_DIR, root, "**", "rollout-*.jsonl"):
             if not changed_since(path, start):
                 continue
             stamps, proj, ncwd = [], None, None
@@ -1034,6 +1074,20 @@ def empty_bucket() -> dict:
     return {"input": 0, "cw5m": 0, "cw1h": 0, "cw_other": 0, "read": 0, "output": 0, "calls": 0}
 
 
+USAGE_KEYS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+
+
+def slim_usage(usage) -> dict:
+    """The part of a usage object add_usage reads."""
+    if not isinstance(usage, dict):
+        return {}
+    out = {k: usage.get(k) for k in USAGE_KEYS}
+    cc = usage.get("cache_creation")
+    if isinstance(cc, dict):
+        out["cache_creation"] = {k: cc.get(k) for k in ("ephemeral_5m_input_tokens", "ephemeral_1h_input_tokens")}
+    return out
+
+
 def add_usage(by_model: dict, bucket: str, usage: dict) -> None:
     """Accumulate one Claude `usage` object into by_model[bucket] (in place).
 
@@ -1042,16 +1096,16 @@ def add_usage(by_model: dict, bucket: str, usage: dict) -> None:
     arithmetic lives in exactly one place.
     """
     b = by_model.setdefault(bucket, empty_bucket())
-    cc = usage.get("cache_creation") or {}
-    cw5m = cc.get("ephemeral_5m_input_tokens", 0)
-    cw1h = cc.get("ephemeral_1h_input_tokens", 0)
-    cc_total = usage.get("cache_creation_input_tokens", 0)
-    b["input"] += usage.get("input_tokens", 0)
+    cc = (usage.get("cache_creation") if isinstance(usage, dict) else None) or {}
+    cw5m = _n(cc, "ephemeral_5m_input_tokens")
+    cw1h = _n(cc, "ephemeral_1h_input_tokens")
+    cc_total = _n(usage, "cache_creation_input_tokens")
+    b["input"] += _n(usage, "input_tokens")
     b["cw5m"] += cw5m
     b["cw1h"] += cw1h
     b["cw_other"] += max(0, cc_total - cw5m - cw1h)
-    b["read"] += usage.get("cache_read_input_tokens", 0)
-    b["output"] += usage.get("output_tokens", 0)
+    b["read"] += _n(usage, "cache_read_input_tokens")
+    b["output"] += _n(usage, "output_tokens")
     b["calls"] += 1
 
 
@@ -1093,7 +1147,7 @@ def collect_tokens(unit: dict, start: dt.date, end: dt.date) -> tuple[dict, dict
         if not changed_since(f, start):
             continue
         try:
-            fh = open(f)
+            fh = open(f, encoding="utf-8", errors="replace")
         except Exception:
             continue
         with fh:
@@ -1109,7 +1163,7 @@ def collect_tokens(unit: dict, start: dt.date, end: dt.date) -> tuple[dict, dict
                 if not isinstance(msg, dict):
                     continue
                 usage = msg.get("usage")
-                if not usage:
+                if not usage or not isinstance(usage, dict):
                     continue
                 d = parse_local_date(o.get("timestamp"))
                 if d is None or d < start or d > end:
@@ -1124,9 +1178,10 @@ def collect_tokens(unit: dict, start: dt.date, end: dt.date) -> tuple[dict, dict
                 if key == (None, None):
                     key = (f, len(seen))
                 held = seen.get(key)
-                if held and (held[2].get("output_tokens") or 0) >= (usage.get("output_tokens") or 0):
+                if held and _n(held[2], "output_tokens") >= _n(usage, "output_tokens"):
                     continue
-                seen[key] = (ncwd, model_bucket(msg.get("model")), usage)
+                # Keep only the counts: the whole usage object per reply adds up to hundreds of MB over a year.
+                seen[key] = (ncwd, model_bucket(msg.get("model")), slim_usage(usage))
     ACTIVITY.clear()
     for ncwd, bucket, usage in seen.values():
         add_usage(sink_for(work, personal, ncwd, unit), bucket, usage)
@@ -1407,7 +1462,7 @@ def read_claude_session(path: str, unit: dict, start: dt.date, end: dt.date,
     titles: dict = {}
     turn = None
     try:
-        fh = open(path)
+        fh = open(path, encoding="utf-8", errors="replace")
     except Exception:
         return session
     with fh:
@@ -1474,6 +1529,17 @@ def read_claude_session(path: str, unit: dict, start: dt.date, end: dt.date,
 _TRANSCRIPTS: list = []
 
 
+_FOUND: dict = {}
+
+
+def files_like(*parts: str) -> list:
+    """glob(**) over one folder, searched once per run: several readers walk the same ones."""
+    pattern = os.path.join(*parts)
+    if pattern not in _FOUND:
+        _FOUND[pattern] = glob.glob(pattern, recursive=True)
+    return list(_FOUND[pattern])
+
+
 def claude_transcripts() -> list:
     """Every Claude Code transcript file, found once per run: three readers need them."""
     if not _TRANSCRIPTS:
@@ -1507,7 +1573,7 @@ def cowork_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
     cache: dict = {}
     out = []
     for root in COWORK_ROOTS:
-        for f in glob.glob(os.path.join(root, "**", ".claude", "projects", "**", "*.jsonl"), recursive=True):
+        for f in files_like(root, "**", ".claude", "projects", "**", "*.jsonl"):
             if "/subagents/" in f or not changed_since(f, start):
                 continue
             folders = cowork_session_folders(f, cache)
@@ -1524,14 +1590,14 @@ def codex_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
     and `agent_message` events, newer ones `item_completed` items; both are read."""
     out = []
     for root in ("sessions", "archived_sessions"):
-        for f in glob.glob(os.path.join(CODEX_DIR, root, "**", "rollout-*.jsonl"), recursive=True):
+        for f in files_like(CODEX_DIR, root, "**", "rollout-*.jsonl"):
             if not changed_since(f, start):
                 continue
             session = new_session("Codex")
             cwd = None
             turn = None
             try:
-                fh = open(f)
+                fh = open(f, encoding="utf-8", errors="replace")
             except Exception:
                 continue
             with fh:
@@ -1761,13 +1827,13 @@ def collect_codex_tokens(unit: dict, start: dt.date, end: dt.date) -> dict:
              os.path.join(CODEX_DIR, "archived_sessions"))
     files: list[str] = []
     for root in roots:
-        files.extend(glob.glob(os.path.join(root, "**", "rollout-*.jsonl"), recursive=True))
+        files.extend(files_like(root, "**", "rollout-*.jsonl"))
 
     for f in files:
         if not changed_since(f, start):
             continue
         try:
-            fh = open(f)
+            fh = open(f, encoding="utf-8", errors="replace")
         except Exception:
             continue
         cwd: str | None = None
@@ -1803,13 +1869,13 @@ def collect_codex_tokens(unit: dict, start: dt.date, end: dt.date) -> dict:
                 if info.get("total_token_usage") and running in seen_totals:
                     continue
                 seen_totals.add(running)
-                inp = last.get("input_tokens", 0)
-                cached = last.get("cached_input_tokens", 0)
+                inp = _n(last, "input_tokens")
+                cached = _n(last, "cached_input_tokens")
                 b = sink_for(work, personal, ncwd, unit).setdefault(
                     model_bucket(model or "gpt"), empty_bucket())
                 b["input"] += max(0, inp - cached)
                 b["read"] += cached
-                b["output"] += last.get("output_tokens", 0)
+                b["output"] += _n(last, "output_tokens")
                 b["calls"] += 1
     return work, personal
 
@@ -1901,7 +1967,7 @@ def collect_cowork_tokens(unit: dict, start: dt.date, end: dt.date) -> dict:
                     for ff in folders if ff)
         ) else work
         try:
-            fh = open(f)
+            fh = open(f, encoding="utf-8", errors="replace")
         except Exception:
             continue
         with fh:
@@ -1916,7 +1982,7 @@ def collect_cowork_tokens(unit: dict, start: dt.date, end: dt.date) -> dict:
                 if not isinstance(msg, dict):
                     continue
                 usage = msg.get("usage")
-                if not usage:
+                if not usage or not isinstance(usage, dict):
                     continue
                 d = parse_local_date(o.get("timestamp"))
                 if d is None or d < start or d > end:
@@ -1925,9 +1991,9 @@ def collect_cowork_tokens(unit: dict, start: dt.date, end: dt.date) -> dict:
                 if key == (None, None):
                     key = (f, len(seen))
                 held = seen.get(key)
-                if held and (held[2].get("output_tokens") or 0) >= (usage.get("output_tokens") or 0):
+                if held and _n(held[2], "output_tokens") >= _n(usage, "output_tokens"):
                     continue
-                seen[key] = (sink, model_bucket(msg.get("model")), usage)
+                seen[key] = (sink, model_bucket(msg.get("model")), slim_usage(usage))
     for sink, bucket, usage in seen.values():
         add_usage(sink, bucket, usage)
     return work, personal
@@ -2256,6 +2322,8 @@ def grok_turns(unit: dict, since: dt.date) -> list:
             if not isinstance(ts, (int, float)):
                 continue
             t = _local_time(ts * 1000)
+            if not t:  # a time it can't read (milliseconds, say): no turn, rather than no report
+                continue
             update = ((o.get("params") or {}).get("update")) or {}
             kind = update.get("sessionUpdate")
             if kind == "user_message_chunk":
@@ -2271,7 +2339,7 @@ def grok_turns(unit: dict, since: dt.date) -> list:
                                      _usage((m.get("inputTokens") or 0) - read, read,
                                             m.get("cacheCreationTokens"), m.get("outputTokens"),
                                             m.get("modelCalls"))))
-            elif t:
+            else:
                 out.append(_turn("Grok", sid, t, cwd, "step"))
     return out
 
@@ -2325,10 +2393,10 @@ def gemini_turns(unit: dict, since: dt.date) -> list:
             if m.get("type") == "user":
                 out.append(_turn("Gemini CLI", f, t, cwd, "ask"))
             elif m.get("type") == "gemini" and isinstance(tokens, dict):
-                cached = tokens.get("cached", 0)
+                cached = _n(tokens, "cached")
                 out.append(_turn("Gemini CLI", f, t, cwd, "reply", m.get("model") or "gemini",
-                                 _usage(tokens.get("input", 0) - cached, cached, 0,
-                                        tokens.get("output", 0) + tokens.get("thoughts", 0))))
+                                 _usage(_n(tokens, "input") - cached, cached, 0,
+                                        _n(tokens, "output") + _n(tokens, "thoughts"))))
             else:
                 out.append(_turn("Gemini CLI", f, t, cwd, "step"))
     return out
@@ -2364,8 +2432,8 @@ def opencode_turns(unit: dict, since: dt.date) -> list:
         elif o.get("role") == "assistant" and isinstance(tokens, dict):
             cache = tokens.get("cache") or {}
             out.append(_turn("opencode", sid, t, cwd, "reply", o.get("modelID") or "unknown-model",
-                             _usage(tokens.get("input", 0), cache.get("read", 0), cache.get("write", 0),
-                                    tokens.get("output", 0) + tokens.get("reasoning", 0))))
+                             _usage(_n(tokens, "input"), _n(cache, "read"), _n(cache, "write"),
+                                    _n(tokens, "output") + _n(tokens, "reasoning"))))
             done = _local_time(times.get("completed"))
             if done:
                 out.append(_turn("opencode", sid, done, cwd, "step"))
@@ -2887,6 +2955,36 @@ def learned_lines(text: str | None) -> list:
     return out
 
 
+@contextlib.contextmanager
+def user_files_lock():
+    """Hold while reading and rewriting a file in CONFIG_DIR, so two agents saving
+    at once cannot lose each other's change."""
+    os.makedirs(CONFIG_DIR, exist_ok=True)
+    with open(os.path.join(CONFIG_DIR, ".lock"), "a") as fh:
+        if fcntl:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+        yield
+
+
+def write_whole(path: str, text: str) -> None:
+    """Write the whole file or leave the old one: a temp file beside it, then a rename.
+    A symlinked file is written where the link points."""
+    path = os.path.realpath(path)
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix="." + os.path.basename(path) + ".")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        if os.path.exists(path):
+            shutil.copymode(path, tmp)
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
 def remember(add: str = "", replaces: str = "", forget: str = "") -> tuple:
     """Edit only the learned-feedback section of style.md: add one dated line,
     or remove lines. Creates the section, or the file, when missing."""
@@ -2895,27 +2993,32 @@ def remember(add: str = "", replaces: str = "", forget: str = "") -> tuple:
         return False, "Give `add` (a preference) or `forget` (text of a line to remove)."
     if "\n" in add or len(add) > 300:
         return False, "One preference per call: a single line, under 300 characters."
-    path = style_path()
-    text = read_file(path) or STYLE_STARTER
-    head, sep, section = text.partition(LEARNED)
-    lines = section.split("\n")[1:] if sep else []
-    # The section runs to the next heading; anything after it is kept as it was.
-    end = next((i for i, l in enumerate(lines) if l.startswith("#")), len(lines))
-    learned, rest = lines[:end], lines[end:]
-    drop = [t.lower() for t in (replaces, forget) if t]
-    kept = [l for l in learned if not (l.startswith("- ") and any(t in l.lower() for t in drop))]
-    removed = sum(l.startswith("- ") for l in learned) - sum(l.startswith("- ") for l in kept)
-    if forget and not removed:
-        return False, f"No learned line contains {forget!r}."
-    kept = [l for l in kept if l.strip()]
-    if add:
-        kept.append(f"- {dt.date.today().isoformat()}: {add}")
-    body = head.rstrip("\n") + "\n\n" + LEARNED + "\n\n" + "\n".join(kept) + "\n"
-    if rest:
-        body += "\n" + "\n".join(rest).strip("\n") + "\n"
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(body)
+    with user_files_lock():
+        path = style_path()
+        text = read_file(path) or STYLE_STARTER
+        head, sep, section = text.partition(LEARNED)
+        lines = section.split("\n")[1:] if sep else []
+        # The section runs to the next heading; anything after it is kept as it was.
+        end = next((i for i, l in enumerate(lines) if l.startswith("#")), len(lines))
+        learned, rest = lines[:end], lines[end:]
+        # Each of forget and replaces removes one line at most: a loose match is refused, not guessed.
+        drop = set()
+        for t in (replaces, forget):
+            hits = [i for i, l in enumerate(learned) if t and l.startswith("- ") and t.lower() in l.lower()]
+            if len(hits) > 1:
+                return False, f"{len(hits)} learned lines contain {t!r}; give more of the one to remove:\n" + \
+                    "\n".join(learned[i] for i in hits)
+            drop.update(hits)
+        if forget and not drop:
+            return False, f"No learned line contains {forget!r}."
+        removed = len(drop)
+        kept = [l for i, l in enumerate(learned) if i not in drop and l.strip()]
+        if add:
+            kept.append(f"- {dt.date.today().isoformat()}: {add}")
+        body = head.rstrip("\n") + "\n\n" + LEARNED + "\n\n" + "\n".join(kept) + "\n"
+        if rest:
+            body += "\n" + "\n".join(rest).strip("\n") + "\n"
+        write_whole(path, body)
     done = []
     if add:
         done.append(f"Saved: {add}")
@@ -2950,34 +3053,33 @@ def save_setup(answers: dict) -> tuple:
     if not (isinstance(names, dict) and all(isinstance(k, str) and isinstance(v, str) and 0 < len(k) <= 80
                                             and 0 < len(v) <= 60 and "\n" not in v for k, v in names.items())):
         return False, "names maps a project to the name to call it, each under 60 characters."
-    path = os.path.join(CONFIG_DIR, "config.json")
-    cfg = load_user_json(path) if os.path.isfile(path) else {}
-    if not cfg and not os.path.isfile(path):
-        roots = [r for r in DEV_ROOTS_DEFAULT if os.path.isdir(r)]
-        cfg = {"dev_roots": ["~" + r[len(HOME):] if r.startswith(HOME) else r for r in roots], "groups": {}, "personal": []}
-    said = []
-    if app:
-        cfg["paste_app"] = app
-        said.append("you post to " + {"gchat": "Google Chat", "plain": "plain text"}.get(app, app.capitalize() if app != "whatsapp" else "WhatsApp"))
-    if audience:
-        cfg["audience"] = audience
-        said.append({"team": "your team reads it", "boss": "your boss reads it", "me": "it is for you"}[audience])
-    if voice:
-        cfg["voice"] = voice
-        said.append(f"{voice} voice")
-    personal = [p for p in (cfg.get("personal") or []) if p not in lists["personal_remove"]]
-    personal += [p for p in lists["personal_add"] if p not in personal]
-    if lists["personal_add"] or lists["personal_remove"]:
-        cfg["personal"] = personal
-        said.append("personal: " + (", ".join(personal) or "none"))
-    cfg["setup_done"] = True
-    os.makedirs(CONFIG_DIR, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+    with user_files_lock():
+        path = os.path.join(CONFIG_DIR, "config.json")
+        cfg = load_user_json(path) if os.path.isfile(path) else {}
+        if not cfg and not os.path.isfile(path):
+            roots = [r for r in DEV_ROOTS_DEFAULT if os.path.isdir(r)]
+            cfg = {"dev_roots": ["~" + r[len(HOME):] if r.startswith(HOME) else r for r in roots], "groups": {}, "personal": []}
+        said = []
+        if app:
+            cfg["paste_app"] = app
+            said.append("you post to " + {"gchat": "Google Chat", "plain": "plain text"}.get(app, app.capitalize() if app != "whatsapp" else "WhatsApp"))
+        if audience:
+            cfg["audience"] = audience
+            said.append({"team": "your team reads it", "boss": "your boss reads it", "me": "it is for you"}[audience])
+        if voice:
+            cfg["voice"] = voice
+            said.append(f"{voice} voice")
+        personal = [p for p in (cfg.get("personal") or []) if p not in lists["personal_remove"]]
+        personal += [p for p in lists["personal_add"] if p not in personal]
+        if lists["personal_add"] or lists["personal_remove"]:
+            cfg["personal"] = personal
+            said.append("personal: " + (", ".join(personal) or "none"))
+        cfg["setup_done"] = True
+        write_whole(path, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
     for repo, name in names.items():
         if name.strip() and name.strip() != repo:
-            remember(add=f"Call {repo} \u201c{name.strip()}\u201d in updates.", replaces=f"Call {repo} \u201c")
-            said.append(f"{repo} is called {name.strip()}")
+            ok, why = remember(add=f"Call {repo} \u201c{name.strip()}\u201d in updates.", replaces=f"Call {repo} \u201c")
+            said.append(f"{repo} is called {name.strip()}" if ok else f"{repo} not renamed: {why}")
     return True, "Saved: " + ("; ".join(said) if said else "setup done") + "."
 
 
@@ -3019,7 +3121,11 @@ def lint_update(text: str, start: str, end: str) -> list:
             out.append(f"The title says {wd.capitalize()}, but {d.isoformat()} is a {WEEKDAYS[d.weekday()]}.")
     if not days:
         for m in _MONTH_RX.finditer(title):
-            first = dt.date(int(m.group(2)), MONTHS.index(m.group(1).capitalize()) + 1, 1)
+            year = int(m.group(2))
+            if not year:
+                out.append(f"The title's date does not exist: {short(m.group(0))}")
+                continue
+            first = dt.date(year, MONTHS.index(m.group(1).capitalize()) + 1, 1)
             if not (first.year, first.month) in {(lo.year, lo.month), (hi.year, hi.month)}:
                 out.append(f"The title says {m.group(0)}, outside the report ({start} to {end}).")
     items = 0

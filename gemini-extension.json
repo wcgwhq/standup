@@ -1,5 +1,5 @@
 {
   "name": "standup",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "description": "Standup updates for a day, a week or a month, written from your git commits and your agents' sessions."
 }
