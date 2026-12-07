@@ -3,8 +3,8 @@
  * The sun dial: the bottom edge of the window is the horizon, a rail from one side to the
  * other, and over its middle stands the day's arc: a true arc, a segment of a circle, with
  * midnight at its left end, noon at the top and 11:59pm at its right end. A moulded sun rides a low arc over it by day and a moon by night, the part of
- * the day already spent burns orange along the rail, clouds stand by day and stars come
- * out at night. Dragging the sun (or the slider, for keys and screen readers), or pressing
+ * the day already spent burns orange along the rail, and stars come out at night. With WebGL2
+ * the sun, the moon and the arc are drawn by src/lib/sun.js and the sky by src/lib/sky.js. Dragging the sun (or the slider, for keys and screen readers), or pressing
  * anywhere on the rail, sets the page's time of day: the clock in the lede, which lede is
  * shown, and the colours of the whole page from night through dawn, day and dusk.
  * Left alone it follows the visitor's real clock. "Now" returns to it.
@@ -19,8 +19,12 @@ interface Props {
   hint: string;
   /** Names for 6am, noon and 6pm, under the three ticks. */
   hours: string[];
+  /** The weather picker: its name, its close key, and a name for each sky ("live" is the real one). */
+  weather: { title: string; close: string; kinds: Record<string, string> };
 }
-const { label, reset, now, hint, hours } = Astro.props;
+const { label, reset, now, hint, hours, weather } = Astro.props;
+// The weather picker opens by itself while developing; anyone else finds it by tapping the sun three times.
+const dev = import.meta.env.DEV;
 
 // The night sky behind the whole page: the same stars on every build (a fixed seed), spread
 // over the window. Every fifth one twinkles.
@@ -35,23 +39,55 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
 }));
 ---
 
-{/* Behind the page: sun rays that fan out from wherever the sun is, and a sky of stars at night. */}
-<div id="sky-layer" class="sky-layer" aria-hidden="true" hidden>
-  <div class="sky-glow"></div>
-  <div class="sky-rays"></div>
-  <div class="sky-stars">
-    {sky.map((star) => (
-      <i
-        class:list={[star.twinkle && 'sky-twinkle']}
-        style={`left:${star.left}%;top:${star.top}%;width:${star.size}px;height:${star.size}px;animation-delay:${star.delay}s`}
-      />
-    ))}
+{/* Behind the page: sun rays that fan out from wherever the sun is, and a sky of stars at night.
+    The second copy is the horizon's haze, in front of the page (see .sky-haze). */}
+{['sky-layer', 'sky-haze'].map((id) => (
+  <div id={id} class:list={['sky-layer', id]} aria-hidden="true" hidden>
+    <div class="sky-glow"></div>
+    <div class="sky-rays"></div>
+    <div class="sky-stars">
+      {sky.map((star) => (
+        <i
+          class:list={[star.twinkle && 'sky-twinkle']}
+          style={`left:${star.left}%;top:${star.top}%;width:${star.size}px;height:${star.size}px;animation-delay:${star.delay}s`}
+        />
+      ))}
+    </div>
+    <canvas id={`${id}-weather`} class="sky-weather" hidden></canvas>
   </div>
+))}
+
+{/* The weather picker: every sky the dial can show, for checking them and for fun. */}
+<div
+  id="weather-picker"
+  class="weather-picker"
+  popover="manual"
+  role="group"
+  aria-label={weather.title}
+  data-dev={dev ? '' : undefined}
+>
+  {Object.entries(weather.kinds).map(([kind, name]) => (
+    <button type="button" class="key" data-kind={kind} aria-pressed="false">
+      {name}
+    </button>
+  ))}
+  <button type="button" class="key weather-picker-close" data-close aria-label={weather.close}>
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M4 4l8 8M12 4l-8 8"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        fill="none"
+      ></path>
+    </svg>
+  </button>
 </div>
 
 {/* The strip of paper the dial stands on. */}
 <div id="sun-dial-frost" class="sun-dial-frost" aria-hidden="true" hidden></div>
 <div id="sun-dial" class="sun-dial" hidden>
+  <canvas class="sun-dial-gl" aria-hidden="true" hidden></canvas>
   <svg width="0" height="0" class="absolute" aria-hidden="true">
     <defs>
       <radialGradient id="sun-ball" cx="0.36" cy="0.3" r="0.8">
@@ -81,16 +117,6 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
         <stop offset="0.45" stop-color="var(--color-gear-ink)"></stop>
         <stop offset="1" stop-color="var(--color-gear-muted)"></stop>
       </radialGradient>
-      {/* A cloud is a heap of lit spheres over a shaded belly. */}
-      <radialGradient id="cloud-puff" cx="0.36" cy="0.28" r="0.85">
-        <stop offset="0" stop-color="#fff"></stop>
-        <stop offset="0.55" stop-color="var(--color-gear-ink)"></stop>
-        <stop offset="1" stop-color="var(--color-gear-muted)"></stop>
-      </radialGradient>
-      <linearGradient id="cloud-belly" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="var(--color-gear-ink)" stop-opacity="0"></stop>
-        <stop offset="1" stop-color="var(--color-gear-muted)"></stop>
-      </linearGradient>
       <clipPath id="sun-dial-past">
         <rect id="sun-dial-past-rect" x="0" y="0" width="0" height="100"></rect>
       </clipPath>
@@ -124,28 +150,6 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       <i style="left:88%;top:22%"></i>
       <i style="left:95%;top:58%"></i>
     </div>
-    <span class="sun-dial-cloud" style="left:27%;bottom:34%">
-      <svg viewBox="0 0 64 38" aria-hidden="true">
-        <ellipse cx="32" cy="31.500" rx="21" ry="4.500" fill="var(--color-gear-muted)"></ellipse>
-        <circle cx="12" cy="25" r="7" fill="url(#cloud-puff)"></circle>
-        <circle cx="52" cy="24.500" r="8" fill="url(#cloud-puff)"></circle>
-        <circle cx="20" cy="20" r="10.500" fill="url(#cloud-puff)"></circle>
-        <circle cx="43" cy="18.500" r="11" fill="url(#cloud-puff)"></circle>
-        <circle cx="31" cy="14.500" r="13" fill="url(#cloud-puff)"></circle>
-        <ellipse cx="32" cy="29" rx="19" ry="5" fill="url(#cloud-belly)"></ellipse>
-      </svg>
-    </span>
-    <span class="sun-dial-cloud sun-dial-cloud-far" style="left:69%;bottom:52%">
-      <svg viewBox="0 0 64 38" aria-hidden="true">
-        <ellipse cx="32" cy="31.500" rx="21" ry="4.500" fill="var(--color-gear-muted)"></ellipse>
-        <circle cx="12" cy="25" r="7" fill="url(#cloud-puff)"></circle>
-        <circle cx="52" cy="24.500" r="8" fill="url(#cloud-puff)"></circle>
-        <circle cx="20" cy="20" r="10.500" fill="url(#cloud-puff)"></circle>
-        <circle cx="43" cy="18.500" r="11" fill="url(#cloud-puff)"></circle>
-        <circle cx="31" cy="14.500" r="13" fill="url(#cloud-puff)"></circle>
-        <ellipse cx="32" cy="29" rx="19" ry="5" fill="url(#cloud-belly)"></ellipse>
-      </svg>
-    </span>
     <div id="sun-dial-body" class="sun-dial-body">
       <svg class="sun-dial-shape" viewBox="0 0 48 48" aria-hidden="true">
         <g class="sun-dial-sun">
@@ -247,7 +251,8 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
 
 <style is:global>
   .sun-dial,
-  .sun-dial-frost {
+  .sun-dial-frost,
+  .sky-haze {
     /* The arc is a true arc: a segment of a circle, 100 wide and 18 high, centred over the rail.
        --w is its chord; everything along the day is placed between the two --pad margins. */
     --w: min(30rem, 100vw - 5.5rem);
@@ -266,19 +271,12 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     user-select: none;
     view-transition-name: sun-dial;
   }
-  /* Behind the dial the page shows through untouched. --dome is how much paper sits behind the
-     arc, as an ellipse that fades at its edge: 0% is none (the choice here), 100% hides the page. */
+  /* Nothing is painted behind the dial itself: paper and blur there both looked cheap. */
   .sun-dial-frost {
-    --dome: 0%;
     position: fixed;
     inset: auto 0 calc(var(--rail) - 2px);
     z-index: 39;
     height: calc(var(--arc) + var(--ball) / 2 + 1.25rem);
-    background: radial-gradient(
-      ellipse calc(var(--w) * 0.5 + 1.75rem) 100% at 50% 100%,
-      color-mix(in srgb, var(--color-paper) var(--dome), transparent) 74%,
-      transparent 100%
-    );
     pointer-events: none;
   }
   /* Below the hairline the page is covered from edge to edge, so no text shows under it. */
@@ -297,6 +295,43 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     z-index: -1;
     overflow: hidden;
     pointer-events: none;
+  }
+  /* The horizon's haze: the same sky again, in front of the page and behind the dial, seen only in
+     a band that hugs the arc. Text scrolling down fades into the sky before it reaches the sun, the
+     way a far horizon goes pale. It is the sky's own picture, so it has no edge and no colour of
+     its own, and being fixed it is never repainted on scroll. The circle is the arc's own
+     (radius 0.784 of the chord, centre 0.604 of it below the rail). */
+  .sky-haze {
+    /* Solid to just under the arc, then an eased fall-off (cosine stops) over --fade, so the
+       edge can barely be seen and the haze reaches about the sun's height above the arc. */
+    --reach: calc(var(--w) * 0.7844 - var(--ball) * 0.25);
+    --fade: calc(var(--w) * 0.1 + var(--ball) * 0.9);
+    --haze: radial-gradient(
+      circle at 50% calc(100% - var(--rail) + var(--w) * 0.6044),
+      rgb(0 0 0 / 1) calc(var(--reach) + var(--fade) * 0),
+      rgb(0 0 0 / 0.962) calc(var(--reach) + var(--fade) * 0.125),
+      rgb(0 0 0 / 0.854) calc(var(--reach) + var(--fade) * 0.25),
+      rgb(0 0 0 / 0.691) calc(var(--reach) + var(--fade) * 0.375),
+      rgb(0 0 0 / 0.5) calc(var(--reach) + var(--fade) * 0.5),
+      rgb(0 0 0 / 0.309) calc(var(--reach) + var(--fade) * 0.625),
+      rgb(0 0 0 / 0.146) calc(var(--reach) + var(--fade) * 0.75),
+      rgb(0 0 0 / 0.038) calc(var(--reach) + var(--fade) * 0.875),
+      rgb(0 0 0 / 0) calc(var(--reach) + var(--fade) * 1)
+    );
+    z-index: 39;
+    background: var(--color-paper);
+    -webkit-mask-image: var(--haze);
+    mask-image: var(--haze);
+  }
+  /* With WebGL the haze is only as tall as its circle reaches (rail + 0.28 of the chord + 0.65 of
+     the ball), so the browser masks that band each frame instead of the whole window. The sky's
+     picture in it stays the window's size, pinned to the bottom (sky.js sets its height). */
+  :root[data-gl] .sky-haze {
+    top: auto;
+    height: calc(var(--rail) + var(--w) * 0.3 + var(--ball));
+  }
+  :root[data-gl] .sky-haze .sky-weather {
+    top: auto;
   }
   .sky-glow,
   .sky-rays,
@@ -365,6 +400,66 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       opacity: 1;
     }
   }
+  /* The weather outside, painted by src/lib/sky.js into a canvas in each copy of the sky:
+     behind the page, and in the horizon haze so it runs on behind the dial. Grey weather and fog
+     dim the sun's rays; a heatwave strengthens them. */
+  .sky-weather {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  :root:is(
+      [data-weather='overcast'],
+      [data-weather='drizzle'],
+      [data-weather='rain'],
+      [data-weather='snow'],
+      [data-weather='thunder'],
+      [data-weather='storm'],
+      [data-weather='snowstorm'],
+      [data-weather='fog']
+    )
+    .sky-rays {
+    opacity: calc(var(--rays, 0) * 0.3);
+  }
+  /* With WebGL the sky draws its own glow, shafts and stars (src/lib/sky.js). */
+  :root[data-gl] :is(.sky-glow, .sky-rays, .sky-stars) {
+    display: none;
+  }
+  :root[data-weather='heatwave'] .sky-rays {
+    opacity: calc(0.12 + var(--rays, 0) * 1.6);
+  }
+  :root[data-weather='heatwave'] .sky-glow {
+    opacity: calc(0.8 + var(--rays, 0) * 4);
+  }
+  /* The weather picker sits above the dial, a card of keys; the sky shown is the pressed one. */
+  .weather-picker {
+    position: fixed;
+    inset: auto 0 calc(min(30rem, 100vw - 5.5rem) * 0.18 + 5rem + env(safe-area-inset-bottom));
+    z-index: 42;
+    width: min(30rem, 100vw - 2rem);
+    margin: 0 auto;
+    padding: 0.6rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.9rem;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.06),
+      0 12px 32px -12px rgb(0 0 0 / 0.28);
+  }
+  .weather-picker:popover-open {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .weather-picker .key[aria-pressed='true'] {
+    border-color: var(--color-ink);
+    color: var(--color-ink);
+  }
+  .weather-picker-close {
+    margin-inline-start: auto;
+  }
   /* The last block of the page (.dial-clearance) ends above the dial, so nothing sits under it. */
   :root:has(.sun-dial:not([hidden])) .dial-clearance {
     padding-bottom: calc(12rem + env(safe-area-inset-bottom));
@@ -372,6 +467,20 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
   /* Keyboard focus and in-page links stop above the dial, never under it. */
   :root:has(.sun-dial:not([hidden])) {
     scroll-padding-bottom: calc(12rem + env(safe-area-inset-bottom));
+  }
+  /* The dial drawn in WebGL (src/lib/sun.js): taller than the dial so the sun's glow has room.
+     Under it the rail; over it the field, which still takes the drag and shows the time. */
+  .sun-dial-gl {
+    position: absolute;
+    z-index: 1;
+    inset: auto 0 0;
+    width: 100%;
+    height: calc(100% + 9rem);
+    pointer-events: none;
+  }
+  .sun-dial.gl :is(.sun-dial-arcs, .sun-dial-stars),
+  .sun-dial.gl .sun-dial-shape > g {
+    display: none;
   }
   .sun-dial-field {
     position: absolute;
@@ -425,35 +534,6 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
   }
   .sun-dial[data-sky='night'] .sun-dial-stars i {
     opacity: 0.75;
-  }
-  /* Two clouds drift slowly back and forth, each at its own pace. */
-  .sun-dial-cloud {
-    position: absolute;
-    width: 3.75rem;
-    translate: -50% 0;
-    transition: opacity 0.4s ease-out;
-    animation: cloud-drift 46s ease-in-out infinite alternate;
-  }
-  .sun-dial-cloud-far {
-    width: 2.6rem;
-    opacity: 0.85;
-    animation-duration: 64s;
-    animation-direction: alternate-reverse;
-  }
-  @keyframes cloud-drift {
-    from {
-      transform: translateX(-2.75rem);
-    }
-    to {
-      transform: translateX(2.75rem);
-    }
-  }
-  .sun-dial-cloud svg {
-    display: block;
-    width: 100%;
-  }
-  .sun-dial[data-sky='night'] .sun-dial-cloud {
-    opacity: 0;
   }
   /* The sun: where it sits along the horizon is the time, and it climbs the arc toward noon. */
   .sun-dial-body {
@@ -570,7 +650,7 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     color: var(--color-ink);
     text-decoration-color: currentColor;
   }
-  /* The rail: a graphite slab from edge to edge, lit from above like the printer. Press it anywhere. */
+  /* The rail: a graphite slab from edge to edge, lit from above like the intake panel. Press it anywhere. */
   .sun-dial-rail {
     position: absolute;
     inset: auto 0 0;
@@ -630,17 +710,12 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
   }
   @media (max-width: 39.99rem) {
     .sun-dial,
-    .sun-dial-frost {
+    .sun-dial-frost,
+    .sky-haze {
       --ball: 2.75rem;
     }
     .sun-dial-hint {
       display: none;
-    }
-    .sun-dial-cloud {
-      width: 2.75rem;
-    }
-    .sun-dial-cloud-far {
-      width: 1.9rem;
     }
     :root:has(.sun-dial:not([hidden])) .dial-clearance {
       padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
@@ -651,18 +726,17 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
   }
   @media (min-width: 64rem) {
     .sun-dial,
-    .sun-dial-frost {
+    .sun-dial-frost,
+    .sky-haze {
       --ball: 3.25rem;
     }
   }
   @media (prefers-reduced-motion: reduce) {
     .sun-dial-shape,
     .sun-dial-stars i,
-    .sun-dial-cloud,
     .sky-stars i {
       transition: none;
     }
-    .sun-dial-cloud,
     .sun-dial-rays {
       animation: none;
     }
@@ -671,6 +745,13 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     }
   }
 </style>
+
+<script>
+  import { startSky } from '../lib/sky.js';
+  import { startSun } from '../lib/sun.js';
+  startSky();
+  startSun();
+</script>
 
 <script is:inline>
   (() => {
@@ -726,8 +807,88 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       return SKY[0][1];
     };
 
+    // When the sun is up where the visitor is, today. The colours, the sky's light and the sun or
+    // moon were drawn for one fixed day (sunrise 6:45am, noon 1pm, sunset 7:15pm); dayMinute()
+    // stretches the real day onto it, so a Bucharest December goes dark before 5pm and a summer
+    // evening stays light past 8, daylight saving time included. NOAA's approximation, within a
+    // minute or two, on the browser's clock. The sky and the sun read the result from --e.
+    const FIXED = { rise: 405, noon: 780, set: 1155 };
+    const RAD = Math.PI / 180;
+
+    // Until /weather says where the visitor is: mid-latitude, and the longitude their time zone's
+    // standard time is set for, so noon falls about where it should.
+    const sunYear = new Date().getFullYear();
+    const sunStandard = Math.max(
+      new Date(sunYear, 0, 1).getTimezoneOffset(),
+      new Date(sunYear, 6, 1).getTimezoneOffset(),
+    );
+    let sunPlace = [45, (-sunStandard / 60) * 15];
+    let sunCache = null;
+
+    function placeSun(lat, lon) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      sunPlace = [lat, lon];
+      sunCache = null;
+    }
+
+    const sunToday = () => {
+      const d = new Date();
+      const key = `${d.toDateString()}|${sunPlace}`;
+      if (sunCache && sunCache.key === key) return sunCache.times;
+      const [lat, lon] = sunPlace;
+      const n =
+        (Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(d.getFullYear(), 0, 0)) / 864e5;
+      const g = ((2 * Math.PI) / 365) * (n - 0.5);
+      const eq =
+        229.18 *
+        (0.000075 +
+          0.001868 * Math.cos(g) -
+          0.032077 * Math.sin(g) -
+          0.014615 * Math.cos(2 * g) -
+          0.040849 * Math.sin(2 * g));
+      const decl =
+        0.006918 -
+        0.399912 * Math.cos(g) +
+        0.070257 * Math.sin(g) -
+        0.006758 * Math.cos(2 * g) +
+        0.000907 * Math.sin(2 * g) -
+        0.002697 * Math.cos(3 * g) +
+        0.00148 * Math.sin(3 * g);
+      const cosH =
+        Math.cos(90.833 * RAD) / (Math.cos(lat * RAD) * Math.cos(decl)) -
+        Math.tan(lat * RAD) * Math.tan(decl);
+      const local = -d.getTimezoneOffset();
+      const noon = 720 - 4 * lon - eq + local;
+      let times = FIXED;
+      // Polar day and night have no sunrise; they keep the fixed day.
+      if (Math.abs(cosH) <= 1) {
+        const h = Math.acos(cosH) / RAD;
+        const rise = noon - 4 * h;
+        const set = noon + 4 * h;
+        if (rise > 0 && set < 1440) times = { rise, noon, set };
+      }
+      sunCache = { key, times };
+      return times;
+    };
+
+    // The minute of the fixed day that looks like minute m of today here.
+    function dayMinute(m) {
+      const { rise, noon, set } = sunToday();
+      const span = (a, b, x, y) => x + ((m - a) / (b - a)) * (y - x);
+      if (m < rise) return span(0, rise, 0, FIXED.rise);
+      if (m < noon) return span(rise, noon, FIXED.rise, FIXED.noon);
+      if (m < set) return span(noon, set, FIXED.noon, FIXED.set);
+      return span(set, 1440, FIXED.set, 1440);
+    }
+
+    // How high the sun is, from -1 to 1: 0 at sunrise and sunset, 1 at noon.
+    function sunHeight(m) {
+      return Math.sin((Math.PI * (dayMinute(m) - FIXED.rise)) / (FIXED.set - FIXED.rise));
+    }
+
+    // The colours are drawn for a fixed day; dayMinute() fits today's sunrise and sunset to it.
     const paint = (m) => {
-      const raw = sky(m);
+      const raw = sky(dayMinute(m));
       // Ink flips where black and white text are equally readable on the ground.
       const light = lum(raw) > 0.18;
       const ink = light ? [26, 26, 24] : [236, 235, 230];
@@ -757,9 +918,9 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       const h = Math.floor(m / 60);
       return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`;
     };
-    // One lede per hour: the key is the hour, two digits.
-    const part = (h) => String(h).padStart(2, '0');
-    // The lede is three nodes: the words before the time, the time, and the rest.
+    // The lede is three nodes: the words before the time, when and where ("12:22pm on Sunday in
+    // Bucharest"), and the rest. Which lede it is depends on today's day and the hour on the dial
+    // (index.astro builds the table).
     // Within one hour only the time changes. Across hours the rest is
     // reprinted: a short band of scrambled letters runs through it, new text behind
     // it and old text ahead, the way a receipt printer overwrites a line.
@@ -796,18 +957,93 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       el.style.cssText = `height:${to}px;overflow:clip;transition:height 500ms ease`;
       settle = setTimeout(() => (el.style.cssText = ''), 520);
     };
+    // The town, from the visitor's IP address (functions/weather.js) or, once they have given the
+    // browser leave, from where they are exactly. Pressing it asks for that leave.
+    let place = null;
+    let at = null;
+    try {
+      place = sessionStorage.getItem('sun-dial-place');
+      at = JSON.parse(sessionStorage.getItem('sun-dial-at'));
+    } catch {}
+    let told = place !== null;
+    // Where the sun is reckoned from (functions/weather.js): the same rough place as the town.
+    try {
+      const sun = JSON.parse(sessionStorage.getItem('sun-dial-sun'));
+      if (sun) placeSun(sun[0], sun[1]);
+    } catch {}
+    let table = null;
+    let time = null;
+    let where = null;
+    let whenShown = null;
+    // The weather outside, from /weather: "9:00pm and 1°C on a rainy Sunday in Bucharest". The
+    // temperature shows only while the dial draws the real sky, not one picked from the picker.
+    let outside = null;
+    try {
+      outside = JSON.parse(sessionStorage.getItem('sun-dial-outside'));
+    } catch {}
+    const fahrenheit = /-(US|LR|MM)\b/i.test(navigator.language);
+    const degrees = (c) =>
+      `${Math.round(fahrenheit ? (c * 9) / 5 + 32 : c)}°${fahrenheit ? 'F' : 'C'}`.replace('-', '\u2212');
+    let temp = null;
+    const when = () => {
+      const day = new Intl.DateTimeFormat(root.lang || 'en', { weekday: 'long' }).format(new Date());
+      const kind = root.dataset.weather;
+      const sky = kind && table.when.sky[kind];
+      const real = Boolean(outside && kind === outside.sky && Number.isFinite(outside.temp));
+      let words = sky ? table.when.weather : table.when.words;
+      if (!real) words = words.replace(/\s*\S+\s*\{temp\}/, '');
+      // Until /weather answers, no town: "12:22pm on Sunday".
+      if (!told) words = words.replace(/\s*\S+\s*\{place\}/, '');
+      const signature = `${words}|${day}|${place}|${sky}|${real && outside.temp}`;
+      if (signature === whenShown) return;
+      whenShown = signature;
+      const nodes = words.split(/(\{time\}|\{temp\}|\{sky\}|\{day\}|\{place\})/).map((piece) => {
+        if (piece === '{time}') return time;
+        if (piece === '{temp}') {
+          temp ??= Object.assign(document.createElement('span'), { className: 'lede-time' });
+          temp.textContent = degrees(outside.temp);
+          return temp;
+        }
+        if (piece === '{sky}') return sky;
+        if (piece === '{day}') return day;
+        if (piece !== '{place}') return piece;
+        where.textContent = place || table.when.nowhere;
+        if (where.role) where.ariaLabel = `${where.textContent}. ${table.when.ask}`;
+        return where;
+      });
+      slots[1].replaceChildren(...nodes);
+    };
     const lede = (m) => {
       const el = document.getElementById('lede');
       if (!el || !el.dataset.ledes) return;
       if (!slots) {
+        table = JSON.parse(el.dataset.ledes);
         slots = [document.createTextNode(''), document.createElement('span'), document.createElement('span')];
-        slots[1].className = 'lede-time';
+        time = document.createElement('span');
+        time.className = 'lede-time';
+        // A span acting as a button, not a <button>: a button is a box, and the line could break
+        // between it and the comma after it.
+        // A browser that cannot share a location gets the town as plain words.
+        where = document.createElement('span');
+        if (navigator.geolocation) {
+          where.role = 'button';
+          where.tabIndex = 0;
+          where.className = 'lede-place';
+          where.title = table.when.ask;
+          where.addEventListener('click', locate);
+          where.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            locate();
+          });
+        }
         el.replaceChildren(...slots);
       }
-      const key = part(Math.floor(m / 60));
-      const [before, after = ''] = JSON.parse(el.dataset.ledes)[key].split('{time}');
+      const key = table.days[new Date().getDay()][Math.floor(m / 60)];
+      const [before, after = ''] = table.text[key].split('{time}');
       slots[0].data = before;
-      slots[1].textContent = clock(m);
+      time.textContent = clock(m);
+      when();
       if (key === shown) return;
       if (shown === null || still.matches) slots[2].textContent = after;
       else {
@@ -845,13 +1081,14 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       const t = m / 1440;
       const R = 78.444;
       dial.style.setProperty('--t', t.toFixed(4));
+      dial.style.setProperty('--e', sunHeight(m).toFixed(4));
       dial.style.setProperty('--h', ((Math.sqrt(R * R - (100 * t - 50) ** 2) - (R - 18)) / 18).toFixed(4));
       past.setAttribute('width', (t * 100).toFixed(2));
       range.value = m;
       range.setAttribute('aria-valuetext', clock(m));
       out.textContent = clock(m);
       // The clock in the lede runs with the dial, so the page tells one time.
-      if (slots) slots[1].textContent = clock(m);
+      if (time) time.textContent = clock(m);
       // The moon and the stars come out when the page itself turns dark, not at a fixed hour.
       const light = paint(m);
       dial.dataset.sky = root.dataset.sky = light ? 'day' : 'night';
@@ -946,7 +1183,130 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
 
     dial.hidden = false;
     document.getElementById('sky-layer').hidden = false;
+    document.getElementById('sky-haze').hidden = false;
     document.getElementById('sun-dial-frost').hidden = false;
+    // The weather where the visitor is (functions/weather.js). ?weather=rain, or any other kind,
+    // shows that one instead, which is how the kinds are checked without waiting for them.
+    const kinds = [
+      'clear',
+      'cloudy',
+      'overcast',
+      'fog',
+      'drizzle',
+      'rain',
+      'thunder',
+      'storm',
+      'snow',
+      'snowstorm',
+      'heatwave',
+    ];
+    const weather = (kind) => {
+      if (kinds.includes(kind)) dial.dataset.weather = root.dataset.weather = kind;
+      if (slots) when();
+    };
+    let asked = new URLSearchParams(location.search).get('weather');
+    if (!kinds.includes(asked)) asked = null;
+    const live = () =>
+      fetch(at ? `/weather?lat=${at[0]}&lon=${at[1]}` : '/weather')
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => {
+          told = true;
+          if (data && kinds.includes(data.sky)) {
+            outside = { sky: data.sky, temp: data.temp };
+            try {
+              sessionStorage.setItem('sun-dial-outside', JSON.stringify(outside));
+            } catch {}
+          }
+          if (!asked) weather(data && data.sky);
+          if (data && Number.isFinite(data.lat) && Number.isFinite(data.lon)) {
+            placeSun(data.lat, data.lon);
+            try {
+              sessionStorage.setItem('sun-dial-sun', JSON.stringify([data.lat, data.lon]));
+            } catch {}
+            if (showing !== null && !travelling) draw(showing);
+          }
+          if (data && data.place) {
+            place = data.place;
+            try {
+              sessionStorage.setItem('sun-dial-place', place);
+            } catch {}
+          }
+          if (slots) when();
+        })
+        .catch(() => {
+          told = true;
+          if (slots) when();
+        });
+    if (asked) weather(asked);
+    live();
+    // Rounded to about 1 km before it leaves the browser.
+    function locate() {
+      where.setAttribute('aria-busy', 'true');
+      where.removeAttribute('data-refused');
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          at = [position.coords.latitude, position.coords.longitude].map((v) => v.toFixed(2));
+          try {
+            sessionStorage.setItem('sun-dial-at', JSON.stringify(at));
+          } catch {}
+          live().then(() => where.removeAttribute('aria-busy'));
+        },
+        // Refused or timed out: the town shakes its head, and the browser's own setting decides.
+        () => {
+          where.removeAttribute('aria-busy');
+          where.setAttribute('data-refused', '');
+        },
+        { maximumAge: 600000, timeout: 15000 },
+      );
+    }
+
+    // The weather picker. Picking a sky puts it in the address (?weather=), so it can be shared
+    // and survives a reload; "Where you are" takes it out and asks for the real weather again.
+    const picker = document.getElementById('weather-picker');
+    const keys = picker.querySelectorAll('[data-kind]');
+    const mark = (kind) => {
+      for (const key of keys) key.setAttribute('aria-pressed', String(key.dataset.kind === kind));
+    };
+    mark(kinds.includes(asked) ? asked : 'live');
+    picker.addEventListener('click', (e) => {
+      const key = e.target.closest('button');
+      if (!key) return;
+      if (key.hasAttribute('data-close')) return picker.hidePopover();
+      const kind = key.dataset.kind;
+      const url = new URL(location.href);
+      asked = kind === 'live' ? null : kind;
+      if (kind === 'live') {
+        url.searchParams.delete('weather');
+        delete dial.dataset.weather;
+        delete root.dataset.weather;
+        live();
+      } else {
+        url.searchParams.set('weather', kind);
+        weather(kind);
+      }
+      history.replaceState(history.state, '', url);
+      mark(kind);
+    });
+    picker.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') picker.hidePopover();
+    });
+    if (picker.hasAttribute('data-dev')) picker.showPopover();
+    // Three taps on the sun, each within half a second of the last, open it (or close it).
+    let taps = 0;
+    let lastTap = 0;
+    let downAt = null;
+    body.addEventListener('pointerdown', (e) => {
+      downAt = [e.clientX, e.clientY];
+    });
+    body.addEventListener('pointerup', (e) => {
+      if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return (taps = 0);
+      const now = performance.now();
+      taps = now - lastTap < 500 ? taps + 1 : 1;
+      lastTap = now;
+      if (taps < 3) return;
+      taps = 0;
+      picker.togglePopover();
+    });
     // Every time the site is opened, the day runs from 7am to now (from midnight, before 7am):
     // the page opens at the starting hour, waits half a second, then the sun, the colours and
     // the clock in the lede move together. Touching the dial stops it. Moving from one page of
@@ -968,7 +1328,7 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     // The lede is further down the page than this script; fill it once it exists.
     document.addEventListener('DOMContentLoaded', () => {
       lede(minutes());
-      if (opening && slots) slots[1].textContent = clock(showing);
+      if (opening && time) time.textContent = clock(showing);
     });
     // After the first paint, colour changes ease (global.css: .sky-moves).
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('sky-moves')));

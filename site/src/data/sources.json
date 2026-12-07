@@ -1,41 +1,29 @@
 {
-  "_note": "What the standup skill reads, and what each source gives. kind: commits | tokens. Source: the collectors in the plugin's standup.py.",
-  "sources": [
-    {
-      "name": "git",
-      "kind": "commits"
-    },
-    {
-      "name": "Claude Code",
-      "kind": "tokens"
-    },
-    {
-      "name": "Codex",
-      "kind": "tokens"
-    },
-    {
-      "name": "Grok",
-      "kind": "tokens"
-    },
-    {
-      "name": "Gemini CLI",
-      "kind": "tokens"
-    },
-    {
-      "name": "opencode",
-      "kind": "tokens"
-    },
-    {
-      "name": "Cowork",
-      "kind": "tokens"
-    },
-    {
-      "name": "Cursor",
-      "kind": "tokens"
-    },
-    {
-      "name": "Antigravity",
-      "kind": "tokens"
-    }
+  "_note": "What the homepage says Standup works with. agents: what the plugin reads (git, and each agent's session files, src: the collectors in plugin/skills/standup/standup.py). apps: agent apps whose worktrees it follows back to the real repository (WORKTREE_ROOTS_DEFAULT there). anywhere: editors and terminals the agents run in; nothing is read from these, the agents write the same files wherever they run. icon: a key in src/components/AgentIcon.astro.",
+  "agents": [
+    { "name": "git", "icon": "git" },
+    { "name": "Claude Code", "icon": "claude" },
+    { "name": "Codex", "icon": "codex" },
+    { "name": "Grok", "icon": "grok" },
+    { "name": "Gemini CLI", "icon": "gemini" },
+    { "name": "opencode", "icon": "opencode" },
+    { "name": "Cowork", "icon": "cowork" },
+    { "name": "Cursor", "icon": "cursor" },
+    { "name": "Antigravity", "icon": "antigravity" }
+  ],
+  "apps": [
+    { "name": "T3 Code", "icon": "t3" },
+    { "name": "Conductor", "icon": "conductor" },
+    { "name": "Superconductor", "icon": "superconductor" }
+  ],
+  "anywhere": [
+    { "name": "VS Code", "icon": "vscode" },
+    { "name": "JetBrains", "icon": "jetbrains" },
+    { "name": "Zed", "icon": "zed" },
+    { "name": "Ghostty", "icon": "ghostty" },
+    { "name": "iTerm2", "icon": "iterm2" },
+    { "name": "Warp", "icon": "warp" },
+    { "name": "tmux", "icon": "tmux" },
+    { "name": "cmux", "icon": "cmux" }
   ]
 }

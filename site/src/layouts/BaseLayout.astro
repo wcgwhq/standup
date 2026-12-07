@@ -209,6 +209,24 @@ const fullGraph: GraphNode[] = [
       now={ui.dialNow}
       hint={ui.dialHint}
       hours={[ui.dialDawn, ui.dialNoon, ui.dialDusk]}
+      weather={{
+        title: ui.weatherTitle,
+        close: ui.weatherClose,
+        kinds: {
+          live: ui.weatherLive,
+          clear: ui.weatherClear,
+          cloudy: ui.weatherCloudy,
+          overcast: ui.weatherOvercast,
+          fog: ui.weatherFog,
+          drizzle: ui.weatherDrizzle,
+          rain: ui.weatherRain,
+          thunder: ui.weatherThunder,
+          storm: ui.weatherStorm,
+          snow: ui.weatherSnow,
+          snowstorm: ui.weatherSnowstorm,
+          heatwave: ui.weatherHeatwave,
+        },
+      }}
     />
     <slot />
     {gtmId && (
