@@ -20,7 +20,7 @@ Asked what Standup can do (or `help`) → five lines at most: the periods, their
 
 ## How to run
 
-Have the Standup MCP tool `standup_report`? Use it, not the scripts: `period` `day` (`week` for `week.md`), `args` the same flags, always with `--unit <name>`, or `--path` and the current folder when no unit fits. It reads the same data, and apps that show its report view draw it as cards. Its `settings` holds `style` (their `style.md`: follow it), `voice` (their default) and `own_voices`.
+Have the Standup MCP tool `standup_report`? Use it, not the scripts: `period` `day` (`week` for `week.md`), `args` the same flags, always with `--unit <name>`, or `--path` and the current folder when no unit fits. It reads the same data, and apps that show its report view draw it as cards. Its `settings` holds `style_base`, `style`, `setup`, `voice` (their default) and `own_voices`.
 
 No tool: run the script. `${CLAUDE_SKILL_DIR}` is this folder. Prefer `--json`.
 
@@ -44,9 +44,11 @@ Resolve weekdays to `YYYY-MM-DD`, then confirm with `date` (macOS `date -j -f "%
 
 `--check` when unset; `--init` only if the user agrees (never overwrites).
 
+`settings.setup.done` false (no tool: no `setup_done` in `config.json`) → after this first update, ask once, four questions: where they post it (Slack, Teams, Google Chat, Email, WhatsApp, Discord, plain text), who reads it (team, boss, just them), their voice, which of this report's projects are personal. Ask with your question tool when you have one. Save the answers with `standup_setup` (no tool: `standup.py --setup '<json>'`, same keys). Where the `note` says the app shows the report view, the cards ask instead: don't.
+
 ## Write the update
 
-From commits + `worked_on` + `activity`: projects first, a few work items under each (not one bullet per commit). Own words only—never paste asks/replies. Uncommitted/`activity` work = in progress, not shipped. A commit's `agent` made it with you (`by_agent`: alone); `agent_prs` are pull requests agents opened elsewhere (cloud, a server): their work too. Personal/`group` stay in their sections. Token headline: output + fresh input, grand total mostly cache reads; name only `contributed`; sources in `estimated` are estimates. Cost ≈ list prices as of `prices_as_of`; call out `unpriced`. Follow `style.md` if it exists, else `style.example.md` (Slack markup → `style.slack-markup.example.md`).
+From commits + `worked_on` + `activity`: projects first, a few work items under each (not one bullet per commit). Own words only—never paste asks/replies. Uncommitted/`activity` work = in progress, not shipped. A commit's `agent` made it with you (`by_agent`: alone); `agent_prs` are pull requests agents opened elsewhere (cloud, a server): their work too. Personal/`group` stay in their sections. Token headline: output + fresh input, grand total mostly cache reads; name only `contributed`; sources in `estimated` are estimates. Cost ≈ list prices as of `prices_as_of`; call out `unpriced`. Follow `style.example.md` (`settings.style_base`) and the user's `style.md` (`settings.style`) on top of it; where they differ, `style.md` wins (Slack markup → `style.slack-markup.example.md`). `setup.audience` team or boss → no token or cost numbers; me → numbers welcome.
 
 ## Voices and feedback
 
@@ -54,7 +56,7 @@ Voices in `voices/` (or `~/.claude/standup/voices/`) change wording only when na
 
 ## After
 
-If the report's `note` says the app shows the report view, call `standup_report` once more with the same `period` and `args` and `update` set to what you wrote, by voice (`{"plain": "…"}`). It reuses the report, so nothing is read again, and the cards show the update.
+Before showing the update, call `standup_report` once more with the same `period` and `args` and `update` set to what you wrote, by voice (`{"plain": "…"}`). It reuses the report, so nothing is read again. It checks the text against the style: fix what it lists and call again. Where the app shows the report view, the cards then show the update. No tool: pipe the update to `standup.py --lint` with the report's `--since`/`--until`; it prints what to fix.
 
 Numbers the update leaves out on purpose (a `style.md` rule): when the `note` says the app shows the report view, say nothing about them, not even that the cards show them. Elsewhere, at most one plain sentence, like `Left out of the update: 14 commits and about $301 of agent work at list prices.` Never cache reads, fresh input or call counts there.
 

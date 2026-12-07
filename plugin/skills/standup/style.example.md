@@ -1,10 +1,9 @@
-# Standup style (example)
+# Standup style (built in)
 
-Copy to `~/.claude/standup/style.md` and edit. This one produces updates that
-paste cleanly into any chat app: Slack, Teams, Google Chat, WhatsApp, Discord or an email.
-
-Read by the standup skill before writing a report. Overrides their generic
-formatting guidance.
+The style every update follows: updates that paste cleanly into any chat app, Slack,
+Teams, Google Chat, WhatsApp, Discord or an email. It always applies. Your own
+`~/.claude/standup/style.md` holds only what you change or add, and wins where the two
+differ, so this file can improve without your copy going stale.
 
 **Format** — projects first, then one line per piece of work under each:
 
@@ -81,5 +80,6 @@ reads markup differently (Slack shows `*stars*` unless a setting is on, Discord 
 
 ## Learned from feedback
 
-The skill adds a line here each time you correct an update in a way that should
-stick, and rewrites or deletes it when you change your mind. Edit it freely.
+Your corrections go in your own `style.md`, under this same heading: the skill adds a
+dated line each time you correct an update in a way that should stick, and rewrites or
+deletes it when you change your mind.
