@@ -10,7 +10,7 @@
 //
 // launchChrome({ webgl: true }) draws WebGL on the GPU, or in software where there is none (CI).
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -24,7 +24,15 @@ const BROWSERS = [
 export async function launchChrome({ webgl = false } = {}) {
   const binary = BROWSERS.find((candidate) => spawnSync(candidate, ['--version']).status === 0);
   if (!binary) return null;
-  const profile = mkdtempSync(path.join(tmpdir(), 'chrome-'));
+  // Each run gets its own profile folder and removes it. A run that was killed outright cannot, so
+  // every launch also removes this script's folders older than a day: no run lasts that long.
+  for (const name of readdirSync(tmpdir()).filter((n) => n.startsWith('standup-chrome-'))) {
+    const old = path.join(tmpdir(), name);
+    try {
+      if (Date.now() - statSync(old).mtimeMs > 86_400_000) rmSync(old, { recursive: true, force: true });
+    } catch {}
+  }
+  const profile = mkdtempSync(path.join(tmpdir(), 'standup-chrome-'));
   const browser = spawn(
     binary,
     [
@@ -39,10 +47,24 @@ export async function launchChrome({ webgl = false } = {}) {
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] },
   );
-  const stop = () => {
-    browser.kill();
-    rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  // Chrome keeps writing its profile while it shuts down: wait for it to exit (5 s at most)
+  // before removing the folder, and never fail a run over a leftover temporary folder.
+  const stop = async () => {
+    if (browser.exitCode === null && browser.signalCode === null) {
+      const exited = new Promise((resolve) => browser.once('exit', resolve));
+      browser.kill();
+      await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5000))]);
+    }
+    try {
+      rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+    } catch {}
   };
+  // Chrome must not outlive this script: a headless Chrome left running holds the app open on a
+  // Mac, so opening Chrome only switches to it and no window appears. Ctrl-C or a kill stops it
+  // and removes its folder; on any other exit it is at least stopped.
+  process.once('exit', () => browser.kill());
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+    process.once(signal, () => stop().then(() => process.exit(130)));
 
   // Chrome prints the address of its DevTools socket on stderr once it is up.
   const address = await new Promise((resolve, reject) => {
@@ -140,7 +162,7 @@ export async function launchChrome({ webgl = false } = {}) {
     },
     async close() {
       socket.close();
-      stop();
+      await stop();
     },
   };
 }
