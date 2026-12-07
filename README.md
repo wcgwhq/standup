@@ -15,7 +15,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1f6feb" alt="MIT licence"></a>
   <img src="https://img.shields.io/badge/python-3.9%2B-1f6feb" alt="Python 3.9 or later">
   <img src="https://img.shields.io/badge/packages-none-1f6feb" alt="No packages to install">
-  <img src="https://img.shields.io/badge/network-none-1f6feb" alt="Opens no network connection">
+  <img src="https://img.shields.io/badge/network-off_by_default-1f6feb" alt="Opens no network connection unless you turn on GitHub">
 </p>
 
 <p align="center">
@@ -112,17 +112,18 @@ What shipped comes from git, whoever wrote it, you or an agent. What you worked 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/sources-dark.png">
-    <img src="docs/readme/sources-light.png" width="520" alt="git: every commit. Claude Code, Codex, Grok, Gemini CLI, opencode and Cowork: tokens and cost. Cursor and Antigravity: sessions counted.">
+    <img src="docs/readme/sources-light.png" width="520" alt="git: every commit. Claude Code, Codex, Grok, Gemini CLI, opencode, Cowork, Cursor and Antigravity: tokens and cost.">
   </picture>
 </p>
 
 - **Work, consulting and side projects stay apart.** Point it at the folder that holds all your repos, name your groups, and each gets its own commits and its own cost.
-- **Worktrees are followed home.** A session that Superconductor or Conductor ran in a separate worktree is counted under its real repo.
-- **Cost is an estimate.** Anthropic models are priced out of the box at API list prices. Other models are counted and marked unpriced until you add their rates. On a subscription you pay none of it per token.
+- **Agents that work elsewhere count.** A commit Claude, Cursor, Codex, Copilot, Jules or Devin made on its own counts in your repos. Turn on GitHub and the pull requests agents opened for you in the cloud or on a server are listed too.
+- **Worktrees are followed home.** A session that T3 Code, Superconductor, Conductor or any other tool ran in a separate worktree is counted under its real repo.
+- **Cost is an estimate.** Models from Anthropic, OpenAI, Google, xAI and Cursor are priced out of the box at API list prices. Any other model is counted and marked unpriced until you add its rates. Cursor's editor chats keep no token counts, so their output is estimated from the text. On a subscription you pay none of it per token.
 
 ## What leaves your machine
 
-The scripts open no network connection. The report they print goes to your agent, so it reaches your model provider like anything else in the conversation: folder paths, commit subjects, the names of changed files and short excerpts of what you asked your agents and what they answered.
+The scripts open no network connection, unless you set `"github": true` in `config.json`: then they run your own `gh` once per report to list the pull requests that involve you, sending GitHub only the report's first day. The report they print goes to your agent, so it reaches your model provider like anything else in the conversation: folder paths, commit subjects, the names of changed files and short excerpts of what you asked your agents and what they answered.
 
 ## More
 

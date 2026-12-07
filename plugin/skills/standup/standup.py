@@ -20,6 +20,8 @@ as such — never quote it as billed cost.
 from __future__ import annotations
 
 import argparse
+import bisect
+import collections
 import datetime as dt
 import glob
 import json
@@ -30,37 +32,51 @@ import re
 import sqlite3
 import subprocess
 import sys
+import tempfile
 
 HOME = os.path.expanduser("~")
 # Claude Code's own folder; CLAUDE_CONFIG_DIR moves it.
 CLAUDE_DIR = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude")
 PROJECTS_DIR = os.path.join(CLAUDE_DIR, "projects")
 CODEX_DIR = os.path.join(HOME, ".codex")
-# Grok CLI (xAI). Per-turn token usage is in one rolling log keyed by session id;
-# each session's cwd/branch/model come from its summary.json.
+# Grok CLI (xAI): a folder per session, with its messages and per-turn tokens.
 GROK_DIR = os.path.join(HOME, ".grok")
 GROK_SESSIONS_DIR = os.path.join(GROK_DIR, "sessions")
-GROK_LOG = os.path.join(GROK_DIR, "logs", "unified.jsonl")
-# Agents read by collect_other_agents(). Token counts where the agent records
-# them (Gemini CLI, opencode); session counts where it does not (Cursor,
-# Antigravity).
+# Agents read by read_other_agents(), with tokens: real ones where the agent
+# records them, estimated from text length where it does not (Cursor's editor).
 GEMINI_DIR = os.path.join(HOME, ".gemini")
 OPENCODE_DB = os.path.join(HOME, ".local", "share", "opencode", "opencode.db")
 CURSOR_DB = os.path.join(HOME, "Library", "Application Support", "Cursor", "User",
                          "globalStorage", "state.vscdb")
 CURSOR_DB_LINUX = os.path.join(HOME, ".config", "Cursor", "User", "globalStorage", "state.vscdb")
-ANTIGRAVITY_DB = os.path.join(GEMINI_DIR, "antigravity", "conversation_summaries.db")
-OTHER_AGENTS = ("gemini", "opencode", "cursor", "antigravity")
-# Agent orchestrators (Superconductor, Conductor, T3 Code) check worktrees out OUTSIDE the
-# repo tree, so Claude/Codex/Grok run there record an external cwd shaped like
-# <root>/<repo>/<slug>[/subdir]. normalize_cwd() maps those back to the real repo,
-# so worktree-based agent work is attributed to the repo it belongs to. Extend via
+# Agent orchestrators (T3 Code, Superconductor and super.engineering, Conductor)
+# check worktrees out OUTSIDE the repo tree, so Claude/Codex/Grok run there record an
+# external cwd shaped like <root>/<repo>/<slug>[/subdir]. normalize_cwd() maps those
+# back to the real repo, so worktree-based agent work is attributed to the repo it
+# belongs to. A worktree from any other tool is found by its .git file while it
+# still exists; these roots also catch the ones already deleted. Extend via
 # config.json {"worktree_roots": [...], "oneshot_roots": [...]}.
 WORKTREE_ROOTS_DEFAULT = [
-    os.path.join(HOME, ".superconductor", "worktrees"),   # Superconductor
-    os.path.join(HOME, "conductor", "workspaces"),        # Conductor.app
     os.path.join(HOME, ".t3", "worktrees"),               # T3 Code
+    os.path.join(HOME, ".superconductor", "worktrees"),   # Superconductor, super.engineering
+    os.path.join(HOME, "conductor", "workspaces"),        # Conductor.app
+    os.path.join(HOME, ".codex", "worktrees"),            # Codex app
+    os.path.join(HOME, ".cursor", "worktrees"),           # Cursor agents
+    os.path.join(HOME, ".windsurf", "worktrees"),         # Windsurf
+    os.path.join(HOME, ".claude-squad", "worktrees"),     # Claude Squad
+    os.path.join(HOME, ".superset", "worktrees"),         # Superset
+    os.path.join(HOME, "emdash", "worktrees"),            # Emdash
+    os.path.join(HOME, "emdash-worktrees"),
+    os.path.join(HOME, ".local", "share", "uzi", "worktrees"),  # uzi
+    os.path.join(HOME, ".mux", "src"),                    # Mux
+    os.path.join(HOME, "jean"),                           # Jean
+    os.path.join(tempfile.gettempdir(), "vibe-kanban", "worktrees"),  # Vibe Kanban (macOS)
+    "/var/tmp/vibe-kanban/worktrees",                     # Vibe Kanban (Linux)
 ]
+# Tools that keep worktrees inside or beside the repo (Claude Code's .claude/worktrees,
+# Gemini's .gemini/worktrees, Hermes and Agent Deck's .worktrees, Crystal's worktrees/)
+# need no root: the path already starts with the repo. Nimbalyst's sibling
+# <project>_worktrees/<name> is mapped back to <project> in normalize_cwd().
 # Throwaway runs that aren't a repo checkout; attributed to the dev root.
 ONESHOT_ROOTS_DEFAULT = [
     os.path.join(HOME, ".superconductor", "one-shot"),    # /<name>/... (no repo)
@@ -77,6 +93,36 @@ COWORK_ROOTS = (
 SKILL_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_DIR = os.path.join(CLAUDE_DIR, "standup")
 
+# How an agent signs work it did away from this machine's session logs (cloud
+# agents, bots, another computer). "authors": text in a commit's author or
+# Co-authored-by line ("Name <email>"). "branches": the branch prefix its pull
+# requests use. "logins": its GitHub account. Add your own in config.json
+# {"agents": {"Hermes": {"authors": ["hermes@my.vps"], "branches": ["hermes/"]}}}.
+AGENT_IDS_DEFAULT = {
+    "Claude": {"authors": ["noreply@anthropic.com"], "branches": ["claude/"],
+               "logins": ["claude"]},
+    "Cursor": {"authors": ["cursoragent@cursor.com"], "branches": ["cursor/"],
+               "logins": ["cursor"]},
+    "Codex": {"authors": ["codex@openai.com"], "branches": ["codex/"],
+              "logins": ["chatgpt-codex-connector"]},
+    "Copilot": {"authors": ["Copilot@users.noreply.github.com", "copilot-swe-agent"],
+                "branches": ["copilot/"], "logins": ["Copilot", "copilot-swe-agent"]},
+    "Jules": {"authors": ["google-labs-jules"], "branches": [],
+              "logins": ["google-labs-jules"]},
+    "Devin": {"authors": ["devin-ai-integration"], "branches": ["devin/"],
+              "logins": ["devin-ai-integration"]},
+}
+AGENT_IDS = dict(AGENT_IDS_DEFAULT)  # resolve_unit() adds config.json "agents"
+
+
+def agent_named(text: str) -> str | None:
+    """The agent whose author text appears in `text` ("Name <email>"), if any."""
+    low = (text or "").lower()
+    for name, ids in AGENT_IDS.items():
+        if any(a.lower() in low for a in ids.get("authors") or []):
+            return name
+    return None
+
 # Where real repos live, so an orchestrator worktree <repo> can be resolved to a
 # real checkout AND so an aggregate can auto-discover repos (incl. brand-new ones).
 # Default: whichever common code folders exist. Set it explicitly in config.json
@@ -91,17 +137,22 @@ DEV_ROOTS_DEFAULT = ([p for p in (os.path.join(HOME, n) for n in _DEV_ROOT_CANDI
 # None by default; list them in config.json's "personal".
 PERSONAL_DEFAULT: list = []
 
-# USD per 1M tokens: Anthropic's API list prices, read on PRICES_AS_OF. Cache
-# writes bill at 1.25x input (5 minutes) and 2x input (1 hour); cache reads at
-# 0.1x input unless the model lists its own rate. One row per MODEL, because
+# USD per 1M tokens: each vendor's API list price, standard tier, read on
+# PRICES_AS_OF from the vendor's own pricing page. One row per MODEL, because
 # prices differ inside a family (Opus 5.5 is $4 in, Opus 5 is $5).
 #
+# Anthropic: cache writes bill at 1.25x input (5 minutes) and 2x (1 hour);
+# cache reads at 0.1x unless the model lists its own rate.
+# Google, OpenAI, xAI and Cursor charge nothing extra to write the cache.
+# Long-prompt surcharges (Gemini 3.1 Pro and Grok 4.7 above 200k tokens, GPT
+# above 272k, Haiku 5.5 above 100k) are left out: the agents' logs do not say
+# how long each prompt was, so those rows can run low.
+#
 # A model with no row here is UNPRICED: its tokens are counted and its cost is
-# left out and said so. That covers every non-Anthropic model (Codex, Grok,
-# Gemini, opencode's providers) until the user adds a row to pricing.json, e.g.
-# {"gpt": {"input": 1.25, "output": 10, "read": 0.125}}. A pricing.json key
+# left out and said so, until the user adds a row to pricing.json, e.g.
+# {"kimi": {"input": 0.6, "output": 3, "read": 0.1}}. A pricing.json key
 # prices every model id that starts with it.
-PRICES_AS_OF = "2026-11-03"
+PRICES_AS_OF = "2026-12-06"
 
 
 def _claude(inp: float, out: float, read: float | None = None) -> dict:
@@ -109,9 +160,14 @@ def _claude(inp: float, out: float, read: float | None = None) -> dict:
             "read": inp * 0.1 if read is None else read}
 
 
+def _rate(inp: float, out: float, read: float) -> dict:
+    return {"input": inp, "output": out, "cw5m": inp, "cw1h": inp, "read": read}
+
+
 DEFAULT_PRICING = {
+    # Anthropic: platform.claude.com/docs/en/about-claude/pricing
     "fable-5-2": _claude(8, 40, 0.20), "mythos-5-2": _claude(8, 40, 0.20),
-    "fable-5-1": _claude(10, 50), "mythos-5-1": _claude(10, 50),
+    "fable-5-1": _claude(10, 50, 0.25), "mythos-5-1": _claude(10, 50, 0.25),
     "fable-5": _claude(10, 50), "mythos-5": _claude(10, 50),
     "opus-5-5": _claude(4, 20, 0.20),
     "opus-5": _claude(5, 25), "opus-4-8": _claude(5, 25),
@@ -119,6 +175,28 @@ DEFAULT_PRICING = {
     "sonnet-5-5": _claude(2, 10, 0.10),
     "sonnet-5": _claude(2, 10), "sonnet-4-6": _claude(3, 15),
     "haiku-5-5": _claude(0.10, 0.50), "haiku-4-5": _claude(1, 5),
+    # OpenAI (Codex): developers.openai.com/api/docs/pricing
+    "gpt-6.2-astra": _rate(8, 40, 0.40), "gpt-6-astra": _rate(10, 50, 1.00),
+    "gpt-6.2-sol": _rate(2, 10, 0.10), "gpt-6.1-sol": _rate(2, 10, 0.10),
+    "gpt-6-sol": _rate(2, 10, 0.20), "gpt-6.1-terra": _rate(1, 5, 0.05),
+    "gpt-6-luna": _rate(0.10, 0.50, 0.01),
+    # Google (Gemini CLI, Antigravity): aistudio.google.com/docs/pricing.
+    # Thinking tokens bill as output. 3 Pro Preview and the 2.5 models are
+    # retired; theirs are the last list prices.
+    "gemini-4-carbon": _rate(4, 20, 0.20), "gemini-4-argon": _rate(4, 20, 0.20),
+    "gemini-4-neon": _rate(3, 15, 0.15), "gemini-4-hydrogen": _rate(1.5, 7.5, 0.075),
+    "gemini-3.1-pro-preview": _rate(2, 12, 0.20), "gemini-3-pro-preview": _rate(2, 12, 0.20),
+    "gemini-3-flash-preview": _rate(0.50, 3, 0.05),
+    "gemini-2.5-pro": _rate(1.25, 10, 0.125), "gemini-2.5-flash": _rate(0.30, 2.50, 0.03),
+    # xAI (Grok, and Grok models in Cursor): docs.grok.com/docs/models
+    "grok-4.7": _rate(2, 6, 0.50), "grok-4.6": _rate(2, 6, 0.50), "grok-4.5": _rate(2, 6, 0.50),
+    "grok-4.7-500k": _rate(4, 12, 1.00),
+    "grok-4.7-fast": _rate(4, 12, 1.00), "grok-4.6-fast": _rate(4, 12, 1.00),
+    "grok-4.7-500k-fast": _rate(6, 18, 1.50), "grok-4.5-fast": _rate(4, 18, 1.00),
+    # Cursor: docs.grok.com/build/agents-window/models-and-pricing. Auto in
+    # Cost mode bills as Cursor's own model, so it is priced as Composer 2.5.
+    "composer-2.5": _rate(0.50, 2.50, 0.20), "composer-2.5-fast": _rate(3, 15, 0.50),
+    "cursor-auto": _rate(0.50, 2.50, 0.20),
 }
 
 
@@ -240,17 +318,84 @@ def resolve_repo_dir(repo: str, dev_roots: list) -> str | None:
     return result
 
 
+_MAIN_CHECKOUT_CACHE: dict = {}
+
+
+def main_checkout(path: str) -> str | None:
+    """The main checkout a linked git worktree belongs to, or None.
+
+    A linked worktree holds a ``.git`` FILE reading ``gitdir: <repo>/.git/worktrees/<name>``.
+    That works for a worktree made by any tool, wherever it lives, as long as it
+    still exists on disk.
+    """
+    if path in _MAIN_CHECKOUT_CACHE:
+        return _MAIN_CHECKOUT_CACHE[path]
+    result, cur = None, path
+    while cur and cur != os.path.dirname(cur):
+        dot_git = os.path.join(cur, ".git")
+        if os.path.isdir(dot_git):
+            break
+        if os.path.isfile(dot_git):
+            try:
+                with open(dot_git) as f:
+                    line = f.readline().strip()
+            except OSError:
+                break
+            if line.startswith("gitdir:"):
+                gitdir = os.path.normpath(os.path.join(cur, line[len("gitdir:"):].strip()))
+                marker = os.sep + os.path.join(".git", "worktrees") + os.sep
+                if marker in gitdir:
+                    result = gitdir.split(marker, 1)[0]
+            break
+        cur = os.path.dirname(cur)
+    _MAIN_CHECKOUT_CACHE[path] = result
+    return result
+
+
+# Claude Code keeps a scratchpad per project at /tmp/claude-<uid>/<encoded project
+# path>/…, where the project path has "/" and "." turned into "-". Subagents and
+# background tasks often run there.
+_SCRATCH_RE = re.compile(r"^(?:/private)?/tmp/claude-\d+/([^/]+)")
+_ENCODED_CACHE: dict = {}
+
+
+def _encoded_dirs(dev_roots: list) -> dict:
+    """Encoded path -> real path, for every repo and orchestrator worktree we know."""
+    key = (tuple(dev_roots), tuple(WORKTREE_ROOTS))
+    if key not in _ENCODED_CACHE:
+        found = {}
+        for root in list(dev_roots) + list(WORKTREE_ROOTS):
+            found[re.sub(r"[/.]", "-", root)] = root
+            try:
+                names = os.listdir(root)
+            except OSError:
+                continue
+            for name in names:
+                full = os.path.join(root, name)
+                found[re.sub(r"[/.]", "-", full)] = full
+                if root in WORKTREE_ROOTS:
+                    try:
+                        for slug in os.listdir(full):
+                            found[re.sub(r"[/.]", "-", os.path.join(full, slug))] = os.path.join(full, slug)
+                    except OSError:
+                        pass
+        _ENCODED_CACHE[key] = found
+    return _ENCODED_CACHE[key]
+
+
 def normalize_cwd(cwd: str | None, dev_roots: list) -> str | None:
     """Map a recorded cwd to the real repo path it belongs to.
 
-    Claude/Codex/Grok launched by an orchestrator (Superconductor, Conductor, T3 Code)
-    run in worktrees checked out *outside* the repo tree
+    Claude/Codex/Grok launched by an orchestrator (T3 Code, Superconductor,
+    Conductor) run in worktrees checked out *outside* the repo tree
     (``<worktree_root>/<repo>/<slug>/…``), so their logged cwd would otherwise
     never match a repo scan. We collapse such a cwd to the real ``<repo>``
-    checkout. ``one-shot`` runs aren't tied to a repo, so they attribute to the
-    first dev root — counted in a dev-wide aggregate, owned by no single repo.
-    In-repo worktrees (``<repo>/.worktrees/…``) already sit under the repo, so
-    prefix matching catches them without remapping. Everything else is unchanged.
+    checkout. A worktree under no known root is traced through its ``.git`` file.
+    A Claude Code scratchpad folder is decoded back to its project. ``one-shot``
+    runs aren't tied to a repo, so they attribute to the first dev root — counted
+    in a dev-wide aggregate, owned by no single repo. In-repo worktrees
+    (``<repo>/.worktrees/…``) already sit under the repo, so prefix matching
+    catches them without remapping. Everything else is unchanged.
     """
     if not cwd:
         return cwd
@@ -260,9 +405,36 @@ def normalize_cwd(cwd: str | None, dev_roots: list) -> str | None:
             return dev_roots[0] if dev_roots else p
     for base in WORKTREE_ROOTS:
         if p.startswith(base + "/"):
-            repo = p[len(base) + 1:].split("/", 1)[0]
-            if repo:
-                return resolve_repo_dir(repo, dev_roots) or p
+            # While the worktree exists its .git file names the repo exactly.
+            main = main_checkout(p)
+            if main:
+                return main
+            # Once deleted, guess from its folder names: <root>/<repo>/<slug> for most
+            # tools, <root>/<id>/<repo> for some, and a trailing -<hash> on others.
+            parts = [re.sub(r"-[0-9a-f]{6,}$", "", x) for x in p[len(base) + 1:].split("/")[:2] if x]
+            for name in parts:
+                found = resolve_repo_dir(name, dev_roots)
+                if found and os.path.isdir(found):
+                    return found
+            if parts:
+                return resolve_repo_dir(parts[0], dev_roots) or p
+    m = _SCRATCH_RE.match(p)
+    if m:
+        known = _encoded_dirs(dev_roots)
+        enc = m.group(1)
+        # The longest known path whose encoding is the folder name, or its start.
+        hits = [k for k in known if enc == k or enc.startswith(k + "-")]
+        if hits:
+            return normalize_cwd(known[max(hits, key=len)], dev_roots)
+        return p
+    if not any(p == r or p.startswith(r.rstrip("/") + "/") for r in dev_roots):
+        main = main_checkout(p)
+        if main:
+            return main
+    # Nimbalyst: <project>_worktrees/<name> beside <project>.
+    m = re.match(r"^(.*)/([^/]+)_worktrees(?:/|$)", p)
+    if m and os.path.isdir(os.path.join(m.group(1), m.group(2))):
+        return os.path.join(m.group(1), m.group(2))
     return p
 
 
@@ -309,7 +481,8 @@ def resolve_unit(args) -> dict:
     if args.unit:
         units = load_units()
         if args.unit not in units:
-            sys.exit(f"Unknown unit '{args.unit}'. Defined: {', '.join(units) or '(none)'}. "
+            names = [u for u in units if not u.startswith("_")]  # "_comment" is a note, not a unit
+            sys.exit(f"Unknown unit '{args.unit}'. Defined: {', '.join(names) or '(none)'}. "
                      f"To see the setup run: python3 {os.path.join(SKILL_DIR, 'standup.py')} --check "
                      "(add --init to create a 'work' unit).")
         unit = units[args.unit]
@@ -341,8 +514,12 @@ def resolve_unit(args) -> dict:
     # Each group gets its own section in the report; repos in no group are "work".
     groups = {str(name): list(repos) for name, repos in (cfg.get("groups") or {}).items()
               if isinstance(repos, list) and repos}
-    # Let config extend the orchestrator worktree roots (Superconductor/Conductor).
+    # Let config replace the orchestrator worktree roots (T3 Code, Superconductor, Conductor).
     global WORKTREE_ROOTS, ONESHOT_ROOTS
+    for name, ids in (cfg.get("agents") or {}).items():
+        if isinstance(ids, dict):
+            AGENT_IDS[str(name)] = {k: [str(v) for v in ids.get(k) or []]
+                                    for k in ("authors", "branches", "logins")}
     if cfg.get("worktree_roots"):
         WORKTREE_ROOTS = [os.path.abspath(os.path.expanduser(r)) for r in cfg["worktree_roots"]]
     if cfg.get("oneshot_roots"):
@@ -355,7 +532,7 @@ def resolve_unit(args) -> dict:
             "authors": authors,
             "all_branches": all_branches, "all_authors": all_authors,
             "dev_roots": dev_roots, "personal": personal, "groups": groups,
-            "unit_is_personal": unit_is_personal}
+            "unit_is_personal": unit_is_personal, "github": cfg.get("github") is True}
 
 
 # ------------------------------- commits ----------------------------------- #
@@ -393,7 +570,7 @@ def discover_repos(root: str, max_depth: int = 3) -> list[str]:
 
 
 def _log_repo(repo: str, unit: dict, start: dt.date, end: dt.date) -> list[dict]:
-    fmt = "%h%x1f%ad%x1f%an%x1f%s"
+    fmt = "%h%x1f%ad%x1f%an%x1f%ae%x1f%s%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1e)"
     # "Every branch" means local and remote branches. Not --all: that also walks
     # refs/stash and tool-private refs (agent checkpoints), which are not commits
     # anyone made.
@@ -412,19 +589,46 @@ def _log_repo(repo: str, unit: dict, start: dt.date, end: dt.date) -> list[dict]
         f"--since={start.isoformat()} 00:00:00",
         f"--pretty=format:{fmt}", "--date=format-local:%Y-%m-%d %H:%M",
     ]
-    for who in unit.get("authors") or []:
-        cmd.append(f"--author={who}")
+    # Your commits, and commits an agent made on its own (git ORs the --author
+    # patterns). An agent's commit in a repo other people commit to may be
+    # theirs, so collect_commits() keeps those only in repos that are yours alone.
+    who = list(unit.get("authors") or [])
+    if who:
+        who += [a for ids in AGENT_IDS.values() for a in ids.get("authors") or []]
+    cmd += [f"--author={a}" for a in who]
     cmd += rev_args
     tag = os.path.basename(repo.rstrip("/"))
     commits = []
     for line in run_git(repo, *cmd).splitlines():
         if not line.strip():
             continue
-        h, d, a, s = (line.split("\x1f") + ["", "", "", ""])[:4]
+        h, d, a, e, s, co = (line.split("\x1f") + [""] * 6)[:6]
         if not start.isoformat() <= d[:10] <= end.isoformat():
             continue
-        commits.append({"hash": h, "date": d, "author": a, "subject": s, "repo": tag})
+        c = {"hash": h, "date": d, "author": a, "subject": s, "repo": tag}
+        # Which agent made it ("by_agent": it is the author) or helped (a co-author).
+        by = agent_named(f"{a} <{e}>")
+        helped = by or next(filter(None, (agent_named(x) for x in co.split("\x1e"))), None)
+        if helped:
+            c["agent"] = helped
+        if by:
+            c["by_agent"] = True
+        commits.append(c)
     return commits
+
+
+def _shared_repo(repo: str, unit: dict, start: dt.date) -> bool:
+    """True when someone other than you and your agents committed here in the
+    90 days before `start`, so an agent's commit could be theirs."""
+    since = (start - dt.timedelta(days=90)).isoformat()
+    mine = [a.lower() for a in unit.get("authors") or []]
+    for line in run_git(repo, "log", "--branches", "--remotes", f"--since={since}",
+                        "--pretty=format:%an <%ae>").splitlines():
+        low = line.lower()
+        if not line or any(m in low for m in mine) or agent_named(line) or "[bot]" in low:
+            continue
+        return True
+    return False
 
 
 def dedupe_commits(commits: list[dict]) -> list[dict]:
@@ -457,6 +661,9 @@ def collect_commits(unit: dict, start: dt.date, end: dt.date) -> tuple[list, lis
     personal: list[dict] = []
     for repo in repos:
         commits = _log_repo(repo, unit, start, end)
+        if unit.get("authors") and any(c.get("by_agent") for c in commits) \
+                and _shared_repo(repo, unit, start):
+            commits = [c for c in commits if not c.get("by_agent")]
         if (not unit["unit_is_personal"]
                 and is_personal(normalize_cwd(repo, unit["dev_roots"]),
                                 unit["personal"], unit["dev_roots"])):
@@ -467,6 +674,292 @@ def collect_commits(unit: dict, start: dt.date, end: dt.date) -> tuple[list, lis
                 commits = [{**c, "group": group} for c in commits]
             work.extend(commits)
     return dedupe_commits(work), dedupe_commits(personal)
+
+
+# ------------------------- cloud agents, via GitHub ------------------------- #
+
+# Off unless config.json says {"github": true}. Cloud agents (Codex, Claude on
+# the web, Cursor's background agents, Copilot, Jules, a bot on a server) leave
+# no session on this machine; their pull requests are how their work shows.
+# One request through the user's own `gh`, carrying only the window's first day.
+_PRS_QUERY = """query($q: String!, $after: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest {
+      number title url state createdAt mergedAt headRefName
+      author { login }
+      repository { name nameWithOwner }
+    } }
+  }
+}"""
+
+
+def agent_of_pr(branch: str, login: str) -> str | None:
+    for name, ids in AGENT_IDS.items():
+        if any(branch.startswith(b) for b in ids.get("branches") or []):
+            return name
+        if any(login.lower().startswith(x.lower()) for x in ids.get("logins") or []):
+            return name
+    return None
+
+
+def _github_slugs(path: str) -> set:
+    """owner/name of each GitHub remote of the repo at `path`."""
+    slugs = set()
+    for url in run_git(path, "remote", "-v").split():
+        m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?$", url)
+        if m:
+            slugs.add(m.group(1).lower())
+    return slugs
+
+
+def collect_agent_prs(unit: dict, start: dt.date, end: dt.date) -> tuple[list, str | None]:
+    """(pull requests an agent opened, error). Those that involve you, opened or
+    merged in the window. A unit that is one repo keeps that repo's only."""
+    gh = shutil.which("gh")
+    if not gh:
+        return [], "the GitHub CLI (gh) is not installed"
+    only = _github_slugs(unit["path"]) if is_git_repo(unit["path"]) else None
+    q = f"is:pr involves:@me updated:>={start.isoformat()}"
+    prs, after = [], None
+    for _ in range(10):
+        cmd = [gh, "api", "graphql", "-f", f"query={_PRS_QUERY}", "-f", f"q={q}"]
+        if after:
+            cmd += ["-f", f"after={after}"]
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        except Exception as exc:
+            return prs, str(exc)
+        if out.returncode != 0:
+            return prs, (out.stderr.strip().splitlines() or ["gh failed"])[-1]
+        try:
+            page = json.loads(out.stdout)["data"]["search"]
+        except Exception:
+            return prs, "gh returned something that is not a search result"
+        for n in page.get("nodes") or []:
+            if not n:
+                continue
+            slug = (n.get("repository") or {}).get("nameWithOwner", "")
+            if only is not None and slug.lower() not in only:
+                continue
+            agent = agent_of_pr(n.get("headRefName") or "", (n.get("author") or {}).get("login") or "")
+            opened = parse_local_date(n.get("createdAt"))
+            merged = parse_local_date(n.get("mergedAt"))
+            if not agent or not any(d and start <= d <= end for d in (opened, merged)):
+                continue
+            row = {"repo": slug, "number": n["number"], "title": n["title"], "url": n["url"],
+                   "agent": agent, "state": n["state"].lower(), "opened": opened.isoformat(),
+                   "merged": merged.isoformat() if merged else None}
+            name = (n.get("repository") or {}).get("name", "")
+            if not unit["unit_is_personal"] and name in unit["personal"]:
+                row["personal"] = True
+            prs.append(row)
+        info = page.get("pageInfo") or {}
+        if not info.get("hasNextPage"):
+            break
+        after = info.get("endCursor")
+    prs.sort(key=lambda p: p.get("merged") or p["opened"])
+    return prs, None
+
+
+# ------------------------------ hour by hour ------------------------------- #
+
+HOUR_GAP = 3  # minutes: events closer than this in one session count as continuous work
+
+
+def _local_time(ts) -> dt.datetime | None:
+    """A log timestamp (ISO text or epoch milliseconds) as naive local time."""
+    try:
+        if isinstance(ts, (int, float)):
+            return dt.datetime.fromtimestamp(ts / 1000)
+        return dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def collect_hours(unit: dict, start: dt.date, end: dt.date, commits: list, turns: list = (),
+                  codex: bool = True, cowork: bool = True) -> dict:
+    """The report's hour-by-hour map, for the report view. One cell per local
+    date, hour and project:
+      asks     the user's messages to an agent
+      agent    agent-minutes: minutes an agent was working, summed over
+               sessions, so three agents busy for the same 20 minutes give 60
+      agents   those minutes per agent, {"Claude Code": 40, "Cursor": 20}
+      out      output tokens the agents wrote (estimated for Cursor's editor)
+      commits  the user's commits
+    Read from Claude Code (with subagents), Codex, Cowork and the other
+    agents' turns (read_other_agents). Personal projects are left out, as in
+    the totals."""
+    cells: dict = {}
+
+    def cell(t: dt.datetime, proj: str) -> dict:
+        return cells.setdefault((t.date().isoformat(), t.hour, proj),
+                                {"asks": 0, "agent": 0, "out": 0, "commits": 0, "agents": {}})
+
+    def wanted(ncwd):
+        return bool(ncwd) and path_matches(ncwd, unit["path"]) \
+            and not is_personal(ncwd, unit["personal"], unit["dev_roots"])
+
+    def project(ncwd) -> str | None:
+        repo = repo_of(ncwd, unit["dev_roots"]) or ncwd or ""
+        return os.path.basename(repo.rstrip("/")) or None
+
+    def busy(stamps: list, proj: str, agent: str) -> None:
+        minutes = set()
+        stamps.sort()
+        for a, b in zip(stamps, stamps[1:] + [None]):
+            m = a.replace(second=0, microsecond=0)
+            minutes.add(m)
+            if b and (b - a).total_seconds() <= HOUR_GAP * 60:
+                last = b.replace(second=0, microsecond=0)
+                while m < last:
+                    m += dt.timedelta(minutes=1)
+                    minutes.add(m)
+        for m in minutes:
+            if start <= m.date() <= end:
+                c = cell(m, proj)
+                c["agent"] += 1
+                c["agents"][agent] = c["agents"].get(agent, 0) + 1
+
+    def lines(path: str):
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    try:
+                        yield json.loads(line)
+                    except ValueError:
+                        continue
+        except OSError:
+            return
+
+    # Claude Code and its subagents; Cowork runs the same transcripts in a VM,
+    # placed by the folders the session was given.
+    seen_ask, seen_reply = set(), set()
+
+    def claude_file(path: str, agent: str, place: str | None = None) -> None:
+        stamps, proj = [], None
+        for o in lines(path):
+            msg = o.get("message")
+            if not isinstance(msg, dict):
+                continue
+            t = _local_time(o.get("timestamp"))
+            if not t or not (start - dt.timedelta(days=1) <= t.date() <= end):
+                continue
+            ncwd = place or normalize_cwd(o.get("cwd"), unit["dev_roots"])
+            if not wanted(ncwd):
+                continue
+            proj = project(ncwd)
+            if not proj:
+                continue
+            content = msg.get("content")
+            if o.get("type") == "user" and not o.get("isSidechain") \
+                    and not o.get("isMeta") and not o.get("isCompactSummary"):
+                if isinstance(content, list) and any(
+                        isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+                    stamps.append(t)
+                    continue
+                if isinstance(content, list):
+                    content = " ".join(b.get("text", "") for b in content
+                                       if isinstance(b, dict) and b.get("type") == "text")
+                ask = clean_ask(content)
+                key = (o.get("timestamp"), ask)
+                if ask and not is_standup_ask(ask) and key not in seen_ask and start <= t.date() <= end:
+                    seen_ask.add(key)
+                    cell(t, proj)["asks"] += 1
+            elif o.get("type") == "assistant":
+                stamps.append(t)
+                key = (msg.get("id"), o.get("requestId"))
+                if key != (None, None) and key not in seen_reply and start <= t.date() <= end:
+                    seen_reply.add(key)
+                    cell(t, proj)["out"] += (msg.get("usage") or {}).get("output_tokens") or 0
+        if stamps and proj:
+            busy(stamps, proj, agent)
+
+    for path in glob.glob(os.path.join(PROJECTS_DIR, "**", "*.jsonl"), recursive=True):
+        if changed_since(path, start):
+            claude_file(path, "Claude Code")
+    folder_cache: dict = {}
+    for root in COWORK_ROOTS if cowork else ():
+        for path in glob.glob(os.path.join(root, "**", ".claude", "projects", "**", "*.jsonl"),
+                              recursive=True):
+            if not changed_since(path, start):
+                continue
+            folders = [f for f in cowork_session_folders(path, folder_cache) if f]
+            place = next((normalize_cwd(f, unit["dev_roots"]) for f in folders
+                          if folders_match([f], unit["path"])), None)
+            if place:
+                claude_file(path, "Cowork", place)
+
+    # Codex rollouts: asks, token deltas and event times.
+    for root in ("sessions", "archived_sessions") if codex else ():
+        for path in glob.glob(os.path.join(CODEX_DIR, root, "**", "rollout-*.jsonl"), recursive=True):
+            if not changed_since(path, start):
+                continue
+            stamps, proj, ncwd = [], None, None
+            for o in lines(path):
+                p = o.get("payload") or {}
+                if not isinstance(p, dict):
+                    continue
+                if p.get("cwd"):
+                    ncwd = normalize_cwd(p["cwd"], unit["dev_roots"])
+                if not wanted(ncwd):
+                    continue
+                proj = project(ncwd)
+                t = _local_time(o.get("timestamp"))
+                if not t or not proj:
+                    continue
+                kind = p.get("type")
+                if kind == "user_message":
+                    ask = clean_ask(p.get("message"))
+                    if ask and not is_standup_ask(ask) and start <= t.date() <= end:
+                        cell(t, proj)["asks"] += 1
+                elif kind == "token_count":
+                    last = (p.get("info") or {}).get("last_token_usage") or {}
+                    if start <= t.date() <= end:
+                        cell(t, proj)["out"] += last.get("output_tokens") or 0
+                    stamps.append(t)
+                elif o.get("type") in ("response_item", "event_msg"):
+                    stamps.append(t)
+            if stamps and proj:
+                busy(stamps, proj, "Codex")
+
+    # Every other agent, from the turns read_other_agents() already read.
+    by_session: dict = {}
+    for t in turns:
+        if wanted(t["ncwd"]):
+            by_session.setdefault((t["agent"], t["session"], t["ncwd"]), []).append(t)
+    for (agent, _session, ncwd), rows in by_session.items():
+        proj = project(ncwd)
+        if not proj:
+            continue
+        for t in rows:
+            if not start <= t["t"].date() <= end:
+                continue
+            if t["kind"] == "ask":
+                cell(t["t"], proj)["asks"] += 1
+            elif t["kind"] == "reply":
+                cell(t["t"], proj)["out"] += t["usage"]["output"]
+        busy([t["t"] for t in rows], proj, agent)
+
+    # Commits, at the minute they landed (git already gives local time).
+    for c in commits:
+        try:
+            t = dt.datetime.strptime(c.get("date", "")[:16], "%Y-%m-%d %H:%M")
+        except ValueError:
+            continue
+        cell(t, c.get("repo") or "?")["commits"] += 1
+
+    return {"cells": [{"date": d, "hour": h, "project": p, **v}
+                      for (d, h, p), v in sorted(cells.items())]}
+
+
+def add_agent_prs(report: dict, unit: dict, start: dt.date, end: dt.date) -> None:
+    """Adds "agent_prs" (and "agent_prs_error") when GitHub is turned on."""
+    if not unit.get("github"):
+        return
+    report["agent_prs"], error = collect_agent_prs(unit, start, end)
+    if error:
+        report["agent_prs_error"] = error
 
 
 # -------------------------------- tokens ----------------------------------- #
@@ -488,10 +981,20 @@ def model_bucket(model: str | None) -> str:
     return m[:32] or "synthetic"
 
 
+# What agents add to a model id that does not change its price: a provider
+# ("google/"), a thinking level ("-high", "-tiered-high") or Grok Build's "-build".
+MODEL_TAGS = re.compile(r"^[a-z0-9-]+/|(-tiered)?-(minimal|low|medium|high|xhigh|max)$|-build$")
+
+
 def price_for(bucket: str, pricing: dict) -> dict | None:
-    """Rates for a row: its exact key, else the longest key it starts with."""
-    if bucket in pricing:
-        return pricing[bucket]
+    """Rates for a row: its exact key, else the same model without its tags,
+    else the longest key the user added that it starts with."""
+    base, prev = bucket, None
+    while base != prev:
+        prev, base = base, MODEL_TAGS.sub("", base)
+    for key in (bucket, base):
+        if key in pricing:
+            return pricing[key]
     # Only rows the user added match by prefix; a built-in row prices its own model and no other.
     keys = [k for k in pricing if k not in DEFAULT_PRICING and bucket.startswith(k)]
     return pricing[max(keys, key=len)] if keys else None
@@ -647,24 +1150,114 @@ def repo_of(ncwd: str | None, dev_roots: list) -> str | None:
     return None
 
 
+# Files a build, a package manager or a type checker writes on its own. They say
+# nothing about the work, so they never count as a change.
+_GENERATED_DIRS = {"dist", ".astro", ".next", "node_modules", "__pycache__"}
+_LOCKFILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb",
+              "Cargo.lock", "poetry.lock", "uv.lock", "Gemfile.lock", "composer.lock"}
+# One `git status --porcelain -z` entry: two status letters, a space, the path.
+# run_git strips the output, which can eat the first entry's leading space.
+_PORCELAIN = re.compile(r"^([ MTADRCU?!]{1,2}) (.+)$", re.S)
+
+
+def is_generated(path: str) -> bool:
+    parts = path.rstrip("/").split("/")
+    name = parts[-1]
+    return (any(p in _GENERATED_DIRS for p in parts[:-1])
+            or name in _LOCKFILES or name.endswith(".tsbuildinfo"))
+
+
+def worktree_changes(repo: str, start: dt.date, end: dt.date) -> tuple[list, int]:
+    """(uncommitted paths, how many of them were last written in the window).
+
+    Generated files are left out of both. A deleted file has no time, so it is
+    listed but never counted as written in the window."""
+    # --no-optional-locks: look, never refresh the repo's index.
+    out = run_git(repo, "--no-optional-locks", "status", "--porcelain", "-z",
+                  "--untracked-files=all")
+    lo = dt.datetime.combine(start, dt.time.min).timestamp()
+    hi = dt.datetime.combine(end + dt.timedelta(days=1), dt.time.min).timestamp()
+    changed: list = []
+    touched = 0
+    entries = iter(out.split("\0"))
+    for entry in entries:
+        m = _PORCELAIN.match(entry)
+        if not m:
+            continue
+        xy, path = m.groups()
+        if "R" in xy or "C" in xy:
+            next(entries, None)  # a rename or copy is followed by its old path
+        if is_generated(path):
+            continue
+        changed.append(path)
+        try:
+            if lo <= os.path.getmtime(os.path.join(repo, path)) < hi:
+                touched += 1
+        except OSError:
+            pass
+    return changed, touched
+
+
+def repo_changes(repo: str, start: dt.date, end: dt.date) -> tuple[str, list, int]:
+    """(main folder, changed, touched): worktree_changes() summed over the repo's
+    main folder and every worktree linked to it. Agent apps (T3 Code, Conductor)
+    often work in a worktree outside the code folder, and that is where the
+    day's uncommitted work sits."""
+    changed: list = []
+    touched = 0
+    folders = [line[len("worktree "):] for line in
+               run_git(repo, "worktree", "list", "--porcelain").splitlines()
+               if line.startswith("worktree ")] or [repo]
+    for folder in folders:
+        if not os.path.isdir(folder):
+            continue  # a worktree that was deleted without `git worktree remove`
+        c, t = worktree_changes(folder, start, end)
+        changed += [p for p in c if p not in changed]
+        touched += t
+    return folders[0], changed, touched
+
+
 def summarize_activity(unit: dict, commits: list, personal_commits: list,
                        start: dt.date, end: dt.date) -> list[dict]:
-    """Projects with Claude Code sessions in the window, next to what git shows.
+    """Projects worked on in the window, next to what git shows.
 
     A day's work is not always a commit: a project can have a hundred agent turns
     and only uncommitted files, or commits made under another identity. Those
     would be missing from a commits-only report, so each one is listed with the
     reason. Each row carries the same `personal` flag and `group` name the rest
-    of the report uses, so it can be kept in its own section. Only Claude Code
-    records where a session ran in enough detail for this list. Busiest first.
+    of the report uses, so it can be kept in its own section.
+
+    Two sources. Projects with Claude Code sessions come first, busiest first:
+    only Claude Code records where a session ran in enough detail for this.
+    Then every repo in the unit with uncommitted files written in the window, in
+    its own folder or a linked worktree (`source: "worktree"`, `turns: 0`), so a day with no commits and no readable
+    sessions still shows the work. A file's time is a proxy: it says the file
+    changed, not why.
     """
     counted: dict = {}
     for c in list(commits) + list(personal_commits):
         counted[c.get("repo")] = counted.get(c.get("repo"), 0) + 1
+    found = sorted(ACTIVITY.items(), key=lambda kv: -kv[1])
+    names = {os.path.basename(repo) for repo in ACTIVITY}
+    for repo in discover_repos(unit["path"]):
+        if os.path.basename(repo) not in names:
+            found.append((repo, 0))
     rows = []
-    for repo, turns in sorted(ACTIVITY.items(), key=lambda kv: -kv[1]):
+    for repo, turns in found:
+        if not turns:
+            main, changed, touched = repo_changes(repo, start, end)
+            if os.path.basename(main) in names:
+                continue  # a linked worktree of a repo already listed
+            names.add(os.path.basename(main))
+            if not touched:
+                continue
+            repo = main
+        elif is_git_repo(repo):
+            _, changed, _ = repo_changes(repo, start, end)
         name = os.path.basename(repo)
         row = {"repo": name, "turns": turns, "commits": counted.get(name, 0)}
+        if not turns:
+            row.update(source="worktree", touched_in_window=touched)
         if not unit["unit_is_personal"] and is_personal(repo, unit["personal"], unit["dev_roots"]):
             row["personal"] = True
         group = group_of(repo, unit)
@@ -673,11 +1266,9 @@ def summarize_activity(unit: dict, commits: list, personal_commits: list,
         if not is_git_repo(repo):
             row["not_a_git_repo"] = True
         else:
-            # --no-optional-locks: look, never refresh the repo's index.
-            status = run_git(repo, "--no-optional-locks", "status", "--porcelain").splitlines()
-            row["uncommitted_files"] = len(status)
+            row["uncommitted_files"] = len(changed)
             # A sample of what changed, so work with no commit can still be described.
-            row["changed"] = [line[2:].strip() for line in status[:15]]
+            row["changed"] = changed[:15]
             if not row["commits"] and not unit["all_authors"]:
                 others: dict = {}
                 log = run_git(repo, "log", "--branches", "--remotes",
@@ -707,7 +1298,9 @@ def render_activity(lines: list, report: dict) -> None:
         else:
             why = f"{r.get('uncommitted_files', 0)} uncommitted files, no commits"
         tag = "(personal) " if r.get("personal") else f"({r['group']}) " if r.get("group") else ""
-        lines.append(f"  {tag + r['repo']:<28} {r['turns']:>5} Claude Code turns   {why}")
+        source = f"{r['turns']:>5} Claude Code turns" if r["turns"] else \
+            f"{r.get('touched_in_window', 0):>5} files edited     "
+        lines.append(f"  {tag + r['repo']:<28} {source}   {why}")
 
 
 # ------------------------ what the sessions were about ---------------------- #
@@ -1180,69 +1773,6 @@ def collect_codex_tokens(unit: dict, start: dt.date, end: dt.date) -> dict:
     return work, personal
 
 
-def grok_session_index() -> dict:
-    """session_id -> (cwd, branch, model) from every Grok summary.json."""
-    idx: dict[str, tuple] = {}
-    for sm in glob.glob(os.path.join(GROK_SESSIONS_DIR, "*", "*", "summary.json")):
-        o = load_json(sm)
-        info = o.get("info") or {}
-        sid = info.get("id") or os.path.basename(os.path.dirname(sm))
-        if sid:
-            idx[sid] = (info.get("cwd"), o.get("head_branch"), o.get("current_model_id"))
-    return idx
-
-
-def collect_grok_tokens(unit: dict, start: dt.date, end: dt.date) -> tuple[dict, dict]:
-    """Grok CLI usage -> (work, personal) by_model splits (folded in by default).
-
-    Grok writes per-turn token usage to one rolling log
-    (~/.grok/logs/unified.jsonl) on ``shell.turn.inference_done`` lines, keyed by
-    session id (``sid``); the session's cwd/branch/model come from its
-    summary.json. Attribution is by worktree (cwd, normalized for superconductor)
-    + day; branch is recorded per session (not per turn), so — like Codex — the
-    branch filter is not applied. No cache-write tier: cached_prompt_tokens ->
-    read, fresh = prompt - cached, output = completion_tokens (reasoning_tokens
-    is a subset of completion, not counted again).
-
-    Caveat: the log is not date-partitioned and only spans back to when grok-cli
-    logging began, so weeks before that under-report Grok.
-    """
-    work: dict[str, dict] = {}
-    personal: dict[str, dict] = {}
-    if not os.path.isfile(GROK_LOG):
-        return work, personal
-    idx = grok_session_index()
-    try:
-        fh = open(GROK_LOG)
-    except Exception:
-        return work, personal
-    with fh:
-        for line in fh:
-            if '"shell.turn.inference_done"' not in line:
-                continue
-            try:
-                o = json.loads(line)
-            except Exception:
-                continue
-            d = parse_local_date(o.get("ts"))
-            if d is None or d < start or d > end:
-                continue
-            cwd, _branch, model = idx.get(o.get("sid"), (None, None, None))
-            ncwd = normalize_cwd(cwd, unit["dev_roots"])
-            if not path_matches(ncwd, unit["path"]):
-                continue
-            ctx = o.get("ctx") or {}
-            prompt = ctx.get("prompt_tokens", 0)
-            cached = ctx.get("cached_prompt_tokens", 0)
-            b = sink_for(work, personal, ncwd, unit).setdefault(
-                model_bucket(model or "grok"), empty_bucket())
-            b["input"] += max(0, prompt - cached)
-            b["read"] += cached
-            b["output"] += ctx.get("completion_tokens", 0)
-            b["calls"] += 1
-    return work, personal
-
-
 def merge_by_model(a: dict, b: dict) -> dict:
     """Immutably combine two by_model dicts into a fresh one (no mutation)."""
     out = {name: dict(bucket) for name, bucket in a.items()}
@@ -1361,20 +1891,20 @@ def collect_cowork_tokens(unit: dict, start: dt.date, end: dt.date) -> dict:
 # ----------------------------- other agents -------------------------------- #
 
 
-def _ms_date(ms):
-    """Local date for an epoch-milliseconds value, or None."""
-    try:
-        return dt.datetime.fromtimestamp(int(ms) / 1000).date()
-    except Exception:
-        return None
-
-
 def _ro_db(path: str):
-    """Read-only SQLite connection, or None. Never writes to an agent's database."""
+    """Read-only SQLite connection, or None. Never writes to an agent's database.
+
+    With no -wal file beside it the database file holds everything, and
+    `immutable` opens it without creating side files; read-only mode on such a
+    file can fail and leave an empty -wal behind. An app that has the database
+    open has its -wal there, and read-only mode reads that too."""
     if not os.path.isfile(path):
         return None
+    flags = "mode=ro" if os.path.exists(path + "-wal") else "immutable=1"
     try:
-        return sqlite3.connect("file:" + path + "?mode=ro", uri=True, timeout=2)
+        db = sqlite3.connect("file:" + path + "?" + flags, uri=True, timeout=2)
+        db.execute("select 1 from sqlite_master limit 1").fetchall()
+        return db
     except Exception:
         return None
 
@@ -1385,18 +1915,340 @@ def _file_uri_path(uri) -> str | None:
     return None
 
 
+# Every agent beyond Claude Code, Codex and Cowork. Each reader returns turns in
+# one shape, so the token totals and the hour map read every agent alike:
+#   {"agent": "Cursor", "session": key, "t": naive local datetime, "cwd": folder,
+#    "kind": "ask" | "reply" | "step", "model": id, "usage": {...}, "est": bool}
+# "ask" is the user's message; "reply" a model call with its tokens in `usage`
+# (input = fresh, read = cache reads, cw5m = cache writes, output, calls);
+# "step" any other moment the agent was working, for the busy minutes.
+# Where an app keeps no token counts, a reply's output is estimated from the
+# length of what it wrote, EST_CHARS characters to a token, and marked est.
+
+EST_CHARS = 4
+
+
+def _turn(agent: str, session, t, cwd, kind: str, model=None, usage=None, est=False) -> dict:
+    return {"agent": agent, "session": session, "t": t, "cwd": cwd, "kind": kind,
+            "model": model, "usage": usage, "est": est}
+
+
+def _usage(fresh=0, read=0, write=0, output=0, calls=1) -> dict:
+    return {"input": max(0, fresh or 0), "read": read or 0, "cw5m": write or 0,
+            "output": output or 0, "calls": calls or 1}
+
+
+def _work_minutes(agent: str, session, cwd, t0, t1) -> list:
+    """A step each minute from t0 to t1: an agent run with only a start and an
+    end time was working for all of it. Capped at a day."""
+    out = []
+    if t0 and t1:
+        t = t0 + dt.timedelta(minutes=1)
+        while t < min(t1, t0 + dt.timedelta(days=1)):
+            out.append(_turn(agent, session, t, cwd, "step"))
+            t += dt.timedelta(minutes=1)
+    return out
+
+
+def _jsonl(path: str):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                try:
+                    yield json.loads(line)
+                except ValueError:
+                    continue
+    except OSError:
+        return
+
+
+# Antigravity keeps a store per surface: the app, its CLI and IDE, and one per
+# T3 Code install that runs it.
+ANTIGRAVITY_STORES = (os.path.join(GEMINI_DIR, "antigravity"),
+                      os.path.join(GEMINI_DIR, "antigravity-cli"),
+                      os.path.join(GEMINI_DIR, "antigravity-ide"),
+                      os.path.join(HOME, ".t3", "userdata", "providers", "antigravity", "*",
+                                   "antigravity-acp"))
+
+
+def antigravity_stores() -> list:
+    return [s for pattern in ANTIGRAVITY_STORES for s in glob.glob(pattern) if os.path.isdir(s)]
+
+
+def _antigravity_index(store: str) -> dict:
+    """conversation id -> (folders, parent id), from a store's summary index."""
+    db = _ro_db(os.path.join(store, "conversation_summaries.db"))
+    if db is None:
+        return {}
+    try:
+        rows = db.execute("select conversation_id, workspace_uris, parent_conversation_id "
+                          "from conversation_summaries").fetchall()
+    except Exception:
+        return {}
+    finally:
+        db.close()
+    out = {}
+    for cid, uris, parent in rows:
+        try:
+            folders = [p for p in (_file_uri_path(u) for u in json.loads(uris or "[]")) if p]
+        except (ValueError, TypeError):
+            folders = []
+        out[cid] = (folders, parent)
+    return out
+
+
+def antigravity_turns(unit: dict, since: dt.date) -> list:
+    """Antigravity (Gemini) conversations, from each one's transcript: the
+    user's messages, every model call with its model and tokens, and each step.
+    The folder comes from the summary index, else the parent conversation's,
+    else the project the conversation's own file paths name most."""
+    index: dict = {}
+    newest: dict = {}
+    for store in antigravity_stores():
+        for cid, place in _antigravity_index(store).items():
+            if place[0] or cid not in index:
+                index[cid] = place
+        for f in glob.glob(os.path.join(store, "brain", "*", ".system_generated", "logs",
+                                        "transcript.jsonl")):
+            if not changed_since(f, since):
+                continue
+            cid = f.split(os.sep)[-4]
+            size = os.path.getsize(f)
+            # The same conversation can sit in two stores; the longer copy wins.
+            if size > newest.get(cid, (0, ""))[0]:
+                newest[cid] = (size, f)
+    named = _project_pattern(unit)
+    out = []
+    for cid, (_size, f) in newest.items():
+        folders, parent = index.get(cid, ([], None))
+        folders = folders + (index.get(parent, ([], None))[0] if parent else [])
+        # A folder in a code folder wins; a launcher's own folder (an
+        # orchestrator's hooks) only when the transcript names no project.
+        cwd = next((p for p in folders if any(path_matches(p, r) for r in unit["dev_roots"])), None)
+        if not cwd and named:
+            try:
+                with open(f, encoding="utf-8", errors="replace") as fh:
+                    cwd = _most_named(named, [fh.read()])
+            except OSError:
+                pass
+        cwd = cwd or (folders[0] if folders else None)
+        model = None
+        for o in _jsonl(f):
+            t = _local_time(o.get("created_at"))
+            if not t:
+                continue
+            kind = o.get("type")
+            model = o.get("model") or model
+            if kind == "USER_INPUT" and o.get("source") == "USER_EXPLICIT":
+                out.append(_turn("Antigravity", cid, t, cwd, "ask"))
+            elif kind in ("PLANNER_RESPONSE", "CHECKPOINT") and (
+                    o.get("output_tokens") or o.get("input_tokens")):
+                out.append(_turn("Antigravity", cid, t, cwd, "reply", model or "gemini",
+                                 _usage(o.get("input_tokens"), o.get("cache_read_tokens"),
+                                        0, o.get("output_tokens"))))
+            else:
+                out.append(_turn("Antigravity", cid, t, cwd, "step"))
+    return out
+
+
+CURSOR_SDK_STORES = os.path.join(HOME, ".cursor", "projects", "*", "sdk-agent-store", "*", "index.db")
+
+
+def _cursor_tier(params: str | None) -> str:
+    """The suffix for a run Cursor bills above its model's base rate: Fast
+    mode, or Grok's 500k context."""
+    try:
+        opts = {o.get("id"): o.get("value") for o in json.loads(params or "[]")}
+    except (ValueError, AttributeError):
+        return ""
+    return ("-500k" if opts.get("context") == "500k" else "") + ("-fast" if opts.get("fast") == "true" else "")
+
+
+def cursor_turns(unit: dict, since: dt.date) -> list:
+    """Cursor, from both places it keeps agent work.
+
+    Agent runs (Cursor's own agent CLI and SDK, which T3 Code and others drive)
+    keep a run per prompt in ~/.cursor/projects/*/sdk-agent-store, with its
+    folder, model, start, end and real token counts.
+
+    The editor keeps its chats in state.vscdb with every message's time but
+    zero token counts, so a reply's output is estimated from what it wrote:
+    its text, its thinking and the arguments of its tool calls (the edits)."""
+    out = []
+    for f in glob.glob(CURSOR_SDK_STORES):
+        if not (changed_since(f, since) or changed_since(f + "-wal", since)):
+            continue
+        db = _ro_db(f)
+        if db is None:
+            continue
+        try:
+            folders = dict(db.execute("select agent_id, workspace_ref from agents"))
+            runs = db.execute("select agent_id, model, model_params_json, usage_json, created_at, "
+                              "started_at, finished_at, updated_at from runs").fetchall()
+        except Exception:
+            runs = []
+        finally:
+            db.close()
+        for agent_id, model, params, usage, created, started, finished, updated in runs:
+            t0 = _local_time(started or created)
+            t1 = _local_time(finished or updated) or t0
+            if not t0 or t0.date() < since - dt.timedelta(days=1):
+                continue
+            cwd = folders.get(agent_id)
+            out.append(_turn("Cursor", agent_id, t0, cwd, "ask"))
+            out.extend(_work_minutes("Cursor", agent_id, cwd, t0, t1))
+            try:
+                u = json.loads(usage or "{}") or {}
+            except ValueError:
+                u = {}
+            if u:
+                read = u.get("cacheReadTokens") or 0
+                # "default" is Cursor's Auto: Cursor picks the model and does not say which.
+                model = "cursor-auto" if model in (None, "", "default") else model
+                model += _cursor_tier(params)
+                out.append(_turn("Cursor", agent_id, t1, cwd, "reply", model,
+                                 _usage((u.get("inputTokens") or 0) - read, read,
+                                        u.get("cacheWriteTokens"), u.get("outputTokens"))))
+    out.extend(_cursor_editor_turns(unit, since))
+    return out
+
+
+def _cursor_editor_turns(unit: dict, since: dt.date) -> list:
+    db = _ro_db(CURSOR_DB) or _ro_db(CURSOR_DB_LINUX)
+    if db is None:
+        return []
+    # Messages are keyed bubbleId:<chat>:<message>, and ';' sorts right after ':'.
+    bubbles = "select key, value from cursorDiskKV where key >= 'bubbleId:' and key < 'bubbleId;'"
+    oldest = (dt.datetime.combine(since - dt.timedelta(days=2), dt.time())).strftime("%Y-%m-%d")
+    try:
+        folders = {}
+        for cid, value in db.execute("select composerId, value from composerHeaders"):
+            try:
+                uri = (json.loads(value or "{}").get("workspaceIdentifier") or {}).get("uri") or {}
+            except ValueError:
+                uri = {}
+            folders[cid] = uri.get("fsPath") or uri.get("path")
+        try:
+            rows = db.execute(bubbles + " and json_extract(value, '$.createdAt') >= ?", (oldest,)).fetchall()
+        except sqlite3.Error:
+            rows = db.execute(bubbles).fetchall()
+        chats: dict = {}
+        for key, value in rows:
+            chats.setdefault(key.split(":")[1], []).append(value)
+        models = {}
+        for cid in chats:
+            row = db.execute("select value from cursorDiskKV where key = ?", ("composerData:" + cid,)).fetchone()
+            try:
+                models[cid] = ((json.loads(row[0]) if row else {}).get("modelConfig") or {}).get("modelName")
+            except (ValueError, AttributeError, TypeError):
+                models[cid] = None
+    except sqlite3.Error:
+        return []
+    finally:
+        db.close()
+    named = _project_pattern(unit)
+    out = []
+    for cid, values in chats.items():
+        # A chat opened with no folder is placed by the project its messages name most.
+        cwd = folders.get(cid) or _most_named(named, values)
+        model = models.get(cid) or "cursor"
+        model = "cursor-auto" if model == "default" else model
+        for value in values:
+            try:
+                b = json.loads(value)
+            except ValueError:
+                continue
+            t = _local_time(b.get("createdAt"))
+            if not t:
+                continue
+            if b.get("type") == 1:
+                out.append(_turn("Cursor", cid, t, cwd, "ask"))
+                continue
+            tool = b.get("toolFormerData") or {}
+            chars = len(b.get("text") or "") + len(str(tool.get("rawArgs") or tool.get("params") or "")) \
+                + sum(len(str(x)) for x in b.get("allThinkingBlocks") or [])
+            if chars:
+                out.append(_turn("Cursor", cid, t, cwd, "reply", model,
+                                 _usage(output=-(-chars // EST_CHARS)), est=True))
+            else:
+                out.append(_turn("Cursor", cid, t, cwd, "step"))
+    return out
+
+
+def _project_pattern(unit: dict):
+    """Matches a project folder under any code folder: <dev root>/<name>."""
+    roots = "|".join(re.escape(r.rstrip("/")) for r in unit["dev_roots"])
+    return re.compile(r"(?:%s)/[\w.-]+" % roots) if roots else None
+
+
+def _most_named(pattern, texts) -> str | None:
+    """The project folder the texts name in at least half of their mentions of
+    any project, or None when no project stands out."""
+    if not pattern:
+        return None
+    found = collections.Counter(m.rstrip(".") for text in texts for m in pattern.findall(text))
+    if not found:
+        return None
+    top, n = found.most_common(1)[0]
+    return top if n >= 2 and n * 2 >= sum(found.values()) else None
+
+
+def grok_turns(unit: dict, since: dt.date) -> list:
+    """Grok CLI sessions, each in ~/.grok/sessions/<folder>/<id>/: summary.json
+    names its folder and model, updates.jsonl has a line for every message and
+    tool call, and each finished turn carries its tokens per model. Grok counts
+    cache reads inside input, so fresh input is input minus cache reads."""
+    out = []
+    for f in glob.glob(os.path.join(GROK_SESSIONS_DIR, "*", "*", "updates.jsonl")):
+        if not changed_since(f, since):
+            continue
+        info = load_json(os.path.join(os.path.dirname(f), "summary.json"))
+        sid = os.path.basename(os.path.dirname(f))
+        cwd, model = (info.get("info") or {}).get("cwd"), info.get("current_model_id")
+        last_ask = None
+        for o in _jsonl(f):
+            ts = o.get("timestamp")
+            if not isinstance(ts, (int, float)):
+                continue
+            t = _local_time(ts * 1000)
+            update = ((o.get("params") or {}).get("update")) or {}
+            kind = update.get("sessionUpdate")
+            if kind == "user_message_chunk":
+                # One message can arrive as several chunks a moment apart.
+                if not last_ask or (t - last_ask).total_seconds() > 2:
+                    out.append(_turn("Grok", sid, t, cwd, "ask"))
+                last_ask = t
+            elif kind == "turn_completed":
+                u = update.get("usage") or {}
+                for name, m in ((u.get("modelUsage") or {model or "grok": u}).items()):
+                    read = m.get("cachedReadTokens") or 0
+                    out.append(_turn("Grok", sid, t, cwd, "reply", name,
+                                     _usage((m.get("inputTokens") or 0) - read, read,
+                                            m.get("cacheCreationTokens"), m.get("outputTokens"),
+                                            m.get("modelCalls"))))
+            elif t:
+                out.append(_turn("Grok", sid, t, cwd, "step"))
+    return out
+
+
 def gemini_project_dirs(dev_roots: list) -> dict:
     """Map each ~/.gemini/tmp/<dir> name to the project path it belongs to.
 
-    Gemini CLI names the folder after the project (projects.json: path -> name)
-    or, in older versions, after sha256(path). Old hashed folders are not in
-    projects.json, so the home folder, the dev roots and every repo under them
-    are hashed as candidates too.
+    Gemini CLI names the folder after the project (projects.json: path -> name,
+    and a .project_root file inside) or, in older versions, after sha256(path).
+    Old hashed folders are not in projects.json, so the home folder, the dev
+    roots and every repo under them are hashed as candidates too.
     """
     out: dict = {}
     projects = (load_json(os.path.join(GEMINI_DIR, "projects.json")) or {}).get("projects") or {}
     for path, name in projects.items():
         out[name] = path
+    for marker in glob.glob(os.path.join(GEMINI_DIR, "tmp", "*", ".project_root")):
+        try:
+            with open(marker, encoding="utf-8") as f:
+                out.setdefault(os.path.basename(os.path.dirname(marker)), f.read().strip())
+        except OSError:
+            pass
     candidates = [HOME, *projects]
     for root in dev_roots:
         candidates.append(root)
@@ -1406,170 +2258,215 @@ def gemini_project_dirs(dev_roots: list) -> dict:
     return out
 
 
-def collect_gemini_tokens(unit: dict, start: dt.date, end: dt.date) -> tuple[dict, dict]:
-    """Gemini CLI usage -> (work, personal). Each model reply in
-    ~/.gemini/tmp/<project>/chats/*.json carries a timestamp, model and tokens.
-    `cached` is a subset of `input`; `thoughts` bills as output. Sessions whose
-    folder cannot be mapped to a project path are skipped."""
-    work: dict[str, dict] = {}
-    personal: dict[str, dict] = {}
+def gemini_turns(unit: dict, since: dt.date) -> list:
+    """Gemini CLI chats in ~/.gemini/tmp/<project>/chats/, as one JSON file per
+    session (older) or one message a line (newer). Each model reply carries its
+    model and tokens; `cached` is part of `input`, `thoughts` bill as output."""
     dirs = gemini_project_dirs(unit["dev_roots"])
-    for f in glob.glob(os.path.join(GEMINI_DIR, "tmp", "*", "chats", "*.json")):
-        cwd = dirs.get(os.path.basename(os.path.dirname(os.path.dirname(f))))
-        ncwd = normalize_cwd(cwd, unit["dev_roots"])
-        if not path_matches(ncwd, unit["path"]):
+    out = []
+    for f in glob.glob(os.path.join(GEMINI_DIR, "tmp", "*", "chats", "session-*.json*")):
+        if not changed_since(f, since):
             continue
-        for m in (load_json(f) or {}).get("messages") or []:
-            t = m.get("tokens")
-            if m.get("type") != "gemini" or not isinstance(t, dict):
+        cwd = dirs.get(os.path.basename(os.path.dirname(os.path.dirname(f))))
+        if f.endswith(".jsonl"):
+            messages = [o for o in _jsonl(f) if isinstance(o, dict) and o.get("type")]
+        else:
+            messages = (load_json(f) or {}).get("messages") or []
+        for m in messages:
+            t = _local_time(m.get("timestamp"))
+            if not t:
                 continue
-            d = parse_local_date(m.get("timestamp"))
-            if d is None or d < start or d > end:
-                continue
-            cached = t.get("cached", 0)
-            b = sink_for(work, personal, ncwd, unit).setdefault(
-                model_bucket(m.get("model") or "gemini"), empty_bucket())
-            b["input"] += max(0, t.get("input", 0) - cached)
-            b["read"] += cached
-            b["output"] += t.get("output", 0) + t.get("thoughts", 0)
-            b["calls"] += 1
-    return work, personal
+            tokens = m.get("tokens")
+            if m.get("type") == "user":
+                out.append(_turn("Gemini CLI", f, t, cwd, "ask"))
+            elif m.get("type") == "gemini" and isinstance(tokens, dict):
+                cached = tokens.get("cached", 0)
+                out.append(_turn("Gemini CLI", f, t, cwd, "reply", m.get("model") or "gemini",
+                                 _usage(tokens.get("input", 0) - cached, cached, 0,
+                                        tokens.get("output", 0) + tokens.get("thoughts", 0))))
+            else:
+                out.append(_turn("Gemini CLI", f, t, cwd, "step"))
+    return out
 
 
-def collect_opencode_tokens(unit: dict, start: dt.date, end: dt.date) -> tuple[dict, dict]:
-    """opencode usage -> (work, personal), from its SQLite store. Each assistant
-    message records the model, the folder it ran in and its tokens."""
-    work: dict[str, dict] = {}
-    personal: dict[str, dict] = {}
+def opencode_turns(unit: dict, since: dt.date) -> list:
+    """opencode's SQLite store: every message with its session, folder, times,
+    and for the agent's replies the model and tokens."""
     db = _ro_db(OPENCODE_DB)
     if db is None:
-        return work, personal
+        return []
     try:
-        rows = db.execute("select data from message").fetchall()
+        places = dict(db.execute("select id, directory from session"))
+        rows = db.execute("select session_id, data from message").fetchall()
     except Exception:
-        return work, personal
+        return []
     finally:
         db.close()
-    for (data,) in rows:
+    out = []
+    for sid, data in rows:
         try:
             o = json.loads(data)
-        except Exception:
+        except ValueError:
             continue
-        t = o.get("tokens")
-        if o.get("role") != "assistant" or not isinstance(t, dict):
+        times = o.get("time") or {}
+        t = _local_time(times.get("created"))
+        if not t or t.date() < since - dt.timedelta(days=1):
             continue
-        d = _ms_date((o.get("time") or {}).get("created"))
-        if d is None or d < start or d > end:
-            continue
-        ncwd = normalize_cwd((o.get("path") or {}).get("cwd"), unit["dev_roots"])
-        if not path_matches(ncwd, unit["path"]):
-            continue
-        cache = t.get("cache") or {}
-        b = sink_for(work, personal, ncwd, unit).setdefault(
-            model_bucket(o.get("modelID") or "unknown-model"), empty_bucket())
-        b["input"] += t.get("input", 0)
-        b["cw5m"] += cache.get("write", 0)
-        b["read"] += cache.get("read", 0)
-        b["output"] += t.get("output", 0) + t.get("reasoning", 0)
-        b["calls"] += 1
-    return work, personal
+        cwd = (o.get("path") or {}).get("cwd") or places.get(sid)
+        tokens = o.get("tokens")
+        if o.get("role") == "user":
+            out.append(_turn("opencode", sid, t, cwd, "ask"))
+        elif o.get("role") == "assistant" and isinstance(tokens, dict):
+            cache = tokens.get("cache") or {}
+            out.append(_turn("opencode", sid, t, cwd, "reply", o.get("modelID") or "unknown-model",
+                             _usage(tokens.get("input", 0), cache.get("read", 0), cache.get("write", 0),
+                                    tokens.get("output", 0) + tokens.get("reasoning", 0))))
+            done = _local_time(times.get("completed"))
+            if done:
+                out.append(_turn("opencode", sid, done, cwd, "step"))
+    return out
 
 
-def count_cursor_sessions(unit: dict, start: dt.date, end: dt.date) -> dict:
-    """Cursor agent sessions active in the window. Cursor keeps no token counts
-    on disk, so sessions are all that can be reported."""
-    db = _ro_db(CURSOR_DB) or _ro_db(CURSOR_DB_LINUX)
+# --skip key -> (name, reader). Grok is left out with --no-grok instead.
+OTHER_AGENTS = {
+    "grok": ("Grok", grok_turns),
+    "gemini": ("Gemini CLI", gemini_turns),
+    "opencode": ("opencode", opencode_turns),
+    "cursor": ("Cursor", cursor_turns),
+    "antigravity": ("Antigravity", antigravity_turns),
+}
+
+# Orchestrators that hand work to another agent. T3 Code records each task it
+# delegates (provider, start time); the agent then logs the task's prompt as if
+# the user typed it.
+T3_STATE = os.path.join(HOME, ".t3", "userdata", "statev2.sqlite")
+T3_PROVIDERS = {"Cursor": "cursor", "Antigravity": "antigravity", "Grok": "grok"}
+DELEGATION_WINDOW = 60  # seconds between T3 starting a task and the agent's session starting
+
+
+def delegation_starts() -> dict:
+    """T3 provider -> sorted start times (epoch seconds) of tasks an agent delegated."""
+    db = _ro_db(T3_STATE)
     if db is None:
         return {}
     try:
-        rows = db.execute("select createdAt, lastUpdatedAt, value from composerHeaders").fetchall()
+        rows = db.execute("select provider, started_at from orchestration_v2_projection_subagents").fetchall()
     except Exception:
         return {}
     finally:
         db.close()
-    n = 0
-    for created, updated, value in rows:
-        first, last = _ms_date(created), _ms_date(updated or created)
-        if first is None or last is None or last < start or first > end:
-            continue
-        try:
-            uri = ((json.loads(value or "{}").get("workspaceIdentifier") or {}).get("uri") or {})
-        except Exception:
-            continue
-        ncwd = normalize_cwd(uri.get("fsPath") or uri.get("path"), unit["dev_roots"])
-        if path_matches(ncwd, unit["path"]):
-            n += 1
-    return {"sessions": n} if n else {}
+    out: dict = {}
+    for provider, started in rows:
+        t = _local_time(started)
+        if t:
+            out.setdefault(provider, []).append(t.timestamp())
+    return {k: sorted(v) for k, v in out.items()}
 
 
-def count_antigravity_sessions(unit: dict, start: dt.date, end: dt.date) -> dict:
-    """Antigravity conversations last touched in the window. Its transcripts are
-    not readable, so only the summary index (folders, step count) is used."""
-    db = _ro_db(ANTIGRAVITY_DB)
-    if db is None:
-        return {}
-    try:
-        rows = db.execute(
-            "select step_count, last_modified_time, workspace_uris from conversation_summaries"
-        ).fetchall()
-    except Exception:
-        return {}
-    finally:
-        db.close()
-    sessions = steps = 0
-    for step_count, modified, uris in rows:
-        d = parse_local_date((modified or "").replace(" ", "T", 1))
-        if d is None or d < start or d > end:
-            continue
-        try:
-            paths = [_file_uri_path(u) for u in json.loads(uris or "[]")]
-        except Exception:
-            continue
-        if any(path_matches(normalize_cwd(p, unit["dev_roots"]), unit["path"]) for p in paths if p):
-            sessions += 1
-            steps += step_count or 0
-    return {"sessions": sessions, "steps": steps} if sessions else {}
+def mark_delegated(turns: list) -> None:
+    """An agent's prompts are not the user's asks: a session that began when T3
+    delegated a task to that agent keeps its minutes and tokens, but its asks
+    become steps."""
+    starts = delegation_starts()
+    first: dict = {}
+    for t in turns:
+        key = (t["agent"], t["session"])
+        if key not in first or t["t"] < first[key]:
+            first[key] = t["t"]
+    delegated = set()
+    for (agent, session), t0 in first.items():
+        times = starts.get(T3_PROVIDERS.get(agent), [])
+        i = bisect.bisect_left(times, t0.timestamp() - DELEGATION_WINDOW)
+        if i < len(times) and times[i] <= t0.timestamp() + DELEGATION_WINDOW:
+            delegated.add((agent, session))
+    for t in turns:
+        if t["kind"] == "ask" and (t["agent"], t["session"]) in delegated:
+            t["kind"] = "step"
 
 
 def parse_skip(value: str | None) -> set:
     return {v.strip().lower() for v in (value or "").split(",") if v.strip()}
 
 
-# Which of the other agents put tokens in the last collect_other_agents() run.
-CONTRIBUTED_OTHER: list = []
+def read_other_agents(unit: dict, start: dt.date, end: dt.date, skip: set) -> list:
+    """Turns from every other agent that ran in the unit's folders, from the
+    day before the window (work runs across midnight) to its end. Each turn
+    gains `ncwd`, its normalized folder."""
+    out = []
+    folders: dict = {}
+    for key, (_name, reader) in OTHER_AGENTS.items():
+        if key in skip:
+            continue
+        for t in reader(unit, start):
+            if not start - dt.timedelta(days=1) <= t["t"].date() <= end:
+                continue
+            if t["cwd"] not in folders:
+                folders[t["cwd"]] = normalize_cwd(t["cwd"], unit["dev_roots"])
+            ncwd = folders[t["cwd"]]
+            if path_matches(ncwd, unit["path"]):
+                t["ncwd"] = ncwd
+                out.append(t)
+    mark_delegated(out)
+    return out
 
 
-def collect_other_agents(unit: dict, start: dt.date, end: dt.date, skip: set) -> tuple:
-    """Everything beyond Claude Code, Codex, Grok and Cowork.
+def collect_other_agents(unit: dict, start: dt.date, end: dt.date, turns: list) -> tuple:
+    """Token totals and session counts from the other agents' turns.
 
-    Returns ((work, personal) token split, sessions, included) where `sessions`
-    holds agents that keep no token counts ({"cursor": {"sessions": 3}}) and
-    `included` lists the agents that were read.
-    """
-    split: tuple = ({}, {})
+    Returns ((work, personal) token split, sessions, contributed, estimated):
+    `sessions` counts each agent's sessions and asks in the window,
+    `contributed` names the agents that put tokens in, and `estimated` those
+    whose tokens were estimated from text length."""
+    work: dict = {}
+    personal: dict = {}
     sessions: dict = {}
-    included = [a for a in OTHER_AGENTS if a not in skip]
-    CONTRIBUTED_OTHER.clear()
-    if "gemini" in included:
-        found_tokens = collect_gemini_tokens(unit, start, end)
-        if has_tokens(found_tokens):
-            CONTRIBUTED_OTHER.append("Gemini CLI")
-        split = merge_split(split, found_tokens)
-    if "opencode" in included:
-        found_tokens = collect_opencode_tokens(unit, start, end)
-        if has_tokens(found_tokens):
-            CONTRIBUTED_OTHER.append("opencode")
-        split = merge_split(split, found_tokens)
-    if "cursor" in included:
-        found = count_cursor_sessions(unit, start, end)
-        if found:
-            sessions["cursor"] = found
-    if "antigravity" in included:
-        found = count_antigravity_sessions(unit, start, end)
-        if found:
-            sessions["antigravity"] = found
-    return split, sessions, included
+    contributed: list = []
+    estimated: list = []
+    for t in turns:
+        if not start <= t["t"].date() <= end:
+            continue
+        key = next(k for k, (name, _r) in OTHER_AGENTS.items() if name == t["agent"])
+        s = sessions.setdefault(key, {"sessions": set(), "asks": 0})
+        s["sessions"].add(t["session"])
+        if t["kind"] == "ask":
+            s["asks"] += 1
+        if t["kind"] != "reply":
+            continue
+        u = t["usage"]
+        b = sink_for(work, personal, t["ncwd"], unit).setdefault(model_bucket(t["model"]), empty_bucket())
+        for k in ("input", "read", "cw5m", "output", "calls"):
+            b[k] += u[k]
+        if t["est"]:
+            b["est"] = b.get("est", 0) + u["output"]
+            if t["agent"] not in estimated:
+                estimated.append(t["agent"])
+        if t["agent"] not in contributed:
+            contributed.append(t["agent"])
+    sessions = {k: {"sessions": len(v["sessions"]), "asks": v["asks"]} for k, v in sessions.items()}
+    return (work, personal), sessions, contributed, estimated
 
+
+
+def collect_agents(unit: dict, start: dt.date, end: dt.date, args) -> dict:
+    """Every agent's tokens for the window, as one (work, personal) split, and
+    the other agents' turns for the hour map. The --no-* and --skip flags
+    leave agents out."""
+    split = collect_tokens(unit, start, end)
+    contributed = []
+    for wanted, label, collect in ((not args.no_codex, "Codex", collect_codex_tokens),
+                                   (not args.no_cowork, "Cowork", collect_cowork_tokens)):
+        if not wanted:
+            continue
+        found = collect(unit, start, end)
+        if has_tokens(found):
+            contributed.append(label)
+        split = merge_split(split, found)
+    skip = parse_skip(args.skip) | ({"grok"} if args.no_grok else set())
+    turns = read_other_agents(unit, start, end, skip)
+    other_split, sessions, more, estimated = collect_other_agents(unit, start, end, turns)
+    return {"split": merge_split(split, other_split), "contributed": contributed + more,
+            "estimated": estimated, "sessions": sessions, "turns": turns,
+            "includes_other": [k for k in OTHER_AGENTS if k != "grok" and k not in skip]}
 
 
 def cost_of(bucket_name: str, b: dict, pricing: dict) -> float | None:
@@ -1606,6 +2503,8 @@ def summarize_tokens(by_model: dict, pricing: dict) -> dict:
         models[name] = {**b, "cost_usd": round(c, 2)}
     fresh_input = totals["input"] + totals["cw5m"] + totals["cw1h"] + totals["cw_other"]
     cache_read = totals["read"]
+    # Output estimated from text length, for apps that keep no token counts.
+    estimated = sum(b.get("est", 0) for b in by_model.values())
     grand = fresh_input + cache_read + totals["output"]
     return {
         "by_model": models,
@@ -1615,6 +2514,7 @@ def summarize_tokens(by_model: dict, pricing: dict) -> dict:
             "cache_read": cache_read,
             "output": totals["output"],
             "grand_total": grand,
+            "estimated_output": estimated,
         },
         "cost_usd_estimate": round(total_cost, 2),
         # Models with no price row: their tokens are in the totals, their cost is not.
@@ -1669,20 +2569,46 @@ def sources_note(report: dict) -> str:
     # Worktree normalization always runs (incl. for Claude Code), so orchestrator
     # worktree usage is folded into every report regardless of the Codex/Grok flags.
     return ("incl. subagents + workflows" + "".join(" + " + e for e in extra)
-            + " (incl. Superconductor/Conductor worktrees)")
+            + " (incl. orchestrator worktrees)")
 
 
 def render_commit(c: dict) -> str:
     repo = f"[{c['repo']}] " if c.get("repo") else ""
     if c.get("group"):
         repo = f"({c['group']}) {repo}"
-    return f"  {c['date']}  {c['hash']}  {repo}{c['subject']}"
+    by = f"  [by {c['agent']}]" if c.get("by_agent") else ""
+    return f"  {c['date']}  {c['hash']}  {repo}{c['subject']}{by}"
+
+
+def commits_header(commits: list) -> str:
+    """The commits heading, e.g. COMMITS (24, 3 by an agent, 18 with one)."""
+    by = sum(1 for c in commits if c.get("by_agent"))
+    helped = sum(1 for c in commits if c.get("agent") and not c.get("by_agent"))
+    extra = "".join(f", {n} {what}" for n, what in ((by, "by an agent"), (helped, "with one")) if n)
+    return f"COMMITS ({len(commits)}{extra})"
+
+
+def render_agent_prs(lines: list, report: dict) -> None:
+    if "agent_prs" not in report:
+        return
+    prs = report["agent_prs"]
+    lines.append(f"\nPULL REQUESTS BY AGENTS, from GitHub ({len(prs)})")
+    if report.get("agent_prs_error"):
+        lines.append(f"  could not read GitHub: {report['agent_prs_error']}")
+    for p in prs:
+        when = p.get("merged") or p["opened"]
+        tag = "(personal) " if p.get("personal") else ""
+        lines.append(f"  {when}  {p['agent']:<8} {p['state']:<6} {tag}{p['repo']}#{p['number']}  {p['title']}")
+    if not prs and not report.get("agent_prs_error"):
+        lines.append("  (none in window)")
 
 
 def render_token_block(lines: list, tk: dict, header: str, note: str) -> None:
     t = tk["totals"]
     lines.append(f"\n{header} ({human(t['calls'])} model turns {note})")
-    lines.append(f"  output (generated): {human(t['output'])}")
+    lines.append(f"  output (generated): {human(t['output'])}"
+                 + (f" (~{human(t['estimated_output'])} estimated from text length)"
+                    if t.get("estimated_output") else ""))
     lines.append(f"  fresh input:        {human(t['fresh_input'])}")
     lines.append(f"  cache reads:        {human(t['cache_read'])}")
     lines.append(f"  grand total:        {human(t['grand_total'])}")
@@ -1695,7 +2621,7 @@ def render_token_block(lines: list, tk: dict, header: str, note: str) -> None:
             f"in={human(fi):>8}  read={human(b['read']):>8}  {cost}"
         )
     lines.append(f"\n  est. cost: ${tk['cost_usd_estimate']:.2f}  "
-                 f"(ESTIMATE at Anthropic API list prices of {tk.get('prices_as_of', PRICES_AS_OF)}, not billed cost)")
+                 f"(ESTIMATE at API list prices of {tk.get('prices_as_of', PRICES_AS_OF)}, not billed cost)")
     if tk.get("unpriced"):
         lines.append("  not in that figure: " + ", ".join(
             f"{name} ({human(n)} tokens)" for name, n in tk["unpriced"].items())
@@ -1717,10 +2643,9 @@ def render_sessions(lines: list, report: dict) -> None:
     sessions = report.get("sessions") or {}
     if not sessions:
         return
-    lines.append("\nOTHER AGENTS (these keep no token counts on disk)")
-    for name, info in sessions.items():
-        steps = f", {info['steps']} steps" if info.get("steps") else ""
-        lines.append(f"  {name:12} {info['sessions']} session(s){steps}")
+    lines.append("\nOTHER AGENTS")
+    for key, info in sessions.items():
+        lines.append(f"  {OTHER_AGENTS[key][0]:12} {info['sessions']} session(s), {info['asks']} ask(s)")
 
 
 def render_personal(lines: list, report: dict) -> None:
@@ -1749,12 +2674,13 @@ def render_text(report: dict) -> str:
     lines.append("=" * 64)
 
     commits = report["commits"]
-    lines.append(f"\nCOMMITS ({len(commits)})")
+    lines.append("\n" + commits_header(commits))
     for c in commits:
         lines.append(render_commit(c))
     if not commits:
         lines.append("  (none in window)")
 
+    render_agent_prs(lines, report)
     render_token_block(lines, report["tokens"], "TOKENS", sources_note(report))
     render_activity(lines, report)
     render_worked_on(lines, report)
@@ -1774,15 +2700,6 @@ def _newest(paths: list) -> str | None:
     return dt.date.fromtimestamp(max(stamps)).isoformat() if stamps else None
 
 
-def _grok_has_usage() -> bool:
-    """Grok's log exists on every install; only inference records carry tokens."""
-    try:
-        with open(GROK_LOG) as fh:
-            return any('"shell.turn.inference_done"' in line for line in fh)
-    except OSError:
-        return False
-
-
 def detect_agents() -> list[dict]:
     """Which agents have left data on this machine, and how fresh it is."""
     def files(*pattern):
@@ -1791,12 +2708,14 @@ def detect_agents() -> list[dict]:
         ("Claude Code", "tokens", files(PROJECTS_DIR, "**", "*.jsonl")),
         ("Codex", "tokens", files(CODEX_DIR, "sessions", "**", "*.jsonl")
             + files(CODEX_DIR, "archived_sessions", "**", "*.jsonl")),
-        ("Grok", "tokens", [GROK_LOG] if _grok_has_usage() else []),
+        ("Grok", "tokens", files(GROK_SESSIONS_DIR, "*", "*", "updates.jsonl")),
         ("Cowork", "tokens", [f for root in COWORK_ROOTS for f in files(root, "**", "*.jsonl")]),
-        ("Gemini CLI", "tokens", files(GEMINI_DIR, "tmp", "*", "chats", "*.json")),
+        ("Gemini CLI", "tokens", files(GEMINI_DIR, "tmp", "*", "chats", "session-*.json*")),
         ("opencode", "tokens", [OPENCODE_DB]),
-        ("Cursor", "sessions only", [CURSOR_DB, CURSOR_DB_LINUX]),
-        ("Antigravity", "sessions only", [ANTIGRAVITY_DB]),
+        # The editor keeps no token counts, so its replies are estimated.
+        ("Cursor", "tokens", files(CURSOR_SDK_STORES) + [CURSOR_DB, CURSOR_DB_LINUX]),
+        ("Antigravity", "tokens", [f for store in antigravity_stores() for f in files(
+            store, "brain", "*", ".system_generated", "logs", "transcript.jsonl")]),
     ]
     return [{"agent": name, "reads": reads, "last_data": _newest(paths)}
             for name, reads, paths in rows]
@@ -1828,7 +2747,7 @@ def check_setup() -> dict:
     for a in agents:
         if a["last_data"] and a["last_data"] < cutoff:
             a["stale"] = True
-    return {"config_dir": CONFIG_DIR, "files": files, "dev_roots": roots,
+    return {"config_dir": CONFIG_DIR, "github": cfg.get("github") is True, "files": files, "dev_roots": roots,
             "author": email, "units": sorted(k for k in load_units() if not k.startswith("_")),
             "voice": cfg.get("voice"), "agents": agents, "problems": problems,
             "ready": all(files[n] for n in ("config.json", "units.json")) and not problems}
@@ -1843,6 +2762,8 @@ def render_check(c: dict) -> str:
     for r in c["dev_roots"]:
         lines.append(f"    {r['path']}  " + (f"{r['repos']} repos" if r["exists"] else "does not exist"))
     lines.append(f"  units:         {', '.join(c['units']) or '(none)'}")
+    lines.append("  github:        " + ("on: lists agents' pull requests" if c.get("github")
+                                     else 'off. "github": true in config.json lists agents\' pull requests'))
     lines.append("  agents:")
     for a in c["agents"]:
         state = (f"last data {a['last_data']}" + (" (over 30 days old)" if a.get("stale") else "")
@@ -1928,24 +2849,8 @@ def main() -> None:
     pricing = load_pricing(args.pricing)
 
     commits, personal_commits = collect_commits(unit, start, end)
-    split = collect_tokens(unit, start, end)
-    includes_codex = not args.no_codex
-    includes_grok = not args.no_grok
-    includes_cowork = not args.no_cowork
-    contributed = []
-    for wanted, label, collect in ((includes_codex, "Codex", collect_codex_tokens),
-                                   (includes_grok, "Grok", collect_grok_tokens),
-                                   (includes_cowork, "Cowork", collect_cowork_tokens)):
-        if not wanted:
-            continue
-        found = collect(unit, start, end)
-        if has_tokens(found):
-            contributed.append(label)
-        split = merge_split(split, found)
-    other_split, sessions, includes_other = collect_other_agents(
-        unit, start, end, parse_skip(args.skip))
-    split = merge_split(split, other_split)
-    work_bm, personal_bm = split
+    agents = collect_agents(unit, start, end, args)
+    work_bm, personal_bm = agents["split"]
     tokens, by_group = summarize_groups(unit, work_bm, commits, pricing)
     personal_tokens = summarize_tokens(personal_bm, pricing) if personal_bm else None
 
@@ -1956,22 +2861,26 @@ def main() -> None:
         "personal_commits": personal_commits,
         "tokens": tokens,
         "personal_tokens": personal_tokens,
-        "includes_codex": includes_codex,
-        "includes_grok": includes_grok,
-        "includes_cowork": includes_cowork,
-        "includes_other": includes_other,
+        "includes_codex": not args.no_codex,
+        "includes_grok": not args.no_grok,
+        "includes_cowork": not args.no_cowork,
+        "includes_other": agents["includes_other"],
         # Sources that actually put tokens in this report (the includes_* flags
-        # only say which were looked at).
-        "contributed": contributed + list(CONTRIBUTED_OTHER),
-        "sessions": sessions,
+        # only say which were looked at), and those whose tokens are estimated.
+        "contributed": agents["contributed"],
+        "estimated": agents["estimated"],
+        "sessions": agents["sessions"],
         "activity": summarize_activity(unit, commits, personal_commits, start, end),
     }
     report["worked_on"], report["worked_on_trimmed"] = collect_worked_on(
         unit, start, end, worked_on_agents(args))
+    add_agent_prs(report, unit, start, end)
     if by_group:
         report["by_group"] = by_group
 
     if args.json:
+        report["hours"] = collect_hours(unit, start, end, commits, agents["turns"],
+                                        not args.no_codex, not args.no_cowork)
         print(json.dumps(report, indent=2))
     else:
         print(render_text(report))

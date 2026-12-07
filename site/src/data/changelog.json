@@ -2,12 +2,22 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
-      "version": "0.7.2",
-      "date": "2026-12-06",
-      "added": [],
-      "changed": [],
+      "version": "0.8.0",
+      "date": "2026-12-04",
+      "added": [
+        "Standup works in Claude Cowork. The plugin starts a small local server that runs the report on your computer, outside Cowork’s sandbox, so a Cowork update has your sessions, tokens and cost, and follows your `style.md`.",
+        "Apps that show interactive views display the report as one: totals, commits by hour or day, each project with its commits and uncommitted files, and cost by model. Switch the period in place, then press Write the update.",
+        "Menus: a “Standup update” prompt that suggests the period, your units and the voices as you fill it in, and “Set up Standup”. In Claude Code, `/standup:standup` now shows what you can type after it.",
+        "Commits an agent made on its own (Claude, Cursor, Codex, Copilot, Jules, Devin) count in repos only you commit to, and each commit says which agent helped. Add your own agents’ names and branches in `config.json`.",
+        "Turn on GitHub with `\"github\": true` and the report lists the pull requests agents opened for you, wherever they ran: Claude on the web, Codex or Cursor in the cloud, a bot on your server. It runs your own `gh` once and sends GitHub only the report’s first day. Off by default."
+      ],
+      "changed": [
+        "Work you haven’t committed shows up even with no agent session behind it: files changed in the window, in the repo or any of its linked worktrees, generated files and lockfiles left out."
+      ],
       "fixed": [
-        "Agent sessions run in a T3 Code worktree count for the repository they belong to, as Superconductor’s and Conductor’s already did."
+        "The setup check dated Antigravity by its index file, which the app rewrites whenever it opens; it now uses the newest conversation.",
+        "An unknown unit’s error no longer lists `_comment` as a unit.",
+        "Work your agents did in a worktree from T3 Code, super.engineering or any other tool is counted under its project. That covers the Codex app, Cursor, Windsurf, Claude Squad, Conductor, Superconductor, Superset, Emdash, Vibe Kanban, uzi, Jean, Mux and Nimbalyst. Before, only Superconductor and Conductor worktrees were followed, and the rest of that work was missing from the report."
       ]
     },
     {

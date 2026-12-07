@@ -1,6 +1,7 @@
 ---
 name: standup
-description: Writes the user's standup update, what they and their coding agents did, from git commits and agent sessions, with token usage and an estimated cost, for today, a week, a month or any date range. Use when the user says "standup", "write my standup update", "what have we done today", "what have you worked on today", "what did I work on this week", "what did we ship this month", asks for an EOD, an EOW, a daily summary or a week recap, or asks "how many tokens did we use". Works on a git branch, a worktree path or a predefined named unit. Reads Claude Code, Codex, Grok, Claude Cowork, Gemini CLI and opencode (session counts for Cursor and Antigravity), including work run in orchestrator worktrees (Superconductor, Conductor). Personal projects the user lists are kept separate from the work totals. Designed to run cold in a fresh session with no prior chat context.
+description: Writes the user's standup update, what they and their coding agents did, from git commits and agent sessions, with token usage and an estimated cost, for today, a week, a month or any date range. Use when the user says "standup", "write my standup update", "what have we done today", "what have you worked on today", "what did I work on this week", "what did we ship this month", asks for an EOD, an EOW, a daily summary or a week recap, or asks "how many tokens did we use". Works on a git branch, a worktree path or a predefined named unit. Reads Claude Code, Codex, Grok, Claude Cowork, Gemini CLI, opencode, Cursor and Antigravity, including work run in orchestrator worktrees (T3 Code, Superconductor, Conductor and others). Personal projects the user lists are kept separate from the work totals. Designed to run cold in a fresh session with no prior chat context.
+argument-hint: "[today | yesterday | this week | last week | this month] [unit] [voice]"
 allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py)
 ---
 
@@ -15,6 +16,8 @@ allowed-tools: Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py *), Bash(python3 ${CL
 
 No period named → today. Do not ask. Flags and collectors: `standup.py --help` / `--check`.
 
+Asked what Standup can do (or `help`) → five lines at most: the periods, their units from `~/.claude/standup/units.json`, the voices, and one example to try.
+
 ## How to run
 
 `${CLAUDE_SKILL_DIR}` is this folder. Prefer `--json`.
@@ -27,6 +30,10 @@ python3 ${CLAUDE_SKILL_DIR}/standup.py --since 2026-06-10 --until 2026-06-16 --j
 
 Usual request "everything today" → `--unit work` when defined. Branch/project → `--branch` / `--unit`. "last 7 days" → `--days 7`. Week/month/range → `week.md`.
 
+### Sandbox (Cowork etc.)
+
+If home is not `/Users/…` or `/home/…`, use MCP `standup_check` / `standup_report` on the user's machine (`--path`/`--unit` as real paths). Its `settings` is what you can't read there: `style` is their `style.md` (follow it), `voice` their default, `own_voices` their voice files. Save feedback with `standup_remember`, not a file edit. If tools are missing, say sessions/tokens/cost cannot be read; never present that report as complete.
+
 ### Date window (verify before reporting)
 
 Resolve weekdays to `YYYY-MM-DD`, then confirm with `date` (macOS `date -j -f "%Y-%m-%d" DATE "+%A %Y-%m-%d"`; Linux `date -d DATE "+%A %Y-%m-%d"`). Recompute every time. Title: `Standup EOD <Weekday>, <Month> <ordinal>, <year>` — weekday and date must agree.
@@ -37,7 +44,7 @@ Resolve weekdays to `YYYY-MM-DD`, then confirm with `date` (macOS `date -j -f "%
 
 ## Write the update
 
-From commits + `worked_on` + `activity`: few themes (not one bullet per commit). Own words only—never paste asks/replies. Uncommitted/`activity` work = in progress, not shipped. Personal/`group` stay in their sections. Token headline: output + fresh input, grand total mostly cache reads; name only `contributed`; Cursor/Antigravity as session counts only. Cost ≈ list prices as of `prices_as_of`; call out `unpriced`. If `style.md` exists, follow it (Slack markup → `style.slack-markup.example.md`).
+From commits + `worked_on` + `activity`: few themes (not one bullet per commit). Own words only—never paste asks/replies. Uncommitted/`activity` work = in progress, not shipped. A commit's `agent` made it with you (`by_agent`: alone); `agent_prs` are pull requests agents opened elsewhere (cloud, a server): their work too. Personal/`group` stay in their sections. Token headline: output + fresh input, grand total mostly cache reads; name only `contributed`; Cursor/Antigravity as session counts only. Cost ≈ list prices as of `prices_as_of`; call out `unpriced`. If `style.md` exists, follow it (Slack markup → `style.slack-markup.example.md`).
 
 ## Voices and feedback
 

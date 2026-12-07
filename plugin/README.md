@@ -13,7 +13,8 @@ Each report combines:
 
 1. **Commits** from `git log`, filtered by branch, author and date.
 2. **Agent usage** for the same work, read from each agent's local files. Work
-   run in Superconductor, Conductor or T3 Code worktrees is attributed to its real repo.
+   run in a worktree (T3 Code, Superconductor, Conductor or any other tool) is
+   attributed to its real repo.
 3. **What was worked on**: what you asked in each agent session and the agent's
    last answer to it, from Claude Code, Cowork, Codex and opencode. This is how the
    update covers research, decisions and work not committed yet. A long window is
@@ -22,18 +23,23 @@ Each report combines:
 | Agent | What is read |
 | --- | --- |
 | Claude Code, Claude Cowork | Tokens and estimated cost |
-| Codex CLI | Tokens. Cost once you add its rates (see Cost) |
-| Grok CLI | Tokens, when its log holds usage records. Recent versions may not write them; `--check` says. Cost once you add its rates |
-| Gemini CLI | Tokens. Cost once you add its rates |
-| opencode | Tokens. Cost for Claude models; others once you add their rates |
-| Cursor | Session count only. Cursor keeps no token counts on disk. |
-| Antigravity | Session and step count only. Its transcripts are not readable. |
+| Codex CLI | Tokens and estimated cost |
+| Grok CLI | Tokens and estimated cost, from each session's folder |
+| Gemini CLI | Tokens and estimated cost |
+| opencode | Tokens and estimated cost for the models in the price table (see Cost) |
+| Cursor | Agent runs (its CLI and SDK, as T3 Code drives them): tokens and estimated cost. Editor chats: output tokens estimated from the text, as Cursor keeps no counts for them |
+| Antigravity | Tokens, model and estimated cost, from every store (the app, its CLI, T3 Code) |
 | Copilot CLI, Droid, Kiro, Windsurf, Qwen | Not read yet |
 
 Commits come from git, so the list of what shipped covers every agent, read or not.
+A commit an agent made alone (Claude, Cursor, Codex, Copilot, Jules, Devin) counts
+as yours in a repo only you commit to, and each commit says which agent helped.
+With `"github": true`, the report also lists the pull requests agents opened for
+you, from wherever they ran: Claude on the web, Codex or Cursor in the cloud, a bot
+on your own server.
 
 Everything is read from files on your machine, and the scripts open no network
-connection. See "What leaves your machine" for what the report itself contains.
+connection unless you turn on GitHub. See "What leaves your machine" for what the report itself contains.
 
 ## Requirements
 
@@ -83,12 +89,12 @@ report on the folder and branch you are in.
 | File | What it does |
 | --- | --- |
 | `units.json` | Named targets for `--unit <name>`: a repo, a branch, or a folder of repos. Start from `skills/standup/units.example.json`. |
-| `config.json` | `dev_roots` (where your repos live), `groups` (named sets of repos, each reported separately), `personal` (repo names kept out of the totals), `worktree_roots`, `oneshot_roots`. |
+| `config.json` | `dev_roots` (where your repos live), `groups` (named sets of repos, each reported separately), `personal` (repo names kept out of the totals), `worktree_roots`, `oneshot_roots`, `agents` (how your own agents sign commits and branches), `github` (`true` to list agents' pull requests). |
 | (first run) | `python3 plugin/skills/standup/standup.py --check` shows your code folders, the email commits are matched on and which agents have data. `--init` writes the three files below and never overwrites one. |
 | `style.md` | How the written report should look. Start from `skills/standup/style.example.md`, which pastes cleanly into Slack. When you correct an update ("shorter", "never mention sign-ins"), the skill adds a dated line under `## Learned from feedback` and tells you; "forget that" removes it. |
 | (Slack markup) | Say "with Slack markup" for bold names, identifiers in inline code and, when you ask for the numbers, a code block. It needs Slack's "Format messages with markup" setting. To make it your default, start `style.md` from `skills/standup/style.slack-markup.example.md`. |
 | `voices/<name>.md` | Your own writing voices. Built in: `pirate`, `genz`, `corporate`, `one-liner`, `observational`. Ask for one ("eod in pirate voice") or set `"voice"` in `config.json`. Facts and numbers never change, only the wording. |
-| `pricing.json` | USD per 1M tokens, per model family. Overrides the built-in table. |
+| `pricing.json` | USD per 1M tokens, per model. Adds to and overrides the built-in table. |
 
 Example `config.json`:
 
@@ -99,7 +105,9 @@ Example `config.json`:
     "consulting": ["acme-site", "beta-api"],
     "side": ["my-blog"]
   },
-  "personal": ["my-journal"]
+  "personal": ["my-journal"],
+  "agents": {"Hermes": {"authors": ["hermes@my-server"], "branches": ["hermes/"]}},
+  "github": true
 }
 ```
 
@@ -115,11 +123,14 @@ repos stay out of the totals. An update for one group never includes another's w
 - **Tokens are attributed by folder, branch and day, not by commit.** They
   include exploration that produced no commit.
 - **Cost is an estimate at API list prices.** On a subscription plan there is
-  no per-token charge. Only Anthropic models are priced out of the box; see Cost.
-- **Codex, Grok, Gemini CLI and opencode record no branch**, so their usage
+  no per-token charge. See Cost for which models are priced.
+- **Codex, Grok, Gemini CLI, opencode, Cursor and Antigravity record no branch**, so their usage
   matches by folder and day.
-- **Cursor and Antigravity contribute no tokens or cost**, only session counts.
-  Totals are lower than the truth on days you used them.
+- **Cursor's editor chats are estimated**: about 4 characters of what the agent
+  wrote to a token, output only. The report says how much is estimated.
+- **A task one agent hands another is not your ask.** When T3 Code delegates
+  to Cursor, Antigravity or Grok, that session's minutes and tokens count, its
+  prompts do not count as yours.
 - **History is only as long as your transcripts.** Claude Code deletes
   transcripts after 30 days unless you raise `cleanupPeriodDays` in
   `~/.claude/settings.json`.
@@ -144,26 +155,71 @@ repos stay out of the totals. An update for one group never includes another's w
 
 ## Cost
 
-The estimate uses Anthropic's API list prices, one row per model, as read on the date the
-report prints. On a subscription you pay none of it per token.
+The estimate uses each vendor's API list price, standard tier, one row per model,
+as read on the date the report prints. On a subscription you pay none of it per token.
 
-Models with no row are **unpriced**: their tokens are counted and their cost is left out,
-and the report says which. That is every non-Anthropic model (Codex, Grok, Gemini,
-opencode's providers) until you add rates to `~/.claude/standup/pricing.json`:
+Priced out of the box:
+
+| Vendor | Models |
+| --- | --- |
+| Anthropic | Fable, Mythos, Opus, Sonnet and Haiku, 4.5 and later |
+| OpenAI | GPT-6 Sol, Astra, Terra and Luna (Codex) |
+| Google | Gemini 4, 3.1, 3 and 2.5 (Gemini CLI, Antigravity) |
+| xAI | Grok 4.5 to 4.7, with Fast and 500k context (Grok, Cursor) |
+| Cursor | Composer 2.5. Auto is priced as Composer 2.5, because Cursor bills Auto as its own model and does not record which model served it. |
+
+Thinking levels and provider prefixes (`gemini-4-neon-high`, `google/…`, Grok
+Build's `grok-4.7-build`) are priced as their model. Long-prompt surcharges
+(Gemini 3.1 Pro and Grok above 200k tokens, GPT above 272k) are left out, because
+the logs do not say how long each prompt was, so those rows can run low.
+
+A model with no row is **unpriced**: its tokens are counted and its cost is left out,
+and the report says which. Antigravity conversations that record no model are
+unpriced for that reason. To price a model, or to use your own rates, add a row to
+`~/.claude/standup/pricing.json`:
 
 ```json
-{ "gpt": { "input": 1.25, "output": 10, "read": 0.125 } }
+{ "kimi": { "input": 0.6, "output": 3, "read": 0.1 } }
 ```
 
-A key prices every model id that starts with it. Rates are USD per million tokens.
+A key prices every model id that starts with it, and overrides the built-in row.
+Rates are USD per million tokens.
 
 ## What leaves your machine
 
-The scripts open no network connection. The report they print goes to your agent, which
+The scripts open no network connection unless `config.json` has `"github": true`.
+Then each report runs your own `gh` once to ask GitHub for pull requests that
+involve you, updated since the report's first day; the request carries that date
+and nothing else. The report they print goes to your agent, which
 means it goes to your model provider like anything else in the conversation: folder
 paths, commit subjects, the names of changed files, short excerpts of what you asked
 your agents and what they answered and, when a repo has commits by someone else, their
 email address.
+
+In Claude Code and the Claude app, the plugin also starts a small local MCP server,
+`standup_mcp.py`. It is for Claude Cowork, whose sandbox can't see your agents' session
+files: the server runs the same scripts on your computer, as you, and gives the agent
+the same report. So a Cowork session reads, through it, folders that Cowork itself does
+not share with the sandbox. It passes on only the scripts' report flags and `--init`,
+never one that writes or reads a file you name, and opens no network connection
+either. Each report also carries your `style.md`, default voice and own voices, which
+Cowork can't read. The one file it writes is `style.md`: a dated line under
+`## Learned from feedback` when you correct an update, or removing one when you say
+"forget that". Tried in Cowork on December 4, 2026: the server ran on the Mac.
+
+The same server makes Standup easy to find in apps with menus. It offers two
+prompts: **Standup update**, which suggests the period, your units and the
+voices as you fill it in, and **Set up Standup**. Claude Code lists them as
+`/mcp__plugin_standup_standup__standup` and `…__setup`, next to `/standup:standup`.
+Apps that show MCP Apps display the report as four cards: a poster of the
+period, the update in six voices, an hour-by-hour map of agent work, your asks
+and commits, and a receipt of tokens and cost. Pick a day, week, month or all of
+it in the view's header; **Write the update** asks your agent, and the text it
+writes appears in the update card. Other apps get the same report as text. The
+view lives in `skills/standup/app/` and the server puts it together into one
+file when an app asks for it: GSAP (its Standard licence) and the fonts
+Bricolage Grotesque and JetBrains Mono (SIL Open Font License, in `app/fonts/`)
+are inlined, so the view makes no network requests.
 
 ## License
 
