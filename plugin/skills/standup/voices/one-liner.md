@@ -8,8 +8,6 @@ Write each line as a deadpan one-liner: a plain setup, then a short turn at the 
 - One line in the report stays completely straight, so the others have something to stand next to.
 - Example: `• My Pension 🚧 → a pension site: scaffolded, prototyped, two rounds of art, nothing committed. Like a pension`
 
-Turn it up on each item's top line: commit to the bit. It may run to two short sentences
-when the joke needs the room. Under it, give at most one or two details a short beat of
-their own; the rest only take this voice's words. A joke on every detail wears out by the
-third item. The fact comes first and stays exact; the joke is built on that fact, never
-on an invented one.
+Commit to the deadpan on every item line. A line may run to two short sentences when the
+joke needs the room. Project names and the title stay as they are. The fact comes first and
+stays exact; the joke is built on that fact, never on an invented one.

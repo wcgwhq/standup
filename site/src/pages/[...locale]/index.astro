@@ -370,48 +370,35 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
               <figcaption class="text-sm text-[var(--color-muted)]">{ui.updateCaption}</figcaption>
               <div class="update mt-3">
                 <p class="update-title">{period.title}</p>
-                {/* Written exactly as it pastes into Slack: a bullet, the project in bold, its status
-                    mark, an arrow and what happened, then up to three details under it. Only the
-                    size and the spacing are ours. */}
-                <ul class="update-list">
-                  {period.update.map((item, index) => (
-                    <li>
-                      <span aria-hidden="true">•</span>
-                      <div>
-                        <strong class="update-project">{item.title}</strong>{' '}
-                        {index === 1 ? <Hi>{item.status}</Hi> : item.status}
-                        {index === 1 && n(1)}
-                        {' → '}
-                        {voices.map((voice) => (
-                          <span data-voice={voice.id} data-md={voice.id === 'plain' ? undefined : 'skip'}>
-                            {slack(item.text[voice.id]).map(({ part, code }) =>
-                              code ? <code>{part}</code> : part,
-                            )}
-                          </span>
-                        ))}
-                        {item.details &&
-                          voices.map((voice) => (
-                            <ul
-                              class="update-details"
-                              data-voice={voice.id}
-                              data-md={voice.id === 'plain' ? undefined : 'skip'}
-                            >
-                              {item.details[voice.id].map((detail) => (
-                                <li>
-                                  <span aria-hidden="true">◦</span>
-                                  <span>
-                                    {slack(detail).map(({ part, code }) =>
-                                      code ? <code>{part}</code> : part,
-                                    )}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          ))}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                {/* Written exactly as it pastes: each project on its own line, then one line per
+                    work item under it: a bullet, the item, its status mark, an arrow and what
+                    happened. The bold is what the copy key adds for Slack. Only the size and the
+                    spacing are ours. */}
+                {period.update.map((group) => (
+                  <div class="update-group">
+                    <p class="update-project">{group.project}</p>
+                    <ul class="update-list">
+                      {group.items.map((item) => (
+                        <li>
+                          <span aria-hidden="true">•</span>
+                          <div>
+                            <strong class="update-item">{item.title}</strong>{' '}
+                            {'mark' in item && item.mark ? <Hi>{item.status}</Hi> : item.status}
+                            {'mark' in item && item.mark && n(1)}
+                            {' → '}
+                            {voices.map((voice) => (
+                              <span data-voice={voice.id} data-md={voice.id === 'plain' ? undefined : 'skip'}>
+                                {slack(item.text[voice.id]).map(({ part, code }) =>
+                                  code ? <code>{part}</code> : part,
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
                 <p class="update-footer">{period.footer}</p>
               </div>
               {noted && (
@@ -860,7 +847,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
     outline-offset: 1px;
   }
   /* The update: the page's main exhibit, on a card of its own at reading size. The words and
-     their order are Slack's; nothing is rearranged. */
+     their order are the paste's; nothing is rearranged. */
   .update {
     padding: 1.5rem 1.5rem 1.35rem;
     border-radius: 1rem;
@@ -876,10 +863,13 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
     letter-spacing: -0.02em;
     line-height: 1.2;
   }
+  .update-group {
+    margin-top: 1.1rem;
+  }
   .update-list {
     display: grid;
-    gap: 0.6rem;
-    margin-top: 0.9rem;
+    gap: 0.45rem;
+    margin-top: 0.35rem;
   }
   .update-list li {
     display: grid;
@@ -887,15 +877,12 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
     gap: 0.35rem;
     line-height: 1.5;
   }
-  .update-details {
-    margin-top: 0.25rem;
-  }
-  .update-details li + li {
-    margin-top: 0.15rem;
-  }
   .update-project {
-    font-weight: 650;
+    font-weight: 700;
     letter-spacing: -0.01em;
+  }
+  .update-item {
+    font-weight: 600;
   }
   .update code {
     padding: 0.1em 0.35em;

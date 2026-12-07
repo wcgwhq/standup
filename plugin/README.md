@@ -91,7 +91,7 @@ report on the folder and branch you are in.
 | `units.json` | Named targets for `--unit <name>`: a repo, a branch, or a folder of repos. Start from `skills/standup/units.example.json`. |
 | `config.json` | `dev_roots` (where your repos live), `groups` (named sets of repos, each reported separately), `personal` (repo names kept out of the totals), `worktree_roots`, `oneshot_roots`, `agents` (how your own agents sign commits and branches), `github` (`true` to list agents' pull requests). |
 | (first run) | `python3 plugin/skills/standup/standup.py --check` shows your code folders, the email commits are matched on and which agents have data. `--init` writes the three files below and never overwrites one. |
-| `style.md` | How the written report should look. Start from `skills/standup/style.example.md`, which pastes cleanly into Slack. When you correct an update ("shorter", "never mention sign-ins"), the skill adds a dated line under `## Learned from feedback` and tells you; "forget that" removes it. |
+| `style.md` | How the written report should look. Start from `skills/standup/style.example.md`: projects first, and plain characters that paste cleanly into any chat app. When you correct an update ("shorter", "never mention sign-ins"), the skill adds a dated line under `## Learned from feedback` and tells you; "forget that" removes it. |
 | (Slack markup) | Say "with Slack markup" for bold names, identifiers in inline code and, when you ask for the numbers, a code block. It needs Slack's "Format messages with markup" setting. To make it your default, start `style.md` from `skills/standup/style.slack-markup.example.md`. |
 | `voices/<name>.md` | Your own writing voices. Built in: `pirate`, `genz`, `corporate`, `one-liner`, `observational`. Ask for one ("eod in pirate voice") or set `"voice"` in `config.json`. Facts and numbers never change, only the wording. |
 | `pricing.json` | USD per 1M tokens, per model. Adds to and overrides the built-in table. |
@@ -219,7 +219,7 @@ it in the view's header (where the app doesn't let the view run the tool
 itself, the card shows the prompt for your agent, with keys to send or copy it), and
 save the card on top as a PNG with the key beside the sun: the app saves it as a
 file where it can, or it goes to the clipboard. **Write the update** asks your agent, and the text it
-writes appears in the update card, in the voice you asked for. Only an app that says
+writes appears in the update card, in the voice you asked for. **Copy for Slack** copies it with the title and projects in bold the way that app reads them; the key beside it picks another app (Teams, Google Chat, Email, WhatsApp, Discord or plain text) and remembers it. Only an app that says
 it shows MCP Apps gets the cards' data; the others get the report as text, and the
 agent is never sent the report twice to fill the cards. The
 view lives in `skills/standup/app/` and the server puts it together into one
