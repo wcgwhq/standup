@@ -33,6 +33,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 HOME = os.path.expanduser("~")
 # Claude Code's own folder; CLAUDE_CONFIG_DIR moves it.
@@ -212,6 +213,16 @@ def run_git(path: str, *args: str) -> str:
         return out.stdout.strip()
     except Exception:
         return ""
+
+
+def pmap(fn, items) -> list:
+    """fn over items, results in order, up to eight at a time. For git: each call
+    waits on its own process, so threads run them side by side."""
+    items = list(items)
+    if len(items) < 2:
+        return [fn(i) for i in items]
+    with ThreadPoolExecutor(max_workers=min(8, len(items))) as pool:
+        return list(pool.map(fn, items))
 
 
 def load_json(path: str) -> dict:
@@ -659,8 +670,8 @@ def collect_commits(unit: dict, start: dt.date, end: dt.date) -> tuple[list, lis
     repos = discover_repos(unit["path"])
     work: list[dict] = []
     personal: list[dict] = []
-    for repo in repos:
-        commits = _log_repo(repo, unit, start, end)
+    logs = pmap(lambda repo: _log_repo(repo, unit, start, end), repos)
+    for repo, commits in zip(repos, logs):
         if unit.get("authors") and any(c.get("by_agent") for c in commits) \
                 and _shared_repo(repo, unit, start):
             commits = [c for c in commits if not c.get("by_agent")]
@@ -825,6 +836,8 @@ def collect_hours(unit: dict, start: dt.date, end: dt.date, commits: list, turns
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
                 for line in f:
+                    if line.startswith(API_RECORD):
+                        continue
                     try:
                         yield json.loads(line)
                     except ValueError:
@@ -875,7 +888,7 @@ def collect_hours(unit: dict, start: dt.date, end: dt.date, commits: list, turns
         if stamps and proj:
             busy(stamps, proj, agent)
 
-    for path in glob.glob(os.path.join(PROJECTS_DIR, "**", "*.jsonl"), recursive=True):
+    for path in claude_transcripts():
         if changed_since(path, start):
             claude_file(path, "Claude Code")
     folder_cache: dict = {}
@@ -1075,14 +1088,19 @@ def collect_tokens(unit: dict, start: dt.date, end: dt.date) -> tuple[dict, dict
     # keep the line with the most output (earlier lines of a streamed reply can
     # carry a partial count).
     seen: dict = {}
-    files = glob.glob(os.path.join(PROJECTS_DIR, "**", "*.jsonl"), recursive=True)
+    files = claude_transcripts()
     for f in files:
+        if not changed_since(f, start):
+            continue
         try:
             fh = open(f)
         except Exception:
             continue
         with fh:
             for line in fh:
+                # Only a reply carries usage; skip parsing the rest (most of the bytes).
+                if '"usage"' not in line or line.startswith(API_RECORD):
+                    continue
                 try:
                     o = json.loads(line)
                 except Exception:
@@ -1242,10 +1260,13 @@ def summarize_activity(unit: dict, commits: list, personal_commits: list,
     for repo in discover_repos(unit["path"]):
         if os.path.basename(repo) not in names:
             found.append((repo, 0))
+    # git status in each repo and its worktrees is most of the time here; run them side by side.
+    need = [repo for repo, turns in found if not turns or is_git_repo(repo)]
+    changes = dict(zip(need, pmap(lambda repo: repo_changes(repo, start, end), need)))
     rows = []
     for repo, turns in found:
         if not turns:
-            main, changed, touched = repo_changes(repo, start, end)
+            main, changed, touched = changes[repo]
             if os.path.basename(main) in names:
                 continue  # a linked worktree of a repo already listed
             names.add(os.path.basename(main))
@@ -1253,7 +1274,7 @@ def summarize_activity(unit: dict, commits: list, personal_commits: list,
                 continue
             repo = main
         elif is_git_repo(repo):
-            _, changed, _ = repo_changes(repo, start, end)
+            _, changed, _ = changes[repo]
         name = os.path.basename(repo)
         row = {"repo": name, "turns": turns, "commits": counted.get(name, 0)}
         if not turns:
@@ -1391,6 +1412,8 @@ def read_claude_session(path: str, unit: dict, start: dt.date, end: dt.date,
         return session
     with fh:
         for line in fh:
+            if line.startswith(API_RECORD):
+                continue
             try:
                 o = json.loads(line)
             except Exception:
@@ -1448,6 +1471,22 @@ def read_claude_session(path: str, unit: dict, start: dt.date, end: dt.date,
     return session
 
 
+_TRANSCRIPTS: list = []
+
+
+def claude_transcripts() -> list:
+    """Every Claude Code transcript file, found once per run: three readers need them."""
+    if not _TRANSCRIPTS:
+        _TRANSCRIPTS.extend(glob.glob(os.path.join(PROJECTS_DIR, "**", "*.jsonl"), recursive=True))
+    return list(_TRANSCRIPTS)
+
+
+# Claude Code's API request records (`{"type":"api-request…`) are a third of a
+# recent transcript's bytes and never hold a message, so they are skipped unread.
+# Only a line that starts with this text is skipped, so nothing else can be.
+API_RECORD = '{"type":"api-request'
+
+
 def changed_since(path: str, start: dt.date) -> bool:
     """A file last written before the window holds nothing in it."""
     try:
@@ -1458,7 +1497,7 @@ def changed_since(path: str, start: dt.date) -> bool:
 
 def claude_code_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
     seen: set = set()
-    files = glob.glob(os.path.join(PROJECTS_DIR, "**", "*.jsonl"), recursive=True)
+    files = claude_transcripts()
     return [read_claude_session(f, unit, start, end, seen)
             for f in files if "/subagents/" not in f and changed_since(f, start)]
 
@@ -1725,6 +1764,8 @@ def collect_codex_tokens(unit: dict, start: dt.date, end: dt.date) -> dict:
         files.extend(glob.glob(os.path.join(root, "**", "rollout-*.jsonl"), recursive=True))
 
     for f in files:
+        if not changed_since(f, start):
+            continue
         try:
             fh = open(f)
         except Exception:
@@ -1847,6 +1888,8 @@ def collect_cowork_tokens(unit: dict, start: dt.date, end: dt.date) -> dict:
             recursive=True))
 
     for f in files:
+        if not changed_since(f, start):
+            continue
         folders = cowork_session_folders(f, folder_cache)
         if not folders_match(folders, unit["path"]):
             continue
@@ -1863,6 +1906,8 @@ def collect_cowork_tokens(unit: dict, start: dt.date, end: dt.date) -> dict:
             continue
         with fh:
             for line in fh:
+                if '"usage"' not in line or line.startswith(API_RECORD):
+                    continue
                 try:
                     o = json.loads(line)
                 except Exception:

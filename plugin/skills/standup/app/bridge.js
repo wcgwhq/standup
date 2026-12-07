@@ -63,8 +63,12 @@
   function parse(result) {
     const text = ((result && result.content) || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
     if (!result || result.isError) return { error: text || "Standup couldn't make this report." };
+    // The update call keeps the report in _meta, for the view only, so the agent isn't sent it twice.
+    const full = result._meta && result._meta['standup/report'];
+    if (full && full.window) return { report: full };
     const sc = result.structuredContent;
     if (sc && sc.window) return { report: sc };
+    if (sc && sc.updates) return { updates: sc.updates };
     const at = text.indexOf('{');
     try { return { report: JSON.parse(text.slice(at)) }; } catch (e) { return { error: "Couldn't read the report this time." }; }
   }
@@ -97,12 +101,33 @@
   function take(result, scope, anchor) {
     const r = parse(result);
     if (r.error) { state.error = r.error; draw(); return; }
+    if (r.updates) { fetchFor(r.updates); return; }
     const rep = r.report;
     if (!scope) [scope, anchor] = placeOf(rep);
     learn(rep, scope);
     state.report = rep; state.scope = scope; state.anchor = anchor; state.error = '';
     state.cache.set(keyOf(scope, anchor), rep);
     draw();
+  }
+
+  // A host that drops _meta passes the update without its report: ask the server for the report.
+  async function fetchFor(updates) {
+    const input = state.input || {};
+    if (!state.caps.serverTools) { state.error = "This app didn't pass the report to the view."; draw(); return; }
+    const seq = ++state.seq;
+    el.classList.add('is-busy');
+    try {
+      const result = await request('tools/call', { name: 'standup_report', arguments: { period: input.period || 'day', args: input.args || [] } }, 300000);
+      if (seq !== state.seq) return;
+      el.classList.remove('is-busy');
+      const r = parse(result);
+      if (r.report) r.report.updates = updates;
+      take(r.report ? { structuredContent: r.report } : result);
+    } catch (e) {
+      if (seq !== state.seq) return;
+      el.classList.remove('is-busy');
+      state.error = e.message; draw();
+    }
   }
 
   async function pick(scope, anchor) {
@@ -151,8 +176,11 @@
     const rep = state.error ? empty(state.scope, state.anchor) : state.report;
     if (!rep) return;
     const unitName = flag('--unit') || ((rep.unit && rep.unit.path) || '').split('/').filter(Boolean).pop() || '';
+    // Open on the voice the agent wrote: the user's default when it is there, else the first one.
+    const written = Object.keys(rep.updates || {}), preferred = String((rep.settings || {}).voice || 'plain').toLowerCase().replace(/[^a-z]/g, '');
+    const voice = written.includes(preferred) ? preferred : written[0] || 'plain';
     window.StandupView.render(el, rep, {
-      minute: now, nowMin: now, today: t, isToday: state.scope === 'day' && state.anchor === t,
+      voice, minute: now, nowMin: now, today: t, isToday: state.scope === 'day' && state.anchor === t,
       scope: state.scope, anchor: state.anchor, unitName, error: state.error || null,
       days: Object.keys(state.days).length ? state.days : null, first: state.first,
       onPick: pick,
