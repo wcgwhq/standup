@@ -102,11 +102,13 @@ const installs = install.agents.map((agent) => ({
   note:
     agent.id === 'claude'
       ? ''
-      : agent.id === 'cursor'
-        ? ui.installCursor
-        : agent.command.startsWith('git clone')
-          ? ui.installCopy
-          : ui.installOther,
+      : agent.id === 'cowork'
+        ? ui.installCowork
+        : agent.id === 'cursor'
+          ? ui.installCursor
+          : agent.command.startsWith('git clone')
+            ? ui.installCopy
+            : ui.installOther,
 }));
 
 // The receipt's header: what kind of slip it is, then the dates from the update's own title.
@@ -186,11 +188,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
         {/* From 768px the first sentence stays on one line, even where it runs past the column. */}
         <span class="md:whitespace-nowrap">{ui.headline}</span> <span class="block">{ui.headlineTurn}</span>
       </h1>
-      <p
-        id="lede"
-        class="max-w-prose text-lg leading-relaxed text-pretty sm:text-xl sm:leading-relaxed"
-        data-ledes={JSON.stringify(ledes)}
-      >
+      <p id="lede" class="max-w-prose text-lg text-pretty sm:text-xl" data-ledes={JSON.stringify(ledes)}>
         {ledeBefore}
         <span class="lede-time">6:21pm</span>
         {ledeAfter}
@@ -225,7 +223,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
             copy={ui.copyCommand}
             copied={ui.copied}
             send={ui.sendLater}
-            shell
+            shell={agent.id !== 'cowork'}
             mark="standup"
           />
           {agent.note && <p class="mt-2 text-sm text-[var(--color-muted)]">{agent.note}</p>}
@@ -624,12 +622,13 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
   .examples sup {
     margin-inline-start: 0.3em;
     font-size: 0.7em;
-    font-weight: 700;
+    font-weight: 600;
   }
   /* The install command for Claude Code shows unless another agent is picked. */
   [data-agent]:not([data-agent='claude']) {
     display: none;
   }
+  .install:has([value='cowork']:checked) [data-agent='claude'],
   .install:has([value='codex']:checked) [data-agent='claude'],
   .install:has([value='cursor']:checked) [data-agent='claude'],
   .install:has([value='gemini']:checked) [data-agent='claude'],
@@ -638,6 +637,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
   .install:has([value='other']:checked) [data-agent='claude'] {
     display: none;
   }
+  .install:has([value='cowork']:checked) [data-agent='cowork'],
   .install:has([value='codex']:checked) [data-agent='codex'],
   .install:has([value='cursor']:checked) [data-agent='cursor'],
   .install:has([value='gemini']:checked) [data-agent='gemini'],
@@ -743,7 +743,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
       flex: 1 0 auto;
       flex-direction: column;
       gap: 0.3rem;
-      padding: 0.6rem 0.75rem 0.5rem;
+      padding: 0.6rem 0.4rem 0.5rem;
       font-size: 0.75rem;
     }
     .picker-agents label:not(:has(:checked)) .picker-name {
@@ -785,8 +785,8 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
   }
   .update-title {
     font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 1.2;
   }
   .update-group {
@@ -804,7 +804,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
     line-height: 1.5;
   }
   .update-project {
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.01em;
   }
   .update-item {
@@ -816,6 +816,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
     border-radius: 0.3em;
     background: var(--surface-well-soft);
     font-family: var(--font-mono);
+    letter-spacing: 0;
     font-size: 0.85em;
   }
   .update-footer {
@@ -858,6 +859,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
     border-radius: 0.6rem;
     background: var(--surface-well-soft);
     font-family: var(--font-mono);
+    letter-spacing: 0;
   }
   .ask-sign {
     color: var(--color-muted);
@@ -1252,7 +1254,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
     padding-inline-start: 1.5em;
   }
   .notes li::marker {
-    font-weight: 700;
+    font-weight: 600;
     color: var(--color-ink);
   }
 </style>

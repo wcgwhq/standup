@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://standup.wcgw.fun">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/hero-dark.png">
-      <img src="docs/readme/hero-light.png" width="640" alt="Standup. You and your agents were busy all day. Doing what?">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/app-dark.png">
+      <img src="docs/readme/app-light.png" width="560" alt="Standup's app for Monday 7 December 2026: 19 hours of agent work in standup-site, three agents at once around 8pm, agent time in three-hour blocks with midday the busiest at 6 hours 18 minutes, 82 prompts, 27 commits, 3.5 million tokens out and $382 at list price. Above it, the periods: Today, Yesterday and a calendar for any day, week, month or all of it. Below it, a dock with the four cards in small, the time of day, and keys for setup and saving.">
     </picture>
   </a>
 </p>
@@ -34,6 +34,7 @@ Pick your agent, run one command, then say "write my standup update".
 | Agent | Command |
 | --- | --- |
 | Claude Code | `/plugin install standup --marketplace wcgwhq/standup` |
+| Claude Cowork | On the Plugins page, choose Add marketplace and enter `wcgwhq/standup`, then install Standup |
 | Codex | `codex plugin marketplace add wcgwhq/standup && codex plugin add standup@standup` |
 | Cursor | `cursor-agent plugin marketplace add https://github.com/wcgwhq/standup`, then turn Standup on under Plugins |
 | Gemini CLI | `gemini extensions install https://github.com/wcgwhq/standup` |
@@ -50,8 +51,8 @@ Standup comes with an app. In the Claude app, Codex in the ChatGPT app and T3 Co
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/app-dark.png">
-    <img src="docs/readme/app-light.png" width="560" alt="Standup's app for Monday 7 December 2026: 19 hours of agent work in standup-site, three agents at once around 8pm, agent time in three-hour blocks with midday the busiest at 6 hours 18 minutes, 88 prompts, 33 commits, 3.5 million tokens out and $382 at list price. Above it, the periods: Today, Yesterday and a calendar for any day, week, month or all of it. Below it, the time of day, the four cards in small, and keys for setup and saving.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/map-dark.png">
+    <img src="docs/readme/map-light.png" width="560" alt="The map card for Monday 7 December 2026, hour by hour: a bar for each hour as tall as the agents working in it, three at once around 8pm, a mark for each hour you prompted and a dot for each commit, 18 hours 34 minutes in standup-site.">
   </picture>
 </p>
 
@@ -97,7 +98,7 @@ Behind the update are the numbers: commits per repo, projects with work and no c
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/receipt-dark.png">
-    <img src="docs/readme/receipt-light.png" width="520" alt="The numbers for 17 November 2026: 19 commits in two repos, one project with work on disk, 385.04 million tokens, about $192 at API list prices.">
+    <img src="docs/readme/receipt-light.png" width="560" alt="The receipt card for Monday 7 December 2026: 18 hours 34 minutes of agent time, 82 prompts, 27 commits in standup-site, 209 files not committed yet, and 538 million tokens, 3.5 million of them output.">
   </picture>
 </p>
 
@@ -120,7 +121,7 @@ A week is covered Monday to Sunday, day by day, and a whole month the same way. 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/week-dark.png">
-    <img src="docs/readme/week-light.png" width="520" alt="Commits per day for the week of 9 November 2026: 104 on Monday, 22 on Tuesday, 11 on Wednesday, 9 on Thursday, none on Friday, 7 on Saturday, 1 on Sunday.">
+    <img src="docs/readme/week-light.png" width="560" alt="The week of 30 November to 6 December 2026: a row for each day with its agent hours, 61 hours across 5 projects, Sunday the busiest at 23 hours, 330 prompts, 75 commits, 9.1 million tokens out and $851 at list price.">
   </picture>
 </p>
 
@@ -128,12 +129,7 @@ A week is covered Monday to Sunday, day by day, and a whole month the same way. 
 
 What shipped comes from git, whoever wrote it, you or an agent. What you worked on comes from what you asked your agents and what they answered. Token counts come from the files each agent keeps on your disk.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/sources-dark.png">
-    <img src="docs/readme/sources-light.png" width="520" alt="git: every commit. Claude Code, Codex, Grok, Gemini CLI, opencode, Cowork, Cursor and Antigravity: tokens and cost.">
-  </picture>
-</p>
+It reads git and eight agents: Claude Code, Codex, Grok, Gemini CLI, opencode, Cowork, Cursor and Antigravity.
 
 - **Work, consulting and side projects stay apart.** Point it at the folder that holds all your repos, name your groups, and each gets its own commits and its own cost.
 - **Agents that work elsewhere count.** A commit Claude, Cursor, Codex, Copilot, Jules or Devin made on its own counts in your repos. Turn on GitHub and the pull requests agents opened for you in the cloud or on a server are listed too.

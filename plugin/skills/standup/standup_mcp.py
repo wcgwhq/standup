@@ -91,8 +91,7 @@ APP_URI = "ui://standup/report.html"
 APP_MIME = "text/html;profile=mcp-app"
 APP_DIR = os.path.join(HERE, "app")
 APP_FONTS = [  # (file, weight, extra descriptors)
-    ("bricolage-grotesque-latin-standard-normal.woff2", "200 800", "font-stretch:75% 100%;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;"),
-    ("bricolage-grotesque-latin-ext-wght-normal.woff2", "200 800", "unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;"),
+    ("allo.woff2", "300 800", ""),
     ("jetbrains-mono-latin-400-normal.woff2", "400", ""),
     ("jetbrains-mono-latin-700-normal.woff2", "700", ""),
 ]
@@ -651,7 +650,7 @@ def app_html() -> str:
 
     faces = []
     for name, weight, extra in APP_FONTS:
-        family = "JetBrains Mono" if name.startswith("jetbrains") else "Bricolage Grotesque"
+        family = "JetBrains Mono" if name.startswith("jetbrains") else "Allo"
         with open(os.path.join(APP_DIR, "fonts", name), "rb") as f:
             data = base64.b64encode(f.read()).decode("ascii")
         faces.append(f"@font-face{{font-family:'{family}';font-style:normal;font-display:block;"

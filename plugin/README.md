@@ -233,7 +233,7 @@ it shows MCP Apps gets the cards' data; the others get the report as text, and t
 agent is never sent the report twice to fill the cards. The
 view lives in `skills/standup/app/` and the server puts it together into one
 file when an app asks for it: GSAP (its Standard licence) and the fonts
-Bricolage Grotesque and JetBrains Mono (SIL Open Font License, in `app/fonts/`)
+Allo and JetBrains Mono (SIL Open Font License, in `app/fonts/`)
 are inlined, so the view makes no network requests.
 
 Codex in the ChatGPT app shows the cards in the chat. Agents that can't show them (Codex,

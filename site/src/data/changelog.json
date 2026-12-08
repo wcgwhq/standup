@@ -2,6 +2,15 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.9.4",
+      "date": "2026-12-08",
+      "added": [],
+      "changed": [
+        "The cards and Wrapped are set in Allo, a rounder sans, in place of Bricolage Grotesque, with tighter leading and nothing heavier than 600."
+      ],
+      "fixed": ["UP LATE's hour numerals no longer run into each other."]
+    },
+    {
       "version": "0.9.3",
       "date": "2026-12-08",
       "added": [

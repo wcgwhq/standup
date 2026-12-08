@@ -117,7 +117,13 @@ const install = JSON.parse(readFileSync(new URL('../src/data/install.json', impo
 const commands = install.agents.map((agent) => {
   const command = agent.command.replace('{repo}', install.repo);
   const note =
-    agent.id === 'cursor' ? ui.installCursor : command.startsWith('git clone') ? ui.installCopy : '';
+    agent.id === 'cowork'
+      ? ui.installCowork
+      : agent.id === 'cursor'
+        ? ui.installCursor
+        : command.startsWith('git clone')
+          ? ui.installCopy
+          : '';
   return `- ${agent.name}: \`${command}\`${note ? `. ${note}` : ''}`;
 });
 const repo = `https://github.com/${install.repo}`;
