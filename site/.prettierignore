@@ -10,3 +10,5 @@ wcgw.json
 .impeccable
 # Written by scripts/room/room.py, in its own layout.
 src/data/wrapped-room.json
+# Baked by scripts/view-sample.py, kept compact.
+src/data/view-sample.json

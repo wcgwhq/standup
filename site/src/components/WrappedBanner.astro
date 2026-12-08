@@ -1,0 +1,382 @@
+---
+/**
+ * The way from the homepage to /wrapped/: a small sheet in the Wrapped page's own grammar (one
+ * ink, ruled cells, the name one letter to a cell), with three real posters from its gallery and
+ * the year as a ruler, inked up to today. Each visit deals three posters at random, as Wrapped
+ * deals its own set. The days left are counted again in the visitor's browser; without
+ * JavaScript the page shows the count from the day it was built.
+ * Shown while `released` is true in src/data/wrapped.json.
+ */
+import wrapped from '@/data/wrapped.json';
+
+interface Props {
+  href: string;
+  title: string;
+  go: string;
+  /** "{n} days left in {year}." and its one-day and year-over forms. */
+  left: string;
+  leftOne: string;
+  leftNone: string;
+}
+const { href, title, go, left, leftOne, leftNone } = Astro.props;
+
+const year = Number(wrapped.to.slice(0, 4));
+const start = Date.UTC(year, 0, 1);
+const length = (Date.UTC(year + 1, 0, 1) - start) / 864e5;
+const today = Math.floor((Date.now() - start) / 864e5);
+const words = { left, leftOne, leftNone, year: String(year) };
+const daysLeft = (n: number) =>
+  (n <= 0 ? leftNone : n === 1 ? leftOne : left).replace('{n}', String(n)).replace('{year}', String(year));
+
+// The ruler: the days gone as one low bar, the days left standing as a tick each, to be counted.
+// The first of each month is a taller tick, with its initial under it.
+const W = 730;
+const at = (d: number) => (d / length) * W;
+const months = Array.from({ length: 12 }, (_, m) => ({
+  day: (Date.UTC(year, m, 1) - start) / 864e5,
+  name: new Date(Date.UTC(year, m, 1)).toLocaleString('en', { month: 'narrow', timeZone: 'UTC' }),
+}));
+const done = Math.min(Math.max(today, 0), length);
+const daysTicks = (from: number) =>
+  Array.from(
+    { length: Math.max(0, length - from) },
+    (_, i) => `M${at(from + i + 0.5).toFixed(1)} 12V30`,
+  ).join('');
+
+// Three posters dealt at build, and a fourth waiting under the cell to be dealt in; the browser
+// shuffles the whole deck and keeps dealing from it.
+const deck = wrapped.gallery.map((poster) => poster.file);
+const dealt = ['04', '02', '09', deck[0]];
+---
+
+{wrapped.released && (
+  <a
+    class="wb"
+    href={href}
+    data-deck={JSON.stringify(deck)}
+    data-words={JSON.stringify(words)}
+    data-year={year}
+    data-md-text={`${title} ${go} ${year}.`}
+  >
+    <span class="wb-word" aria-hidden="true">
+      {'WRAPPED'.split('').map((letter) => (
+        <span>{letter}</span>
+      ))}
+    </span>
+    <span class="wb-copy">
+      <span class="wb-title">{title}</span>
+      <span class="wb-go">
+        {go} {year}
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 8h11M9 4l4 4-4 4" />
+        </svg>
+      </span>
+    </span>
+    <span class="wb-deck" aria-hidden="true">
+      <span class="wb-stage">
+        {dealt.map((file) => (
+          <span class="wb-card">
+            <span class="wb-float">
+              <img
+                src={`/wrapped/${file}.webp`}
+                alt=""
+                width="720"
+                height="1280"
+                loading="lazy"
+                decoding="async"
+              />
+              <span class="wb-glint"></span>
+            </span>
+          </span>
+        ))}
+      </span>
+    </span>
+    <span class="wb-year">
+      <span class="wb-ruler" aria-hidden="true">
+        <svg viewBox={`0 0 ${W} 30`} preserveAspectRatio="none" data-w={W}>
+          <path class="wb-months" d={months.map((m) => `M${at(m.day).toFixed(1)} 0V30`).join('')} />
+          <rect class="wb-past" x="0" y="24" height="6" width={at(done)} />
+          <path class="wb-future" d={daysTicks(done)} />
+        </svg>
+        {months.map((m) => (
+          <span style={`left: ${((m.day / length) * 100).toFixed(2)}%`}>{m.name}</span>
+        ))}
+      </span>
+      <span class="wb-left">{daysLeft(length - done)}</span>
+    </span>
+  </a>
+)}
+
+<style>
+  /* One ink, as on the Wrapped sheet: the accent's text cut, rules included. */
+  .wb {
+    --rule: 1.5px;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    border-block-start: var(--rule) solid;
+    border-inline-start: var(--rule) solid;
+    color: var(--color-accent-text);
+    text-decoration: none;
+    container-type: inline-size;
+  }
+  .wb > * {
+    min-width: 0;
+    border-inline-end: var(--rule) solid;
+    border-block-end: var(--rule) solid;
+  }
+
+  .wb-word {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    font-size: 14cqw;
+    font-stretch: 75%;
+    font-weight: 700;
+    line-height: 1.08;
+    text-align: center;
+  }
+  .wb-word span:not(:last-child) {
+    border-inline-end: var(--rule) solid;
+  }
+
+  .wb-copy {
+    display: flex;
+    grid-column: span 4;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1rem 1rem 0.9rem;
+  }
+  .wb-title {
+    font-size: clamp(1.35rem, 5.2cqw, 2rem);
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .wb-go {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .wb-go svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    transition: transform 180ms ease-out;
+  }
+
+  /* A hand of three posters, fanned. Without JavaScript, or under reduced motion, it holds still
+     and hover spreads it. With motion, the script below keeps it alive: it deals a new poster from
+     the whole deck every few seconds, breathes while it waits, and leans toward the pointer. */
+  .wb-deck {
+    position: relative;
+    grid-column: span 3;
+    min-height: 11.5rem;
+    overflow: hidden;
+    perspective: 900px;
+  }
+  .wb-stage {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+  .wb-card {
+    --turn: 0deg;
+    --shift: 0%;
+    --lift: 0%;
+    --raise: 0;
+    position: absolute;
+    bottom: -16%;
+    left: 50%;
+    width: 44%;
+    transform: translateX(calc(-50% + var(--shift))) translateY(var(--lift)) rotate(var(--turn));
+    transform-origin: 50% 100%;
+    transition: transform 180ms ease-out;
+  }
+  .wb-card:nth-child(1) {
+    --turn: -10deg;
+    --shift: -28%;
+  }
+  .wb-card:nth-child(3) {
+    --turn: 10deg;
+    --shift: 28%;
+  }
+  .wb-card:nth-child(4) {
+    visibility: hidden;
+  }
+  .wb:hover .wb-card:nth-child(1),
+  .wb:focus-visible .wb-card:nth-child(1) {
+    --turn: -14deg;
+    --shift: -36%;
+  }
+  .wb:hover .wb-card:nth-child(2),
+  .wb:focus-visible .wb-card:nth-child(2) {
+    --lift: -5%;
+  }
+  .wb:hover .wb-card:nth-child(3),
+  .wb:focus-visible .wb-card:nth-child(3) {
+    --turn: 14deg;
+    --shift: 36%;
+  }
+  .wb-float {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.04);
+  }
+  /* Lift is a shadow that shows on state, never at rest (G13): its opacity follows --raise. */
+  .wb-float::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: 0 24px 40px -18px rgb(0 0 0 / 0.45);
+    opacity: var(--raise);
+    pointer-events: none;
+  }
+  .wb-float img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  /* The light on a glossy print, moved across it by the pointer and by each new deal. */
+  .wb-glint {
+    position: absolute;
+    inset: 0 -100%;
+    background: linear-gradient(
+      105deg,
+      transparent 42%,
+      rgb(255 255 255 / 0.5) 49%,
+      rgb(255 255 255 / 0.12) 53%,
+      transparent 60%
+    );
+    mix-blend-mode: soft-light;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .wb:hover .wb-go svg,
+  .wb:focus-visible .wb-go svg {
+    transform: translateX(3px);
+  }
+
+  /* The year: a tick a day, inked up to today. */
+  .wb-year {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: 0.4rem;
+    padding: 0.9rem 1rem 0.8rem;
+  }
+  .wb-ruler {
+    position: relative;
+    display: block;
+    padding-bottom: 1.1rem;
+  }
+  .wb-ruler svg {
+    display: block;
+    width: 100%;
+    height: 2rem;
+  }
+  .wb-ruler path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+  .wb-past {
+    fill: currentColor;
+  }
+  .wb-ruler > span {
+    position: absolute;
+    bottom: 0;
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    line-height: 1;
+  }
+  .wb-left {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .wb:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 4px;
+  }
+
+  @container (max-width: 30rem) {
+    .wb-copy,
+    .wb-deck {
+      grid-column: 1 / -1;
+    }
+    .wb-deck {
+      min-height: 13rem;
+    }
+    .wb-card {
+      width: 32%;
+    }
+  }
+
+  /* Alive, the script moves the cards; the still fan's transitions would fight it. */
+  .wb[data-live] .wb-card {
+    transform: none;
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .wb-card,
+    .wb-go svg {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  import { liven } from '@/lib/wrapped-deck';
+
+  // Deal three posters for this visit, and count the days left from the visitor's own today.
+  const banner = document.querySelector<HTMLElement>('.wb');
+  if (banner) {
+    const deck: string[] = JSON.parse(banner.dataset.deck || '[]');
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    banner.querySelectorAll('img').forEach((img, i) => deck[i] && (img.src = `/wrapped/${deck[i]}.webp`));
+    liven(banner, deck);
+
+    const words = JSON.parse(banner.dataset.words || '{}');
+    const year = Number(banner.dataset.year);
+    const now = new Date();
+    const start = new Date(year, 0, 1);
+    const length = Math.round((+new Date(year + 1, 0, 1) - +start) / 864e5);
+    const done = Math.min(
+      Math.max(Math.floor((+new Date(now.getFullYear(), now.getMonth(), now.getDate()) - +start) / 864e5), 0),
+      length,
+    );
+    const n = length - done;
+    const say = (n <= 0 ? words.leftNone : n === 1 ? words.leftOne : words.left)
+      .replace('{n}', String(n))
+      .replace('{year}', words.year);
+    const left = banner.querySelector('.wb-left');
+    if (left) left.textContent = say;
+    const svg = banner.querySelector<SVGSVGElement>('.wb-ruler svg');
+    const W = Number(svg?.dataset.w);
+    const at = (d: number) => (d / length) * W;
+    banner.querySelector('.wb-past')?.setAttribute('width', String(at(done)));
+    banner
+      .querySelector('.wb-future')
+      ?.setAttribute(
+        'd',
+        Array.from({ length: n > 0 ? n : 0 }, (_, i) => `M${at(done + i + 0.5).toFixed(1)} 12V30`).join(''),
+      );
+  }
+</script>
