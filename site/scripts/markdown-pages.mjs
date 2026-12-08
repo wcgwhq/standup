@@ -134,8 +134,6 @@ const llms = [
   '',
   ...commands,
   '',
-  ui.installNote,
-  '',
   ...sections.flatMap(({ name, pages }) => [
     `## ${name}`,
     '',

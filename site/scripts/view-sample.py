@@ -10,8 +10,8 @@ Run it on Radu's machine, from site/:  python3 scripts/view-sample.py
 It reads his agents' logs and git, like the plugin does, so it takes a few minutes.
 
 The window: "today" is TODAY below, and the frame's clock is set to that day (at the visitor's
-own time). The sample holds that month: every day of it, every week that starts in it, the
-month, and "all of it", which here is the month too, because earlier months name client
+own time). The sample holds FIRST to TODAY: every day, every week that starts in it, every
+month, and "all of it", which here starts at FIRST too, because earlier months name client
 repositories. A period outside it shows the view's error, with the frame's own line. Projects with Romanian names are shown in
 English, as in sample-report.json. vibe-check is personal, as in his settings when the
 homepage sample was read, so the view keeps it apart.
@@ -35,7 +35,8 @@ sys.path.insert(0, SKILL)
 import standup_mcp as mcp  # noqa: E402
 
 UNIT = "work"
-TODAY = "2026-11-30"
+FIRST = "2026-11-01"
+TODAY = "2026-12-08"
 OPEN = "2026-11-26"  # the day the view opens on
 PERSONAL = ["vibe-check"]
 NAMES = {
@@ -107,7 +108,7 @@ def day(k: str) -> dt.date:
 
 def main() -> None:
     today = day(TODAY)
-    first = today.replace(day=1)
+    first = day(FIRST)
     reports: dict[str, dict] = {}
     days = [(first + dt.timedelta(days=n)).isoformat() for n in range((today - first).days + 1)]
     # Four at a time: each run is its own process.
@@ -121,10 +122,10 @@ def main() -> None:
         rep = scrub(report("week", ["--since", start.isoformat(), "--until", end.isoformat()]))
         rep["window"] = {**rep["window"], "kind": "week", "complete": end == start + dt.timedelta(days=6)}
         reports[f"week:{start.isoformat()}"] = rep
-    month = TODAY[:7]
-    rep = scrub(report("week", ["--month", month]))
-    reports[f"month:{month}"] = rep
-    # All of it is the month: the sample starts there. The view says from which day.
+    for month in sorted({k[:7] for k in days}):
+        reports[f"month:{month}"] = scrub(report("week", ["--month", month]))
+    # All of it starts at FIRST: the sample starts there. The view says from which day.
+    rep = scrub(report("week", ["--since", FIRST, "--until", TODAY]))
     reports["all"] = {**rep, "window": {**rep["window"], "kind": "range", "start": "2020-01-01", "label": None}}
 
     with open(UPDATE_FILE, encoding="utf-8") as f:
