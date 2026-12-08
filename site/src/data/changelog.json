@@ -2,6 +2,17 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.8.11",
+      "date": "2026-12-08",
+      "added": [],
+      "changed": [
+        "The row under the cards is now a dock on a shelf of frosted glass, in light and dark. On a computer it sits 12px from the bottom, only as wide as what is on it: the four card thumbnails stand on the shelf, rising past its top and set down a little askew, then a divider, then the time of day, setup and save. The card on top is lifted, with a dot under it; a card's name shows when you point at it.",
+        "On a phone the thumbnails take a row of their own, rising out of the shelf, with a toolbar under them: the time of day at the left, setup and Export at the right. Export is the save key, named.",
+        "The receipt's thumbnail is the paper alone, at a receipt's proportions, and the cards have a finer edge and a softer, layered shadow."
+      ],
+      "fixed": []
+    },
+    {
       "version": "0.8.10",
       "date": "2026-12-08",
       "added": [],
