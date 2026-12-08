@@ -2121,15 +2121,31 @@ function chosen() {
   const said = POSTERS.find((fn) => AGENTS_SAID.has(fn.name)) || POSTERS[Math.floor(POSTERS.length / 2)];
   return [POSTERS[0], said, POSTERS[POSTERS.length - 1]].filter((fn, i, all) => fn && all.indexOf(fn) === i);
 }
-// The caption: the prompts, then the two most telling things the agents did, then the link.
+// The caption: loud, in the money and in what the agents said, then the link. One of a few lines, each
+// only when its numbers are there, picked by the deal's seed so Shuffle changes it too. The money is the
+// estimate at API prices, and says so. With no money, the prompts and two things the agents did.
 function caption() {
-  const right = said('youre_right') + said('absolutely_right'), sw = R.should_work || {};
+  const Y = DATA.start.slice(0, 4), P = int(A.total), T = DATA.tokens.total_human, est = COST.estimated_usd;
+  const right = said('youre_right') + said('absolutely_right'), sw = R.should_work || {}, top = (A.repeats || [])[0];
+  const late = sum((A.hours || []).slice(0, 5)), peak = COST.by_month.reduce((m, x) => (x.usd > (m ? m.usd : 0) ? x : m), null);
+  const tail = ` Print yours: ${HOME} #StandupWrapped`;
+  if (est >= 1) {
+    const $ = '≈' + usd(est);
+    const lines = [
+      right >= 3 && AD.total >= 3 && `${Y}: ${P} prompts, ${T} tokens, ${$} at API prices. My agents told me I was right ${int(right)} times and admitted a mistake ${int(AD.total)} times. Worth every cent.`,
+      top && top.count >= 5 && peak && `I burned ${$} worth of tokens in ${Y} (at API prices) typing "${clipText(top.ask, 32)}" ${int(top.count)} times. Peak delusion: ${isoDate(peak.month + '-15').toLocaleString('en', { month: 'long' })}, ≈${usd(peak.usd)} in one month.`,
+      late >= 20 && sw.said >= 3 && `${P} prompts. ${$} at API prices, ≈${usd(COST.per_prompt)} a prompt. ${int(late)} of them after midnight. My agents said "should work now" ${int(sw.said)} times${sw.then_no >= 3 ? `; ${int(sw.then_no)} times it didn't` : ''}. Still shipping.`,
+      said('sorry') >= 3 && `My agents and I went through ${T} tokens in ${Y}: ${$} at API prices, ≈${usd(COST.per_day)} a day for ${int(COST.active_days)} days. They apologised ${int(said('sorry'))} times. I didn't.`,
+    ].filter(Boolean);
+    if (lines.length) return lines[SEED % lines.length] + tail;
+  }
   const did = [[right, `told me I was right ${int(right)} times`], [AD.total, `admitted a mistake ${int(AD.total)} times`],
     [sw.said, `said "should work now" ${int(sw.said)} times`], [said('sorry'), `apologised ${int(said('sorry'))} times`],
     [said('good_catch'), `said "good catch" ${int(said('good_catch'))} times`], [said('tests_pass'), `said the tests pass ${int(said('tests_pass'))} times`]]
     .filter(([n]) => n >= 3).slice(0, 2).map(([, s]) => s);
-  return `My ${DATA.start.slice(0, 4)} with coding agents: ${int(A.total)} prompts.${did.length ? ` They ${did.join(' and ')}.` : ` ${DATA.tokens.total_human} tokens.`} Print yours: ${HOME} #StandupWrapped`;
+  return `My ${Y} with coding agents: ${P} prompts.${did.length ? ` They ${did.join(' and ')}.` : ` ${T} tokens.`}${tail}`;
 }
+const clipText = (t, n) => (t.length > n ? t.slice(0, n - 1).trimEnd() + '…' : t);
 function syncHeart() { heartBtn.setAttribute('aria-pressed', PICKED.has(POSTERS[idx])); }
 function drawPicks() {
   const pick = new Set(chosen());

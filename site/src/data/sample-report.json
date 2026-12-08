@@ -1,223 +1,173 @@
 {
-  "_note": "Radu's own runs, read on Wednesday 18 November 2026 at about 10am with plugin 0.7.0 (--unit work): the standup for Tuesday 17 November, for the full week of 9 to 15 November, and for 1 to 18 November. 0.7.0 also reads what was asked in each agent session, so work with no commit (the card game going live, the pension calculator, the review runs behind Switchboard's fixes) is described, not only counted. Real commits and real token counts, shown on the homepage at his request. The day was chosen because it shows the most: commits, merged pull requests, and work with no commit yet. Cost is at Anthropic's list prices of 2026-11-03, one price per model; the Codex model has no price row and is shown as unpriced. Each update follows his style file (a line per project, up to three details under it) and is also written in the five built-in voices, turned up at his request. Four Romanian project names are shown in English so the example reads the same for everyone: My Pension (cat-vine-pensia), pension-meter (pensiometru), Jungle Cards (cartile-pe-fata) and Cotroceni Conference (conferinta-de-la-cotroceni). vibe-check is listed as personal in his settings and is left out. Nothing else is changed. Identifiers in backticks are shown as inline code, as the Slack markup style writes them. On 6 December 2026 Fable 5.1 was re-priced at its listed cache-read rate ($0.25 per million, not $1), which takes $2 off the week and the month. The GPT-6.1 Sol rows stay unpriced, as 0.7.0 printed them. Each period's `hours` is the time of day the work happened, hour by hour from midnight: `agent` is minutes an agent was working (summed over sessions, so two agents for ten minutes count twenty), `asks` is messages you sent an agent. Read on 6 December 2026 from the same Claude Code and Codex logs with the report view's hours prototype.",
+  "_note": "Radu's own runs, read on Wednesday 9 December 2026 just after midnight with plugin 0.10.0 (--unit work): the standup for Tuesday 8 December, for the full week of 30 November to 6 December, and for the whole of November. Real commits and real token counts, shown on the homepage at his request. The day is the day this page and the plugin went from 0.8.8 to 0.9.4 and Wrapped shipped, one project all day; the week and the month show the rest. Cost is at the plugin's list prices of 2026-12-06, one price per model; a model with no price row is shown as unpriced. Each update follows his style file (a line per project, up to three details under it) and is also written in the five built-in voices. Romanian project names are shown in English so the example reads the same for everyone: Jungle Cards (cartile-pe-fata), My Pension (cat-vine-pensia), pension-meter (pensiometru), pension-meter-web (pensiometru-web) and Cotroceni Conference (conferinta-de-la-cotroceni). vibe-check and vibecheck-site are listed as personal and left out, and two client repositories (mx-vibestudio-*) are left out of the uncommitted list. Uncommitted files are read when the report runs, so standup-site's are left out: on 9 December they were this refresh itself, and the day shows none. Identifiers in backticks are shown as inline code, as the Slack markup style writes them. Each period's `hours` is the time of day the work happened, hour by hour from midnight: `agent` is minutes an agent was working (summed over sessions, so two agents for ten minutes count twenty), `asks` is prompts you sent an agent, from the report's own hour cells.",
   "periods": [
     {
       "id": "day",
-      "title": "Standup EOD Tuesday, November 17th, 2026",
+      "title": "Standup EOD Tuesday, December 8th, 2026",
       "update": [
         {
-          "project": "Standup Site",
+          "project": "Standup",
           "items": [
             {
-              "title": "Launch",
+              "title": "Wrapped",
               "status": "✅",
               "text": {
-                "plain": "went public",
-                "pirate": "hoisted the colours, she sails public now",
-                "genz": "went public and she is not taking questions",
-                "corporate": "pleased to report a successful public listing",
-                "oneliner": "went public. A tool that tells you what you did, built by someone who needed it",
-                "observational": "went public. Now strangers can watch me forget my own day"
+                "plain": "ships in the plugin: your year as 17 posters, dealt from a deck of 61",
+                "pirate": "the year be printed on 17 posters, drawn from a deck of 61, and hoisted aboard",
+                "genz": "your whole year as 17 posters now, from a deck of 61, it’s giving year in review",
+                "corporate": "annual performance retrospective delivered as 17 posters, sourced from a 61-poster portfolio",
+                "oneliner": "your year as 17 posters. Your therapist gets the other 44",
+                "observational": "it prints your year as 17 posters. I made a poster about how many times I typed “do it”"
               }
             },
             {
-              "title": "Deploys",
+              "title": "Releases",
               "status": "✅",
               "text": {
-                "plain": "on every push",
-                "pirate": "launches herself at every push",
-                "genz": "on every push, no thoughts just shipping",
-                "corporate": "continuous deployment on every push",
-                "oneliner": "on every push",
-                "observational": "itself on every push, which is more initiative than I showed"
+                "plain": "ten in one day, 0.8.8 to 0.9.4: a glass dock, a night-sky icon, Allo everywhere",
+                "pirate": "ten launches in one tide, 0.8.8 to 0.9.4: a glass dock, a night-sky flag, Allo on every sail",
+                "genz": "ten releases in one day, 0.8.8 to 0.9.4, glass dock, night sky icon, Allo font era",
+                "corporate": "ten releases in a single business day, 0.8.8 to 0.9.4, including a glass dock, a refreshed icon and a typeface migration to Allo",
+                "oneliner": "ten releases, 0.8.8 to 0.9.4. Version numbers are cheap",
+                "observational": "ten releases in one day, 0.8.8 to 0.9.4. Nobody asked for ten. I gave ten"
               }
             },
             {
-              "title": "Plugin",
-              "status": "✅",
-              "text": {
-                "plain": "one skill, with a Slack markup style and sharper voices",
-                "pirate": "one skill aboard, with a Slack markup style and voices sharpened on the whetstone",
-                "genz": "one skill now, slack markup, voices that finally have teeth",
-                "corporate": "portfolio consolidated into one skill, with a Slack markup style and sharper voices",
-                "oneliner": "one skill, Slack markup, sharper voices",
-                "observational": "one skill, with a Slack markup style and sharper voices"
-              }
-            }
-          ]
-        },
-        {
-          "project": "Jungle Cards",
-          "items": [
-            {
-              "title": "Live site",
+              "title": "Stories",
               "status": "🚧",
               "text": {
-                "plain": "live on its own domain, not committed",
-                "pirate": "made landfall on her own domain, log still blank",
-                "genz": "live on its own domain with zero commits 💀",
-                "corporate": "market entry achieved on a dedicated domain; paperwork pending",
-                "oneliner": "live on its own domain. In production, not in git",
-                "observational": "live on its own domain, and not committed. A ghost with a URL"
+                "plain": "Wrapped plays like stories, with a card to share it, a draft, not finished",
+                "pirate": "Wrapped plays like tales round the fire, with a card to pass about, still on the slipway",
+                "genz": "Wrapped as stories with a share card, draft era, not done yet",
+                "corporate": "Wrapped stories experience with a sharing card in the draft phase, completion to follow",
+                "oneliner": "Wrapped as stories, with a share card. Draft. Like everything after 11pm",
+                "observational": "Wrapped as stories, with a share card. It is a draft. I committed it as “wip”, which is a promise to my future self"
               },
               "mark": true
-            },
-            {
-              "title": "Soundtrack",
-              "status": "🚧",
-              "text": {
-                "plain": "a looping city soundtrack with sound bites, haptics, a new share picture",
-                "pirate": "a city shanty on loop, with sound bites, haptics and a new share picture",
-                "genz": "city soundtrack on loop with sound bites and haptics. sensory overload era",
-                "corporate": "ambient audio strategy: a looping city soundtrack with sound bites, haptics and a new share picture",
-                "oneliner": "a city soundtrack with sound bites, haptics, a new share picture",
-                "observational": "a looping city soundtrack with sound bites and haptics. You can now be stressed by a card game through three senses"
-              }
-            },
-            {
-              "title": "About page",
-              "status": "🚧",
-              "text": {
-                "plain": "rewritten in the game’s single voice",
-                "pirate": "the captain’s log rewritten in one voice",
-                "genz": "rewritten in one voice because “we” was giving group project",
-                "corporate": "messaging realigned to a single voice",
-                "oneliner": "rewritten in one voice",
-                "observational": "rewrote it in one voice"
-              }
             }
           ]
         },
         {
-          "project": "WCGW Brand",
+          "project": "standup.wcgw.fun",
           "items": [
             {
-              "title": "Design system",
+              "title": "Homepage",
               "status": "✅",
               "text": {
-                "plain": "rebuilt on the real logo",
-                "pirate": "raised a new flag on the real logo",
-                "genz": "rebuilt on the real logo after the wrong one got drawn",
-                "corporate": "brand architecture rebuilt on the real logo",
-                "oneliner": "rebuilt on the real logo",
-                "observational": "rebuilt the design system on the real logo"
+                "plain": "runs the plugin’s own report view, on a real November",
+                "pirate": "runs the plugin’s own chart table, on a real November",
+                "genz": "runs the actual plugin view on a real November, no mockups no cap",
+                "corporate": "now hosts the plugin’s production report view, populated with authentic November data",
+                "oneliner": "runs the real view. Mockups were for people with time",
+                "observational": "runs the plugin’s own report view, on my real November. My November is now public"
               }
-            }
-          ]
-        },
-        {
-          "project": "wcgw.fun",
-          "items": [
+            },
             {
-              "title": "Cursor’s pull requests",
-              "status": "🔁",
+              "title": "Wrapped page",
+              "status": "✅",
               "text": {
-                "plain": "four from Cursor, merged",
-                "pirate": "four prizes from the Cursor’s crew hauled aboard and merged. I signed for them. I did not sail them",
-                "genz": "merged four PRs that cursor wrote. group project where i wrote my name on it",
-                "corporate": "integrated four pull requests authored by Cursor. Leadership’s contribution was approval",
-                "oneliner": "merged four pull requests I did not write. Management is going well",
-                "observational": "four pull requests merged today. Cursor wrote all four"
+                "plain": "53 posters and a 3D room with the real moon",
+                "pirate": "53 posters and a 3D cabin lit by the true moon",
+                "genz": "53 posters and a 3D room with the actual moon, immaculate",
+                "corporate": "53 posters and an immersive 3D environment featuring an astronomically accurate moon",
+                "oneliner": "53 posters and a 3D room. The moon is correct. Nothing else needed to be",
+                "observational": "53 posters and a 3D room with the real moon. I checked the phase of the moon for a website"
+              }
+            },
+            {
+              "title": "Cowork",
+              "status": "✅",
+              "text": {
+                "plain": "back in the install picker, with a short clip of the install",
+                "pirate": "back on the chart of ports, with a short reel of how to make landfall",
+                "genz": "back in the install picker with a lil clip of how to install",
+                "corporate": "reinstated in the installation selector, supported by a short onboarding video",
+                "oneliner": "back in the picker, with a clip. Fifteen seconds, no warnings",
+                "observational": "back in the install picker, with a clip. I recorded myself clicking Install so you don’t have to"
               }
             }
           ]
         }
       ],
-      "footer": "Jungle Cards went live with no commit that day. Read the next morning, so the day is complete.",
+      "footer": "One project all day: ten releases of the plugin, and the site around them. Read the next morning, so the day is complete.",
       "commits": {
-        "total": "19",
+        "total": "18",
         "repos": [
           {
             "name": "standup-site",
-            "count": "11"
-          },
-          {
-            "name": "wcgw-fun",
-            "count": "8"
+            "count": "18"
           }
         ]
       },
-      "uncommitted": [
-        {
-          "name": "jungle-cards",
-          "count": "12 files"
-        }
-      ],
+      "uncommitted": [],
       "tokens": {
-        "output": "1.37M",
-        "fresh": "4.60M",
-        "cache": "379.07M",
-        "total": "385.04M"
+        "output": "3.12M",
+        "fresh": "16.61M",
+        "cache": "827.30M",
+        "total": "847.03M"
       },
       "models": [
         {
-          "model": "fable-5-2",
-          "output": "1.20M",
-          "cost": "$176"
-        },
-        {
           "model": "opus-5-5",
-          "output": "168k",
-          "cost": "$16"
+          "output": "2.08M",
+          "cost": "$219"
         },
         {
-          "model": "gpt-6.1-sol",
-          "output": "6k",
-          "cost": "unpriced"
+          "model": "gemini-4-neon-high",
+          "output": "988k",
+          "cost": "$78"
+        },
+        {
+          "model": "gpt-6.2-astra",
+          "output": "29k",
+          "cost": "$7"
+        },
+        {
+          "model": "gemini-4-hydrogen-tiered-high",
+          "output": "8k",
+          "cost": "<$1"
+        },
+        {
+          "model": "haiku-5-5",
+          "output": "13k",
+          "cost": "<$1"
         }
       ],
-      "cost": "≈ $192",
+      "cost": "≈ $305",
       "hours": {
-        "agent": [0, 0, 0, 0, 0, 0, 0, 0, 13, 3, 16, 105, 62, 43, 46, 98, 65, 4, 0, 3, 3, 2, 0, 28],
-        "asks": [0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 4, 23, 12, 12, 18, 24, 22, 1, 0, 0, 1, 1, 0, 7]
+        "agent": [110, 121, 102, 0, 0, 0, 0, 0, 9, 7, 78, 129, 105, 86, 155, 81, 47, 16, 0, 0, 0, 28, 53, 23],
+        "asks": [15, 15, 12, 0, 0, 0, 0, 0, 3, 2, 16, 15, 17, 14, 18, 11, 15, 3, 0, 0, 0, 6, 6, 6]
       }
     },
     {
       "id": "week",
-      "title": "Standup EOW November 9th → November 15th, 2026",
+      "title": "Standup EOW November 30th → December 6th, 2026",
       "update": [
         {
-          "project": "Switchboard (E-077 to E-080)",
+          "project": "Jungle Cards",
           "items": [
             {
-              "title": "Four plans",
+              "title": "Arcade",
               "status": "✅",
               "text": {
-                "plain": "shipped in three days, 112 commits",
-                "pirate": "four prizes taken in three days, and 112 entries in the log",
-                "genz": "shipped in three days. 112 commits. i am 0 and 112",
-                "corporate": "delivered four plans in three days across 112 commits",
-                "oneliner": "shipped four plans in three days. The plans were shorter than the fixes",
-                "observational": "shipped, and 112 commits to apologise for them"
+                "plain": "one arcade: games open on their logos, a way back after every round, one wallet",
+                "pirate": "one arcade on deck: games open on their colours, a way home after every round, one purse",
+                "genz": "one arcade now, games open on their logos, way back after every round, one wallet, clean",
+                "corporate": "unified arcade experience with logo-led game launches, post-round navigation and a single wallet",
+                "oneliner": "one arcade, one wallet. Like a casino, but honest",
+                "observational": "one arcade, one wallet, and a way back after every round. More than I have after most rounds"
               }
             },
             {
-              "title": "Reviews",
+              "title": "Expansion pack",
               "status": "✅",
               "text": {
-                "plain": "163 review runs by Claude Code and Codex",
-                "pirate": "163 lookouts from Claude Code and Codex searched the hull",
-                "genz": "163 review runs by claude code and codex",
-                "corporate": "163 independent reviews by Claude Code and Codex",
-                "oneliner": "163 review runs by Claude Code and Codex",
-                "observational": "163 review runs by two companies’ machines, looking for what I did wrong"
-              }
-            }
-          ]
-        },
-        {
-          "project": "Microfoam Index",
-          "items": [
-            {
-              "title": "Front page",
-              "status": "✅",
-              "text": {
-                "plain": "Bucharest on the front page",
-                "pirate": "Bucharest be on the front page now",
-                "genz": "put bucharest on the front page. she is thriving, i am not",
-                "corporate": "elevated Bucharest to the front page, strengthening our position in the flat white vertical",
-                "oneliner": "put Bucharest on the front page",
-                "observational": "Bucharest on the front page, by sector, with what a flat white costs"
+                "plain": "27 new quotes, ten Shorts scheduled on three channels",
+                "pirate": "27 fresh quotes in the hold, ten Shorts set to sail on three channels",
+                "genz": "27 new quotes dropped, ten Shorts scheduled on three platforms, content machine",
+                "corporate": "27 new quotes released alongside ten Shorts scheduled across three channels",
+                "oneliner": "27 quotes. Politicians keep writing them for free",
+                "observational": "27 new quotes and ten Shorts. The politicians did the writing. I did the scheduling"
               }
             }
           ]
@@ -226,180 +176,169 @@
           "project": "Standup",
           "items": [
             {
+              "title": "Cowork",
+              "status": "✅",
+              "text": {
+                "plain": "reads your sessions from the Mac, outside the sandbox, 0.8.0",
+                "pirate": "reads yer logs from the Mac, beyond the sandbar, 0.8.0",
+                "genz": "reads your sessions from the Mac outside the sandbox, 0.8.0, big",
+                "corporate": "session ingestion now runs on the host Mac outside the sandbox, release 0.8.0",
+                "oneliner": "reads your Mac from inside a sandbox. Politely",
+                "observational": "it reads your sessions from the Mac, outside the sandbox. The sandbox was the one thing keeping it out"
+              }
+            },
+            {
+              "title": "Report view",
+              "status": "✅",
+              "text": {
+                "plain": "poster cards, an hour-by-hour map and the update",
+                "pirate": "poster cards, a map of every hour at sea, and the log",
+                "genz": "poster cards, an hour by hour map and the update, a whole aesthetic",
+                "corporate": "poster-style cards, an hourly activity map and the written update",
+                "oneliner": "poster cards and a map of every hour. Including the bad ones",
+                "observational": "poster cards and an hour-by-hour map. Now I know exactly when I stopped working. It was never"
+              }
+            },
+            {
               "title": "Site",
               "status": "✅",
               "text": {
-                "plain": "live on pages.dev",
-                "pirate": "the Standup be afloat on pages.dev",
-                "genz": "live on pages.dev. i automated talking about myself",
-                "corporate": "launched the site on pages.dev",
-                "oneliner": "built a tool that writes my status update. This is the status update. It says I built a tool",
-                "observational": "I built a thing that writes this update"
+                "plain": "a live sky with the weather and the sunset where you are",
+                "pirate": "a live sky with the weather and the sunset over yer own harbour",
+                "genz": "a live sky with your weather and your sunset, the vibes are local",
+                "corporate": "a localised live sky reflecting the visitor’s weather and sunset",
+                "oneliner": "a live sky with your weather. Mine says late",
+                "observational": "a live sky with the real weather where you are. The website knows it is raining before I do"
               }
             }
           ]
         },
         {
-          "project": "Jungle Cards",
+          "project": "Sloptable Tools",
           "items": [
             {
-              "title": "The game",
+              "title": "Altman dial",
               "status": "✅",
               "text": {
-                "plain": "a daily hand, live votes and rooms",
-                "pirate": "a daily hand, live votes and rooms to play in",
-                "genz": "daily hand, live votes, rooms",
-                "corporate": "a daily hand, live votes and rooms",
-                "oneliner": "a daily hand, live votes and rooms",
-                "observational": "a daily hand, live votes and rooms"
+                "plain": "an arc legend, keyboard focus, and a specimen archive",
+                "pirate": "an arc legend on the dial, a helm for the keyboard, and a cabinet of specimens",
+                "genz": "arc legend, keyboard focus and a specimen archive, accessibility queen",
+                "corporate": "an arc legend, keyboard accessibility and a specimen archive delivered",
+                "oneliner": "an arc legend and a specimen archive. The dial is more accessible than the man",
+                "observational": "an arc legend and keyboard focus. The dial now works without a mouse, which is more than I can say for me"
               }
             }
           ]
         },
         {
-          "project": "Cotroceni Conference",
+          "project": "ClaudeCraft",
           "items": [
             {
-              "title": "Conference page",
+              "title": "v2",
               "status": "✅",
               "text": {
-                "plain": "tape, a card deck and sound bites",
-                "pirate": "tape, a deck and sound bites",
-                "genz": "tape, a card deck, sound bites",
-                "corporate": "tape, a card deck and sound bites",
-                "oneliner": "tape, a card deck and sound bites",
-                "observational": "tape, a card deck and sound bites"
-              }
-            }
-          ]
-        },
-        {
-          "project": "wcgw Starter",
-          "items": [
-            {
-              "title": "CLI",
-              "status": "✅",
-              "text": {
-                "plain": "a CLI that starts sites",
-                "pirate": "the starter kit now asks yer name",
-                "genz": "starter has a CLI now. it does everything except have an idea. same bestie",
-                "corporate": "the starter now offers a CLI, reducing time to first website to roughly one meeting",
-                "oneliner": "the starter now scaffolds a site in several languages. I have nothing to say in any of them yet",
-                "observational": "the starter asks for your name, then a folder, then it makes the repo and reviews your copy"
-              }
-            }
-          ]
-        },
-        {
-          "project": "My Pension",
-          "items": [
-            {
-              "title": "Design and maths",
-              "status": "🚧",
-              "text": {
-                "plain": "designed in Paper, maths tested, a 3D hero",
-                "pirate": "charted in Paper, sums tested, a 3D figurehead",
-                "genz": "designed in paper, maths tested, a 3d hero",
-                "corporate": "designed in Paper, with tested maths and a 3D hero",
-                "oneliner": "designed in Paper, maths tested, a 3D hero. The most realistic of the three",
-                "observational": "the maths passes every test, which is more than the pension does"
+                "plain": "a template picker and CLI 2.0.0",
+                "pirate": "a template picker and a CLI rebuilt to 2.0.0",
+                "genz": "template picker and CLI 2.0.0, glow up complete",
+                "corporate": "version 2 launched with a template picker and CLI 2.0.0",
+                "oneliner": "a template picker and CLI 2.0.0. Version one is not discussed",
+                "observational": "a template picker and CLI 2.0.0. I modernised it because people started visiting. Nobody warned me"
               }
             }
           ]
         }
       ],
-      "footer": "A full week, Monday to Sunday. Three projects are still only on disk.",
+      "footer": "A full week, Monday to Sunday. One project has more on disk than in git.",
       "commits": {
-        "total": "154",
+        "total": "61",
         "repos": [
           {
-            "name": "switchboard",
-            "count": "112"
-          },
-          {
-            "name": "microfoam-index",
-            "count": "14"
+            "name": "jungle-cards",
+            "count": "24"
           },
           {
             "name": "standup-site",
-            "count": "12"
+            "count": "20"
           },
           {
-            "name": "jungle-cards",
-            "count": "8"
+            "name": "sloptable-tools",
+            "count": "13"
           },
           {
-            "name": "wcgw-starter",
-            "count": "5"
-          },
-          {
-            "name": "cotroceni-conference",
-            "count": "3"
+            "name": "claudecraft",
+            "count": "4"
           }
         ]
       },
       "uncommitted": [
         {
-          "name": "my-pension",
-          "count": "31 files"
+          "name": "claudecraft",
+          "count": "530 files"
         },
         {
-          "name": "wcgw-pipeline",
-          "count": "6 files"
-        },
-        {
-          "name": "pension-meter",
-          "count": "8 files"
-        },
-        {
-          "name": "agentstack",
-          "count": "9 files"
+          "name": "wcgw-fun",
+          "count": "1 file"
         }
       ],
       "tokens": {
-        "output": "11.10M",
-        "fresh": "68.51M",
-        "cache": "3.19B",
-        "total": "3.27B"
+        "output": "8.63M",
+        "fresh": "41.97M",
+        "cache": "1.63B",
+        "total": "1.68B"
       },
       "models": [
         {
           "model": "opus-5-5",
-          "output": "8.75M",
-          "cost": "$955"
+          "output": "5.56M",
+          "cost": "$566"
         },
         {
           "model": "fable-5-2",
-          "output": "1.28M",
-          "cost": "$214"
+          "output": "1.51M",
+          "cost": "$164"
         },
         {
-          "model": "gpt-6.1-sol",
-          "output": "939k",
-          "cost": "unpriced"
+          "model": "gemini-4-neon-high",
+          "output": "629k",
+          "cost": "$38"
+        },
+        {
+          "model": "cursor-auto",
+          "output": "764k",
+          "cost": "$26"
         },
         {
           "model": "sonnet-5-5",
-          "output": "126k",
-          "cost": "$22"
+          "output": "61k",
+          "cost": "$4"
         },
         {
-          "model": "fable-5-1",
-          "output": "14k",
-          "cost": "$7"
+          "model": "composer-2.5",
+          "output": "73k",
+          "cost": "$1"
+        },
+        {
+          "model": "gemini-4-hydrogen-tiered-high",
+          "output": "12k",
+          "cost": "<$1"
+        },
+        {
+          "model": "haiku-5-5",
+          "output": "22k",
+          "cost": "<$1"
         }
       ],
-      "cost": "≈ $1,198",
+      "cost": "≈ $801",
       "hours": {
         "agent": [
-          219, 19, 0, 0, 0, 0, 0, 0, 3, 4, 120, 475, 452, 278, 285, 385, 351, 87, 172, 80, 111, 23, 163, 294
+          168, 55, 3, 0, 0, 0, 0, 0, 4, 74, 39, 48, 76, 231, 327, 433, 338, 217, 265, 280, 130, 167, 234, 405
         ],
-        "asks": [42, 2, 0, 0, 0, 0, 0, 0, 0, 1, 13, 58, 67, 35, 36, 40, 26, 12, 13, 42, 10, 5, 11, 37]
+        "asks": [37, 24, 3, 0, 0, 0, 0, 0, 0, 6, 3, 0, 6, 21, 38, 30, 36, 10, 1, 4, 2, 0, 22, 55]
       }
     },
     {
       "id": "month",
-      "title": "Standup November 2026, so far",
+      "title": "Standup November 2026",
       "update": [
         {
           "project": "Switchboard",
@@ -408,12 +347,12 @@
               "title": "Four plans",
               "status": "✅",
               "text": {
-                "plain": "shipped (E-077 to E-080)",
-                "pirate": "four prizes taken, E-077 to E-080",
-                "genz": "shipped. she is the main character",
-                "corporate": "delivered following 163 reviews",
-                "oneliner": "112 of this month’s 233 commits are one project. The others are what I call a portfolio",
-                "observational": "233 commits this month, and 112 of them are Switchboard"
+                "plain": "shipped (E-077 to E-080), 115 commits",
+                "pirate": "four voyages done (E-077 to E-080), 115 entries in the log",
+                "genz": "four plans shipped (E-077 to E-080), 115 commits, unstoppable",
+                "corporate": "four plans delivered (E-077 to E-080) across 115 commits",
+                "oneliner": "four plans, 115 commits. The plans had plans",
+                "observational": "four plans shipped, 115 commits. I built a tool to manage my plans and it is my biggest plan"
               }
             }
           ]
@@ -425,58 +364,12 @@
               "title": "Editorial no. 1",
               "status": "✅",
               "text": {
-                "plain": "published",
-                "pirate": "the first editorial be published",
-                "genz": "published editorial no. 1",
-                "corporate": "published our inaugural editorial",
-                "oneliner": "published one editorial and five rounds of stickers. I know which one took longer",
-                "observational": "published, and five rounds on the stickers. Five"
-              }
-            }
-          ]
-        },
-        {
-          "project": "wcgw Starter",
-          "items": [
-            {
-              "title": "CLI",
-              "status": "✅",
-              "text": {
-                "plain": "from first commit to a CLI",
-                "pirate": "from first plank to full rig in one moon",
-                "genz": "initial commit to a full CLI. glow up of the month",
-                "corporate": "progressed from initial commit to a full CLI",
-                "oneliner": "the starter went from one commit to sixteen",
-                "observational": "it is a kit that starts websites. Starting was never the problem"
-              }
-            }
-          ]
-        },
-        {
-          "project": "Standup",
-          "items": [
-            {
-              "title": "Site and plugin",
-              "status": "✅",
-              "text": {
-                "plain": "built on the 11th, public on the 17th",
-                "pirate": "built stem to stern on the 11th, flying public colours on the 17th",
-                "genz": "built on the 11th. public on the 17th",
-                "corporate": "delivered on the 11th, publicly launched on the 17th",
-                "oneliner": "built a tool to remember what I did this month. On the 11th",
-                "observational": "I built the thing that remembers my month on the 11th. It never met the man from the first ten days"
-              }
-            },
-            {
-              "title": "Reads your prompts",
-              "status": "✅",
-              "text": {
-                "plain": "since the 18th it reads what you asked your agents",
-                "pirate": "since the 18th she reads what ye asked yer crew",
-                "genz": "since the 18th it reads my prompts. i need to go offline",
-                "corporate": "since the 18th, enhanced to capture what users ask their agents. Transparency is a core value",
-                "oneliner": "since the 18th it reads what I asked. It has questions",
-                "observational": "since the 18th it reads what I ask my agents. There is now a written record of me asking a computer for more unhinged quotes"
+                "plain": "published, 63 commits to print",
+                "pirate": "the first broadsheet printed, 63 commits to the press",
+                "genz": "issue one published, 63 commits, print is so back",
+                "corporate": "first editorial issue published after 63 commits",
+                "oneliner": "issue one, 63 commits. Print is dead, they said",
+                "observational": "issue one published. It took 63 commits to put ink on paper"
               }
             }
           ]
@@ -488,12 +381,63 @@
               "title": "Live site",
               "status": "✅",
               "text": {
-                "plain": "live on its own domain",
-                "pirate": "the card game made landfall on her own domain",
-                "genz": "live on its own domain",
-                "corporate": "Jungle Cards reached production on a dedicated domain",
-                "oneliner": "live on its own domain",
-                "observational": "live on its own domain"
+                "plain": "live on its own domain, with new games and expansion packs",
+                "pirate": "sailing under her own domain, with new games and fresh packs in the hold",
+                "genz": "live on its own domain, new games, expansion packs, it’s a whole franchise",
+                "corporate": "live on a dedicated domain with new games and expansion packs",
+                "oneliner": "its own domain, new games, new packs. The politicians keep supplying material",
+                "observational": "live on its own domain with new games. A card game about politics that updates faster than politics"
+              }
+            }
+          ]
+        },
+        {
+          "project": "Standup",
+          "items": [
+            {
+              "title": "Plugin",
+              "status": "✅",
+              "text": {
+                "plain": "public on the 17th, reads your prompts since the 18th",
+                "pirate": "flag raised on the 17th, reads yer orders since the 18th",
+                "genz": "went public on the 17th, reads your prompts since the 18th, no secrets",
+                "corporate": "publicly launched on the 17th, with prompt analysis from the 18th",
+                "oneliner": "public on the 17th. Reading my prompts on the 18th. Regretting it on the 19th",
+                "observational": "public on the 17th. On the 18th it started reading my prompts. I have not reread them"
+              }
+            }
+          ]
+        },
+        {
+          "project": "wcgw.fun",
+          "items": [
+            {
+              "title": "Stories",
+              "status": "✅",
+              "text": {
+                "plain": "The Accidental Manifesto, a stories index and share cards",
+                "pirate": "The Accidental Manifesto, a shelf of tales and cards to pass round",
+                "genz": "The Accidental Manifesto, stories index, share cards, literary era",
+                "corporate": "The Accidental Manifesto launched with a stories index and share cards",
+                "oneliner": "The Accidental Manifesto. Now it is on purpose",
+                "observational": "The Accidental Manifesto, with share cards. I made it shareable before anyone read it"
+              }
+            }
+          ]
+        },
+        {
+          "project": "wcgw Starter",
+          "items": [
+            {
+              "title": "CLI",
+              "status": "✅",
+              "text": {
+                "plain": "upgrades, a verify gate and analytics with consent",
+                "pirate": "upgrades, a gate at the gangway and a logbook that asks first",
+                "genz": "upgrades, a verify gate and analytics that ask consent first, respectful",
+                "corporate": "upgrade support, a verification gate and consent-based analytics",
+                "oneliner": "upgrades and a verify gate. The gate is stricter than me",
+                "observational": "upgrades, a verify gate, and analytics that ask first. The only part of my stack with manners"
               }
             }
           ]
@@ -505,44 +449,48 @@
               "title": "Design and maths",
               "status": "🚧",
               "text": {
-                "plain": "maths tested, a 3D hero",
-                "pirate": "sums tested, a 3D figurehead",
-                "genz": "maths tested, a 3d hero",
-                "corporate": "tested maths and a 3D hero",
-                "oneliner": "maths tested, a 3D hero",
-                "observational": "the maths passes every test, which is more than the pension does"
+                "plain": "maths tested, a 3D hero, not committed",
+                "pirate": "the sums checked, a 3D figurehead, not yet in the log",
+                "genz": "maths tested, 3D hero, zero commits, we move",
+                "corporate": "calculations validated and a 3D hero in progress, pending commit",
+                "oneliner": "the maths works. The commit does not exist",
+                "observational": "maths tested and a 3D hero for a pension calculator. My retirement plan is this calculator"
               }
             }
           ]
         }
       ],
-      "footer": "Eighteen days of thirty. Two projects are still only on disk.",
+      "footer": "All thirty days. Four projects are still only on disk.",
       "commits": {
-        "total": "233",
+        "total": "328",
         "repos": [
           {
             "name": "switchboard",
-            "count": "112"
+            "count": "115"
           },
           {
             "name": "microfoam-index",
-            "count": "49"
-          },
-          {
-            "name": "standup-site",
-            "count": "31"
-          },
-          {
-            "name": "wcgw-starter",
-            "count": "16"
-          },
-          {
-            "name": "wcgw-fun",
-            "count": "12"
+            "count": "63"
           },
           {
             "name": "jungle-cards",
-            "count": "9"
+            "count": "51"
+          },
+          {
+            "name": "standup-site",
+            "count": "38"
+          },
+          {
+            "name": "wcgw-fun",
+            "count": "28"
+          },
+          {
+            "name": "wcgw-starter",
+            "count": "19"
+          },
+          {
+            "name": "slopmeter-ai",
+            "count": "4"
           },
           {
             "name": "cotroceni-conference",
@@ -550,105 +498,138 @@
           },
           {
             "name": "sloptable-tools",
+            "count": "3"
+          },
+          {
+            "name": "claudecraft",
+            "count": "2"
+          },
+          {
+            "name": "my-pension",
+            "count": "1"
+          },
+          {
+            "name": "lookout",
             "count": "1"
           }
         ]
       },
       "uncommitted": [
         {
+          "name": "claudecraft",
+          "count": "530 files"
+        },
+        {
           "name": "my-pension",
-          "count": "31 files"
+          "count": "333 files"
+        },
+        {
+          "name": "cotroceni-conference",
+          "count": "168 files"
+        },
+        {
+          "name": "pension-meter-web",
+          "count": "55 files"
         },
         {
           "name": "wcgw-pipeline",
-          "count": "6 files"
-        },
-        {
-          "name": "pension-meter",
-          "count": "8 files"
+          "count": "38 files"
         },
         {
           "name": "agentstack",
+          "count": "23 files"
+        },
+        {
+          "name": "pension-meter",
           "count": "9 files"
+        },
+        {
+          "name": "wcgw-fun",
+          "count": "1 file"
+        },
+        {
+          "name": "lookout",
+          "count": "1 file"
         }
       ],
       "tokens": {
-        "output": "17.01M",
-        "fresh": "92.94M",
-        "cache": "4.42B",
-        "total": "4.53B"
+        "output": "29.81M",
+        "fresh": "145.07M",
+        "cache": "7.27B",
+        "total": "7.44B"
       },
       "models": [
         {
           "model": "opus-5-5",
-          "output": "11.81M",
-          "cost": "$1,222"
+          "output": "18.33M",
+          "cost": "$2,000"
         },
         {
           "model": "fable-5-2",
-          "output": "4.10M",
-          "cost": "$643"
+          "output": "4.26M",
+          "cost": "$674"
         },
         {
-          "model": "gpt-6.1-sol",
-          "output": "954k",
-          "cost": "unpriced"
+          "model": "grok-4.7-build",
+          "output": "3.79M",
+          "cost": "$321"
+        },
+        {
+          "model": "gemini-4-neon-high",
+          "output": "2.58M",
+          "cost": "$151"
         },
         {
           "model": "sonnet-5-5",
-          "output": "131k",
-          "cost": "$22"
+          "output": "163k",
+          "cost": "$25"
+        },
+        {
+          "model": "grok-4.7-500k",
+          "output": "85k",
+          "cost": "$11"
         },
         {
           "model": "fable-5-1",
           "output": "14k",
           "cost": "$7"
+        },
+        {
+          "model": "gemini-4-hydrogen-tiered-high",
+          "output": "182k",
+          "cost": "$4"
+        },
+        {
+          "model": "grok-4.7",
+          "output": "25k",
+          "cost": "$1"
+        },
+        {
+          "model": "composer-2.5",
+          "output": "34k",
+          "cost": "$1"
+        },
+        {
+          "model": "haiku-5-5",
+          "output": "19k",
+          "cost": "<$1"
+        },
+        {
+          "model": "gemini",
+          "output": "321k",
+          "cost": "unpriced"
         }
       ],
-      "cost": "≈ $1,895",
+      "cost": "≈ $3,194",
       "hours": {
         "agent": [
-          399, 46, 109, 0, 1, 0, 0, 0, 18, 23, 136, 617, 528, 363, 486, 664, 515, 168, 172, 90, 114, 140, 278,
-          388
+          727, 446, 112, 5, 4, 5, 2, 31, 84, 117, 345, 860, 794, 687, 1061, 1198, 1019, 338, 309, 328, 273,
+          262, 445, 772
         ],
-        "asks": [88, 17, 32, 0, 0, 0, 0, 0, 4, 8, 17, 87, 83, 58, 76, 90, 54, 18, 13, 43, 11, 11, 12, 45]
+        "asks": [
+          112, 50, 32, 0, 0, 0, 0, 4, 10, 28, 59, 117, 103, 85, 147, 130, 105, 38, 23, 58, 38, 33, 39, 82
+        ]
       }
     }
-  ],
-  "week_days": [
-    {
-      "date": "2026-11-09",
-      "commits": 104
-    },
-    {
-      "date": "2026-11-10",
-      "commits": 22
-    },
-    {
-      "date": "2026-11-11",
-      "commits": 11
-    },
-    {
-      "date": "2026-11-12",
-      "commits": 9
-    },
-    {
-      "date": "2026-11-13",
-      "commits": null
-    },
-    {
-      "date": "2026-11-14",
-      "commits": 7
-    },
-    {
-      "date": "2026-11-15",
-      "commits": 1
-    }
-  ],
-  "token_split": {
-    "_note": "The day's raw token counts, for the bar in the cost section.",
-    "output": 1372556,
-    "fresh": 4596850,
-    "cache": 379070966
-  }
+  ]
 }
