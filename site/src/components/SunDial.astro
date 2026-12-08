@@ -985,9 +985,9 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     try {
       outside = JSON.parse(sessionStorage.getItem('sun-dial-outside'));
     } catch {}
-    const fahrenheit = /-(US|LR|MM)\b/i.test(navigator.language);
-    const degrees = (c) =>
-      `${Math.round(fahrenheit ? (c * 9) / 5 + 32 : c)}°${fahrenheit ? 'F' : 'C'}`.replace('-', '\u2212');
+    // °F only where /weather says the place reads °F; everywhere else °C, whatever the browser's language.
+    const degrees = (c, f) =>
+      `${Math.round(f ? (c * 9) / 5 + 32 : c)}°${f ? 'F' : 'C'}`.replace('-', '\u2212');
     let temp = null;
     const when = () => {
       const day = new Intl.DateTimeFormat(root.lang || 'en', { weekday: 'long' }).format(new Date());
@@ -998,14 +998,14 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       if (!real) words = words.replace(/\s*\S+\s*\{temp\}/, '');
       // Until /weather answers, no town: "12:22pm on Sunday".
       if (!told) words = words.replace(/\s*\S+\s*\{place\}/, '');
-      const signature = `${words}|${day}|${place}|${sky}|${real && outside.temp}`;
+      const signature = `${words}|${day}|${place}|${sky}|${real && degrees(outside.temp, outside.fahrenheit === true)}`;
       if (signature === whenShown) return;
       whenShown = signature;
       const nodes = words.split(/(\{time\}|\{temp\}|\{sky\}|\{day\}|\{place\})/).map((piece) => {
         if (piece === '{time}') return time;
         if (piece === '{temp}') {
           temp ??= Object.assign(document.createElement('span'), { className: 'lede-time' });
-          temp.textContent = degrees(outside.temp);
+          temp.textContent = degrees(outside.temp, outside.fahrenheit === true);
           return temp;
         }
         if (piece === '{sky}') return sky;
@@ -1216,7 +1216,7 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
         .then((data) => {
           told = true;
           if (data && kinds.includes(data.sky)) {
-            outside = { sky: data.sky, temp: data.temp };
+            outside = { sky: data.sky, temp: data.temp, fahrenheit: data.fahrenheit === true };
             try {
               sessionStorage.setItem('sun-dial-outside', JSON.stringify(outside));
             } catch {}
