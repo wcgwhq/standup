@@ -2,6 +2,16 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.9.0",
+      "date": "2026-12-08",
+      "added": [
+        "Standup Wrapped. Say \"standup wrapped\" and your year with coding agents, 1 January to today, prints as posters in one HTML page that opens in your browser: up to 17 a run from a deck of 61, how many prompts you sent, what you kept typing, when you worked, how often an agent said you were right and how often it owned up to a mistake. Shuffle deals another set; each poster saves as a 1080 x 1920 PNG, or as a PDF to print.",
+        "The page is written to `~/.claude/standup/wrapped/` with its pictures and fonts inside it. It reads the same files as the week report, opens no network connection and calls no model. `standup_wrapped.py --since` and `--until` print another window."
+      ],
+      "changed": [],
+      "fixed": []
+    },
+    {
       "version": "0.8.11",
       "date": "2026-12-08",
       "added": [],

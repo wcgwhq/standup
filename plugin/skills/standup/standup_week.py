@@ -169,7 +169,7 @@ def render_text(report: dict) -> str:
 # --------------------------------- main ------------------------------------ #
 
 
-def main() -> None:
+def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="Standup: commits + token usage for one ISO week (Mon -> Sun)."
     )
@@ -196,8 +196,13 @@ def main() -> None:
                         "gemini, opencode, cursor, antigravity")
     p.add_argument("--pricing", help="path to a pricing.json override")
     p.add_argument("--json", action="store_true", help="emit JSON instead of text")
-    args = p.parse_args()
+    return p
 
+
+def build_report(args, wrapped: bool = False) -> dict:
+    """The report for the window `args` names. For Wrapped (standup_wrapped.py) it
+    adds `asks`, the counts of every prompt and reply in the window, and leaves out
+    the pull requests, so it never asks GitHub."""
     unit = resolve_unit(args)
     today = dt.date.today()
     if args.since or args.until:
@@ -256,15 +261,24 @@ def main() -> None:
         "sessions": agents["sessions"],
         "activity": summarize_activity(unit, commits, personal_commits, start, end),
     }
-    report["worked_on"], report["worked_on_trimmed"] = collect_worked_on(
+    report["worked_on"], report["worked_on_trimmed"], asks = collect_worked_on(
         unit, start, end, worked_on_agents(args))
-    add_agent_prs(report, unit, start, end)
+    if wrapped:
+        report["asks"] = asks
+    else:
+        add_agent_prs(report, unit, start, end)
     if by_group:
         report["by_group"] = by_group
-
     if args.json:
         report["hours"] = collect_hours(unit, start, end, commits, agents["turns"],
                                         not args.no_codex, not args.no_cowork)
+    return report
+
+
+def main() -> None:
+    args = parser().parse_args()
+    report = build_report(args)
+    if args.json:
         print(json.dumps(report, indent=2))
     else:
         print(render_text(report))

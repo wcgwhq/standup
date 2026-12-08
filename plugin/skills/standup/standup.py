@@ -1414,7 +1414,7 @@ def clean_ask(text) -> str | None:
     text = _IMAGE.sub(" ", _PASTED.sub(" [pasted] ", _DROPPED_BLOCKS.sub(" ", text)))
     text = " ".join(text.split())
     if (len(text.split()) < 2 or text.startswith(("<", "[Request interrupted", "Caveat:", "# AGENTS.md",
-                                                   "Context handoff ("))):
+                                                   "Context handoff (", "Delegated task node:"))):
         return None
     return text
 
@@ -1519,6 +1519,7 @@ def read_claude_session(path: str, unit: dict, start: dt.date, end: dt.date,
                         continue
                     if b.get("type") == "text" and one_line(b.get("text")):
                         turn["reply"] = one_line(b.get("text"))
+                        note_said(turn, b.get("text"))
                     elif b.get("type") == "tool_use" and b.get("name") == "Skill" \
                             and is_standup_ask(str((b.get("input") or {}).get("skill", ""))):
                         turn["standup"] = True
@@ -1646,6 +1647,8 @@ def codex_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
                         session["ncwd"] = session["ncwd"] or ncwd
                         session["turns"].append(turn)
                     elif turn is not None and one_line(reply):
+                        if one_line(reply) != turn["reply"]:  # not the same message, written by both event kinds
+                            note_said(turn, reply)
                         turn["reply"] = one_line(reply)
             out.append(session)
     return out
@@ -1694,6 +1697,7 @@ def opencode_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
             turn["ask"] = clean_ask(turn["raw"]) or ""
         elif role == "assistant" and session["turns"] and one_line(part.get("text")):
             session["turns"][-1]["reply"] = one_line(part.get("text"))
+            note_said(session["turns"][-1], part.get("text"))
     for session in sessions.values():
         session["turns"] = [{k: v for k, v in t.items() if k != "raw"} for t in session["turns"] if t["ask"]]
     return list(sessions.values())
@@ -1742,9 +1746,211 @@ def merge_scripted(rows: list) -> list:
     return out
 
 
+# How a person talks to their agents, counted over every ask before any trimming.
+POLITE_RE = re.compile(
+    r"\b(please|pls|plz|thank|thanks|thx|cheers|appreciate|great job|nice work|awesome|perfect)\b",
+    re.IGNORECASE)
+NO_RE = re.compile(
+    r"\b(no|nope|don't|dont|stop|wrong|fix|revert|undo|actually|wait|never|broken|still not|why did)\b",
+    re.IGNORECASE)
+# A longer ask is a brief or a paste, where "no" and "fix" turn up by accident.
+# Tone is counted only in the asks a person types in one go.
+TYPED_WORDS = 60
+_PUNCTUATION = re.compile(r"[^\w\s']")
+
+
+# What agents say back, counted in every message an agent wrote to the person:
+# (key, the phrase as a poster prints it, what counts as saying it). English only.
+SAYS = (
+    ("absolutely_right", "You're absolutely right", r"\byou(?:'| a)re absolutely (?:right|correct)"),
+    # Not "you're absolutely right": that has the line above to itself.
+    ("youre_right", "You're right", r"\byou(?:'| a)re (?:right|correct)\b"),
+    ("good_catch", "Good catch", r"\b(?:good|great|nice) catch\b"),
+    ("sorry", "I apologize", r"\b(?:i apologi[sz]e|my apologies|apologies for|sorry (?:about|for) that|i'm sorry)\b"),
+    ("great_question", "Great question", r"\b(?:great|good|excellent) question\b"),
+    ("perfect", "Perfect!", r"\bperfect[!.]"),
+    ("see_the_issue", "I see the issue", r"\b(?:i (?:can )?see|i found|found) the (?:issue|problem|bug)\b"),
+    ("should_work", "Should work now", r"\bshould (?:now )?(?:work|be (?:fixed|working|resolved))(?: now)?\b"),
+    ("different_approach", "Let me try a different approach", r"\b(?:a|another) different approach\b|\banother approach\b"),
+    ("let_me", "Let me", r"\blet me\b"),
+    ("production_ready", "Production-ready", r"\bproduction[- ]ready\b"),
+    ("comprehensive", "Comprehensive", r"\bcomprehensive\b"),
+    ("tests_pass", "All tests pass", r"\ball (?:the )?(?:\d+ )?tests (?:pass|are passing|passed|now pass)\b"),
+    ("pre_existing", "Pre-existing", r"\bpre-?existing\b|\bunrelated to (?:my|our|the|this|these) changes?\b"),
+    ("simple_fix", "Simple fix", r"\b(?:simple|quick|easy|straightforward) fix\b"),
+    ("push_back", "You're right to push back", r"\bright to (?:push back|question|call (?:that|this) out)\b"),
+)
+# An agent owning up to getting something wrong, counted the same way. First
+# person only, so "you should have" and "the test was wrong" are not counted.
+# "sorry" is the SAYS line above; it is listed here to be part of the total.
+ADMITS = (
+    ("sorry", "I apologize", None),
+    ("didnt_check", "I didn't check",
+     r"\bi (?:didn't|did not|hadn't|had not|never) (?:actually )?(?:run|ran|test|tested|verify|verified|check|checked|read|open|opened|confirm|confirmed)\b"),
+    ("i_missed", "I missed that",
+     r"\bi (?:completely |totally |also |clearly |had |simply |just )?(?:missed|overlooked|forgot|neglected|failed to|skipped)\b"),
+    ("i_should_have", "I should have", r"\bi (?:should(?: not|n't)? have|should've)\b"),
+    ("my_mistake", "My mistake",
+     r"\b(?:my (?:mistake|bad|error|fault|oversight)|that(?:'s| was| is) (?:on me|my (?:mistake|fault|error|bad|oversight))|(?:mistake|error|oversight) on my (?:part|end))\b"),
+    ("i_was_wrong", "I was wrong",
+     r"\bi (?:was|am|'m) (?:wrong|mistaken|incorrect)\b|\bi (?:got|had) (?:that|this|it) wrong\b"
+     r"|\bi made (?:a|an|the|that|this) (?:mistake|error)\b|\bi (?:messed|screwed) (?:that |this |it )?up\b"),
+    ("that_was_wrong", "That was wrong",
+     r"\bthat (?:was|is|'s) (?:wrong|incorrect|a mistake|an error|inaccurate|sloppy|careless)\b"
+     r"|\b(?:earlier|previous|prior|last|first) (?:claim|statement|answer|message|diagnosis|fix|report|summary|explanation) was (?:wrong|incorrect|inaccurate|premature|misleading)\b"
+     r"|\b(?:i need to correct|let me correct|i stand corrected|i retract|i take that back)\b"),
+    ("i_assumed", "I assumed",
+     r"\bi (?:wrongly |incorrectly |had |just )?assumed\b|\b(?:bad|wrong|incorrect) assumption\b"
+     r"|\bi (?:had |completely |totally )?(?:misread|misunderstood|misinterpreted|misdiagnosed|misjudged|misstated|misspoke|misremembered|misidentified|conflated)\b"),
+    ("made_up", "I made that up",
+     r"\bi (?:hallucinated|fabricated|made (?:that|this|it|them) up|invented|guessed)\b|\b(?:doesn't|does not|didn't|did not) actually exist\b"),
+    ("overdid", "I went too far",
+     r"\bi (?:over-?complicated|over-?engineered|over-?reached|over-?stepped|over-?corrected|over-?did|over-?stated|over-?claimed|over-?sold"
+     r"|went too far|jumped the gun|got ahead of myself|got carried away)\b"),
+    ("i_broke", "I broke it",
+     r"\bi (?:broke|introduced (?:a|an|the|this|that) (?:bug|regression|error|issue|problem)|caused (?:a|an|the|this|that) (?:bug|regression|error|issue|problem|failure))\b"
+     r"|\bmy (?:change|changes|edit|edits|fix|commit|refactor) (?:broke|caused|introduced)\b|\bcaused by my\b"
+     r"|\bi (?:had |have |'ve )?(?:accidentally|mistakenly|inadvertently|incorrectly|wrongly|erroneously|prematurely)\b"),
+    ("fair", "Fair point", r"\b(?:fair (?:point|criticism|enough)|you caught (?:me|that)|guilty as charged)\b"),
+)
+_SAYS = [(key, re.compile(pattern, re.IGNORECASE)) for key, _, pattern in SAYS + ADMITS if pattern]
+_OPENING = re.compile(r"[^.!?:;,\n]{1,60}")
+
+
+def note_said(turn: dict, text) -> None:
+    """Count one agent message on its turn: the stock phrases in it, and its
+    opening words when they are five or fewer. Only the counts are kept."""
+    if not isinstance(text, str) or not text.strip():
+        return
+    text = text.replace("’", "'")
+    said = turn.setdefault("said", {"messages": 0, "hits": {}, "opens": {}})
+    said["messages"] += 1
+    for key, pattern in _SAYS:
+        n = len(pattern.findall(text))
+        if n:
+            said["hits"][key] = said["hits"].get(key, 0) + n
+    opening = _OPENING.match(text.lstrip("#*_>-`~ \t\n"))
+    words = _PUNCTUATION.sub("", opening.group(0).lower()).split() if opening else []
+    if 1 <= len(words) <= 5:
+        key = " ".join(words)
+        said["opens"][key] = said["opens"].get(key, 0) + 1
+
+
+def count_replies(rows: list) -> dict:
+    """What the agents said back, from the same rows count_asks() reads.
+
+    `phrases` are all the SAYS, most said first, each with its count and the
+    agents that said it. `openers` are the opening words of a message that
+    opened more than one. `should_work` is the turns where an agent said the
+    work should work now, and how many of them were followed by a typed ask
+    that matches NO_RE. `admits` are the ADMITS: their total, the turns
+    with at least one, each kind and each agent's share."""
+    rows = [r for r in rows if not r.get("personal") and not r.get("scripted")]
+    hits: dict = {}
+    who: dict = {}
+    opens: dict = {}
+    messages = claimed = then_no = owned = 0
+    owning = {key for key, _, _ in ADMITS}
+    for r in rows:
+        for i, t in enumerate(r["turns"]):
+            said = t.get("said")
+            if not said:
+                continue
+            messages += said["messages"]
+            for key, n in said["hits"].items():
+                hits[key] = hits.get(key, 0) + n
+                who.setdefault(key, {})
+                who[key][r["agent"]] = who[key].get(r["agent"], 0) + n
+            for key, n in said["opens"].items():
+                opens[key] = opens.get(key, 0) + n
+            if owning.intersection(said["hits"]):
+                owned += 1
+            if said["hits"].get("should_work"):
+                claimed += 1
+                after = r["turns"][i + 1]["ask"] if i + 1 < len(r["turns"]) else ""
+                if after and len(after.split()) <= TYPED_WORDS and NO_RE.search(after):
+                    then_no += 1
+    def ranked(counts: dict) -> list:
+        return [{"name": a, "count": n} for a, n in sorted(counts.items(), key=lambda x: (-x[1], x[0])) if n > 0]
+
+    def tally(table: tuple) -> list:
+        out = [{"key": key, "say": say, "count": hits.get(key, 0), "by_agent": ranked(who.get(key, {}))} for key, say, _ in table]
+        return sorted(out, key=lambda p: -p["count"])
+
+    kinds = tally(ADMITS)
+    owners: dict = {}
+    for kind in kinds:
+        for a in kind["by_agent"]:
+            owners[a["name"]] = owners.get(a["name"], 0) + a["count"]
+    openers = sorted(((n, say) for say, n in opens.items() if n > 1), key=lambda x: (-x[0], x[1]))
+    return {"messages": messages, "phrases": tally(SAYS),
+            "openers": [{"say": say, "count": n} for n, say in openers[:8]],
+            "should_work": {"said": claimed, "then_no": then_no},
+            "admits": {"total": sum(k["count"] for k in kinds), "turns": owned, "kinds": kinds, "by_agent": ranked(owners)}}
+
+
+def count_asks(rows: list) -> dict:
+    """How the person talked to their agents, from every ask in the work rows.
+    Personal rows are left out, and so are scripted runs: a script's prompt is
+    not the person talking.
+
+    `polite`, `no`, `questions`, `shouted`, `exclaimed` and `repeats` are
+    counted in the `typed` asks, the ones of TYPED_WORDS words or fewer.
+    `shouted` asks have four letters or more and no lower case. `repeats` are
+    asks of up to four words said more than once. `sizes` is the asks in each
+    conversation, largest first. `longest` is the conversation with the most asks."""
+    rows = [r for r in rows if not r.get("personal") and not r.get("scripted")]
+    turns = [t for r in rows for t in r["turns"]]
+    lengths = sorted(len(t["ask"].split()) for t in turns)
+    typed = [t["ask"] for t in turns if len(t["ask"].split()) <= TYPED_WORDS]
+    hours = [0] * 24
+    days: dict = {}
+    for t in turns:
+        hours[int(t["at"][11:13])] += 1
+        days[t["at"][:10]] = days.get(t["at"][:10], 0) + 1
+    said: dict = {}
+    for ask in typed:
+        if len(ask.split()) <= 4:
+            key = _PUNCTUATION.sub("", ask.lower()).strip()
+            said[key] = said.get(key, 0) + 1
+    repeats = sorted(((n, ask) for ask, n in said.items() if n > 1 and ask), key=lambda x: (-x[0], x[1]))
+    by_agent: dict = {}
+    by_repo: dict = {}
+    for r in rows:
+        by_agent[r["agent"]] = by_agent.get(r["agent"], 0) + len(r["turns"])
+        by_repo[r["repo"]] = by_repo.get(r["repo"], 0) + len(r["turns"])
+    ranked = lambda counts: [{"name": k, "asks": v} for k, v in sorted(counts.items(), key=lambda x: (-x[1], x[0]))]
+    out = {"total": len(turns),
+           "conversations": len(rows),
+           "typed": len(typed),
+           "typed_words": TYPED_WORDS,
+           "polite": sum(1 for a in typed if POLITE_RE.search(a)),
+           "no": sum(1 for a in typed if NO_RE.search(a)),
+           "questions": sum(1 for a in typed if a.rstrip().endswith("?")),
+           "shouted": sum(1 for a in typed if a == a.upper() and sum(c.isalpha() for c in a) >= 4),
+           "exclaimed": sum(1 for a in typed if a.rstrip().endswith("!")),
+           "by_agent": ranked(by_agent),
+           "by_repo": ranked(by_repo)[:12],
+           "repos": len(by_repo),
+           "sizes": sorted((len(r["turns"]) for r in rows), reverse=True),
+           "median_words": lengths[len(lengths) // 2] if lengths else 0,
+           "hours": hours,
+           "days": dict(sorted(days.items())),
+           "repeats": [{"ask": ask, "count": n} for n, ask in repeats[:6]]}
+    if rows:
+        longest = max(rows, key=lambda r: len(r["turns"]))
+        per_day: dict = {}
+        for t in longest["turns"]:
+            per_day[t["at"][:10]] = per_day.get(t["at"][:10], 0) + 1
+        out["longest"] = {"asks": len(longest["turns"]), "repo": longest["repo"], "agent": longest["agent"],
+                          "title": longest["title"], "days": dict(sorted(per_day.items()))}
+    return out
+
+
 def collect_worked_on(unit: dict, start: dt.date, end: dt.date, agents: set) -> tuple:
     """Every agent session in the window that had a person's ask, oldest first,
-    trimmed to WORKED_ON_BUDGET. Returns (rows, trimmed)."""
+    trimmed to WORKED_ON_BUDGET. Returns (rows, trimmed, count_asks() of the
+    untrimmed rows, with count_replies() under "replies")."""
     readers = (("claude", claude_code_sessions), ("cowork", cowork_sessions),
                ("codex", codex_sessions), ("opencode", opencode_sessions))
     rows = []
@@ -1771,12 +1977,14 @@ def collect_worked_on(unit: dict, start: dt.date, end: dt.date, agents: set) -> 
                 row["group"] = group
             rows.append(row)
     rows.sort(key=lambda r: r["turns"][0]["at"])
+    asks = count_asks(rows)
+    asks["replies"] = count_replies(rows)
     rows = merge_scripted(rows)
     for rung, (ask_n, reply_n, keep) in enumerate(WORKED_ON_LADDER):
         fitted = [fit_session(r, ask_n, reply_n, keep) for r in rows]
         if text_size(fitted) <= WORKED_ON_BUDGET:
             break
-    return fitted, rung > 0
+    return fitted, rung > 0, asks
 
 
 def worked_on_agents(args) -> set:
@@ -3234,7 +3442,7 @@ def main() -> None:
         "sessions": agents["sessions"],
         "activity": summarize_activity(unit, commits, personal_commits, start, end),
     }
-    report["worked_on"], report["worked_on_trimmed"] = collect_worked_on(
+    report["worked_on"], report["worked_on_trimmed"], _ = collect_worked_on(
         unit, start, end, worked_on_agents(args))
     add_agent_prs(report, unit, start, end)
     if by_group:

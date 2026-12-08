@@ -1,8 +1,8 @@
 ---
 name: standup
-description: Writes the user's standup update, what they and their coding agents did, from git commits and agent sessions, with token usage and an estimated cost, for today, a week, a month or any date range. Use when the user says "standup", "write my standup update", "what have we done today", "what have you worked on today", "what did I work on this week", "what did we ship this month", asks for an EOD, an EOW, a daily summary or a week recap, or asks "how many tokens did we use". Works on a git branch, a worktree path or a predefined named unit. Reads Claude Code, Codex, Grok, Claude Cowork, Gemini CLI, opencode, Cursor and Antigravity, including work run in orchestrator worktrees (T3 Code, Superconductor, Conductor and others). Personal projects the user lists are kept separate from the work totals. Designed to run cold in a fresh session with no prior chat context.
-argument-hint: "[today | yesterday | this week | last week | this month] [unit] [voice]"
-allowed-tools: mcp__plugin_standup_standup__standup_report, mcp__plugin_standup_standup__standup_check, Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_mcp.py --view *)
+description: Writes the user's standup update, what they and their coding agents did, from git commits and agent sessions, with token usage and an estimated cost, for today, a week, a month or any date range. Use when the user says "standup", "write my standup update", "what have we done today", "what have you worked on today", "what did I work on this week", "what did we ship this month", asks for an EOD, an EOW, a daily summary or a week recap, or asks "how many tokens did we use". Also prints their year as Wrapped posters when they say "standup wrapped", "my wrapped", "wrapped 2026" or "print my year". Works on a git branch, a worktree path or a predefined named unit. Reads Claude Code, Codex, Grok, Claude Cowork, Gemini CLI, opencode, Cursor and Antigravity, including work run in orchestrator worktrees (T3 Code, Superconductor, Conductor and others). Personal projects the user lists are kept separate from the work totals. Designed to run cold in a fresh session with no prior chat context.
+argument-hint: "[today | yesterday | this week | last week | this month | wrapped] [unit] [voice]"
+allowed-tools: mcp__plugin_standup_standup__standup_report, mcp__plugin_standup_standup__standup_check, Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup.py), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_week.py), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_mcp.py --view *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_wrapped.py *), Bash(python3 ${CLAUDE_SKILL_DIR}/standup_wrapped.py)
 ---
 
 # Standup
@@ -13,6 +13,7 @@ allowed-tools: mcp__plugin_standup_standup__standup_report, mcp__plugin_standup_
 | --- | --- |
 | Today, yesterday, one named day, or no period at all | This file (`standup.py`) |
 | This week, last week, a month, or a range of dates | Read `week.md` (`standup_week.py`) |
+| Wrapped: "standup wrapped", "my wrapped", "wrapped 2026", "print my year" | Run `python3 ${CLAUDE_SKILL_DIR}/standup_wrapped.py` (`--unit`, `--since`, `--until` only when named). It opens the posters in the browser and prints the file's path: say that in one line. No update, no report. |
 
 No period named → today. Do not ask. Flags and collectors: `standup.py --help` / `--check`.
 
