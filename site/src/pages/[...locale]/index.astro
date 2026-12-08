@@ -4,6 +4,7 @@ import { copy, localePath, localeStaticPaths, whenCopy } from '@/i18n';
 import { organizationId } from '@/lib/seo';
 import CodeBlock from '@/components/CodeBlock.astro';
 import AgentIcon from '@/components/AgentIcon.astro';
+import CoworkClip from '@/components/CoworkClip.astro';
 import VoiceIcon from '@/components/VoiceIcon.astro';
 import BrandBar from '@/components/BrandBar.astro';
 import ReportView from '@/components/ReportView.astro';
@@ -227,6 +228,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
             mark="standup"
           />
           {agent.note && <p class="mt-2 text-sm text-[var(--color-muted)]">{agent.note}</p>}
+          {agent.id === 'cowork' && <CoworkClip label={ui.coworkClip} />}
         </div>
       ))}
 

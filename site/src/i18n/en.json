@@ -260,6 +260,7 @@
     "weekCommits": "commits",
     "splitLabel": "Where Tuesday's 385 million tokens went",
     "agentLegend": "Agent",
+    "coworkClip": "Installing Standup in Claude Cowork: on the Plugins page, Add, then Add marketplace and Add from a repository, wcgwhq/standup, Sync, then Install on Standup.",
     "installCowork": "In Claude Cowork, open Plugins, choose Add marketplace and paste this. Then install Standup and say “write my standup update”.",
     "installCursor": "Then turn Standup on under Plugins in Cursor, and say “write my standup update”.",
     "installCopy": "This clones the repository and copies the skill into the folder your agent reads. Then say “write my standup update”.",
