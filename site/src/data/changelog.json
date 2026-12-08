@@ -6,7 +6,8 @@
       "date": "2026-12-08",
       "added": [],
       "changed": [
-        "The setup key moved from the header to the row under the cards, beside save at the right. The header holds only the logo and the period picker."
+        "The setup key moved from the header to the row under the cards, beside save at the right. The header holds only the logo and the period picker.",
+        "On a narrow phone, the four card thumbnails under the cards show without their names, which no longer run into each other."
       ],
       "fixed": []
     },
