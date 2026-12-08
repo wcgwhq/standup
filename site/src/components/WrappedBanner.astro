@@ -43,9 +43,10 @@ const daysTicks = (from: number) =>
     (_, i) => `M${at(from + i + 0.5).toFixed(1)} 12V30`,
   ).join('');
 
-// Three posters dealt at build; the browser deals again.
+// Three posters dealt at build, and a fourth waiting under the cell to be dealt in; the browser
+// shuffles the whole deck and keeps dealing from it.
 const deck = wrapped.gallery.map((poster) => poster.file);
-const dealt = ['04', '02', '09'];
+const dealt = ['04', '02', '09', deck[0]];
 ---
 
 {wrapped.released && (
@@ -72,9 +73,23 @@ const dealt = ['04', '02', '09'];
       </span>
     </span>
     <span class="wb-deck" aria-hidden="true">
-      {dealt.map((file) => (
-        <img src={`/wrapped/${file}.webp`} alt="" width="720" height="1280" loading="lazy" decoding="async" />
-      ))}
+      <span class="wb-stage">
+        {dealt.map((file) => (
+          <span class="wb-card">
+            <span class="wb-float">
+              <img
+                src={`/wrapped/${file}.webp`}
+                alt=""
+                width="720"
+                height="1280"
+                loading="lazy"
+                decoding="async"
+              />
+              <span class="wb-glint"></span>
+            </span>
+          </span>
+        ))}
+      </span>
     </span>
     <span class="wb-year">
       <span class="wb-ruler" aria-hidden="true">
@@ -158,48 +173,93 @@ const dealt = ['04', '02', '09'];
     transition: transform 180ms ease-out;
   }
 
-  /* Three posters, fanned like a hand of cards. Hover spreads the hand. */
+  /* A hand of three posters, fanned. Without JavaScript, or under reduced motion, it holds still
+     and hover spreads it. With motion, the script below keeps it alive: it deals a new poster from
+     the whole deck every few seconds, breathes while it waits, and leans toward the pointer. */
   .wb-deck {
     position: relative;
     grid-column: span 3;
     min-height: 11.5rem;
     overflow: hidden;
+    perspective: 900px;
   }
-  .wb-deck img {
+  .wb-stage {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+  }
+  .wb-card {
     --turn: 0deg;
     --shift: 0%;
     --lift: 0%;
+    --raise: 0;
     position: absolute;
     bottom: -16%;
     left: 50%;
     width: 44%;
-    height: auto;
-    box-shadow: 0 1px 0 rgb(0 0 0 / 0.04);
     transform: translateX(calc(-50% + var(--shift))) translateY(var(--lift)) rotate(var(--turn));
     transform-origin: 50% 100%;
     transition: transform 180ms ease-out;
   }
-  .wb-deck img:nth-child(1) {
+  .wb-card:nth-child(1) {
     --turn: -10deg;
     --shift: -28%;
   }
-  .wb-deck img:nth-child(3) {
+  .wb-card:nth-child(3) {
     --turn: 10deg;
     --shift: 28%;
   }
-  .wb:hover .wb-deck img:nth-child(1),
-  .wb:focus-visible .wb-deck img:nth-child(1) {
+  .wb-card:nth-child(4) {
+    visibility: hidden;
+  }
+  .wb:hover .wb-card:nth-child(1),
+  .wb:focus-visible .wb-card:nth-child(1) {
     --turn: -14deg;
     --shift: -36%;
   }
-  .wb:hover .wb-deck img:nth-child(2),
-  .wb:focus-visible .wb-deck img:nth-child(2) {
+  .wb:hover .wb-card:nth-child(2),
+  .wb:focus-visible .wb-card:nth-child(2) {
     --lift: -5%;
   }
-  .wb:hover .wb-deck img:nth-child(3),
-  .wb:focus-visible .wb-deck img:nth-child(3) {
+  .wb:hover .wb-card:nth-child(3),
+  .wb:focus-visible .wb-card:nth-child(3) {
     --turn: 14deg;
     --shift: 36%;
+  }
+  .wb-float {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.04);
+  }
+  /* Lift is a shadow that shows on state, never at rest (G13): its opacity follows --raise. */
+  .wb-float::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    box-shadow: 0 24px 40px -18px rgb(0 0 0 / 0.45);
+    opacity: var(--raise);
+    pointer-events: none;
+  }
+  .wb-float img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  /* The light on a glossy print, moved across it by the pointer and by each new deal. */
+  .wb-glint {
+    position: absolute;
+    inset: 0 -100%;
+    background: linear-gradient(
+      105deg,
+      transparent 42%,
+      rgb(255 255 255 / 0.5) 49%,
+      rgb(255 255 255 / 0.12) 53%,
+      transparent 60%
+    );
+    mix-blend-mode: soft-light;
+    opacity: 0;
+    pointer-events: none;
   }
   .wb:hover .wb-go svg,
   .wb:focus-visible .wb-go svg {
@@ -260,13 +320,19 @@ const dealt = ['04', '02', '09'];
     .wb-deck {
       min-height: 13rem;
     }
-    .wb-deck img {
+    .wb-card {
       width: 32%;
     }
   }
 
+  /* Alive, the script moves the cards; the still fan's transitions would fight it. */
+  .wb[data-live] .wb-card {
+    transform: none;
+    transition: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .wb-deck img,
+    .wb-card,
     .wb-go svg {
       transition: none;
     }
@@ -274,6 +340,8 @@ const dealt = ['04', '02', '09'];
 </style>
 
 <script>
+  import { liven } from '@/lib/wrapped-deck';
+
   // Deal three posters for this visit, and count the days left from the visitor's own today.
   const banner = document.querySelector<HTMLElement>('.wb');
   if (banner) {
@@ -283,6 +351,7 @@ const dealt = ['04', '02', '09'];
       [deck[i], deck[j]] = [deck[j], deck[i]];
     }
     banner.querySelectorAll('img').forEach((img, i) => deck[i] && (img.src = `/wrapped/${deck[i]}.webp`));
+    liven(banner, deck);
 
     const words = JSON.parse(banner.dataset.words || '{}');
     const year = Number(banner.dataset.year);
