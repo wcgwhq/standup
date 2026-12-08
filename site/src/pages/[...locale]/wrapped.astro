@@ -9,6 +9,7 @@
  * 2026-12-07). `npm run dev` always shows it.
  */
 import AgentIcon from '@/components/AgentIcon.astro';
+import CoworkClip from '@/components/CoworkClip.astro';
 import BrandBar from '@/components/BrandBar.astro';
 import CodeBlock from '@/components/CodeBlock.astro';
 import PosterViewer from '@/components/PosterViewer.astro';
@@ -189,6 +190,7 @@ const installs = install.agents.map((agent) => ({
                   shell={agent.id !== 'cowork'}
                 />
                 <p class="wr-where">{agent.where}</p>
+                {agent.id === 'cowork' && <CoworkClip label={ui.coworkClip} />}
               </div>
             ))}
           </div>

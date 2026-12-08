@@ -6,6 +6,7 @@
 import BrandBar from '@/components/BrandBar.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import CodeBlock from '@/components/CodeBlock.astro';
+import CoworkClip from '@/components/CoworkClip.astro';
 import { copy, localePath, localeStaticPaths } from '@/i18n';
 import install from '@/data/install.json';
 
@@ -75,6 +76,7 @@ const breadcrumb = {
         />
       </div>
       <p class="mt-2 text-sm text-[var(--color-muted)]">{note}</p>
+      {id === 'cowork' && <CoworkClip label={ui.coworkClip} />}
       <p class="mt-6 text-sm">
         <a class="inline-block py-3" href={`${localePath(locale)}#example-title`}>
           {ui.agentExample}
