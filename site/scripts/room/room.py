@@ -86,8 +86,8 @@ LEAN = 0.10
 GLASS = dict(half=0.299, low=0.012, high=0.348)  # the display's glass, measured from the hinge in its own plane
 LAMP = Vector((-0.26, 0.749, 0.24))
 SHADE = Vector((-0.14, 1.15, 0.34))  # updated automatically from desk_lamp_arm_01_light bounds
-MUG = Vector((1.02, 0.754, 0.56))
-BOOKS = Vector((0.96, 0.754, 0.20))
+MUG = Vector((1.06, 0.754, 0.63))
+BOOKS = Vector((0.94, 0.754, 0.19))
 ON_DESK = moved((-0.48, 0, 3.18)) @ turned(-math.pi / 2) @ moved((-DESK.x, 0, -DESK.z))
 OFF_DESK = ON_DESK.inverted()
 CHAIR = Vector((0.46, 0.0, 2.94))
@@ -96,13 +96,13 @@ RUG_TOP = 0.010
 RUG = dict(x=-0.12, z=3.10, half_w=1.18, half_d=1.52)
 PLANT = Vector((-1.32, 0.0, 0.78))
 PLANT_LAMP = Vector((-1.54, 0.0, 0.34))
-# The bookcase built into the poster's wall: cupboards to `counter`, open shelves above.
-CASE = dict(x0=0.05, x1=5.0, bays=5, deep=0.32, base=0.44, counter=0.76, high=2.76, rows=(0.76, 1.25, 1.74, 2.23))
+# Floor-to-ceiling L-corner built-in oak bookcase: cupboards to `counter`, 6 open shelf rows up to the 3.60 m ceiling.
+CASE = dict(x0=0.05, x1=4.68, bays=5, deep=0.32, base=0.44, counter=0.76, high=3.60, fascia=0.07, rows=(0.76, 1.22, 1.68, 2.14, 2.60, 3.06), corner_z1=1.20)
 DOOR = dict(z0=5.8, z1=6.7, high=2.14)  # the way out, in the wall behind the bookcase's end
 SOFA = dict(x=4.95, z=3.25, long=2.2, deep=0.92)
 # Where people sit: a low table before the sofa, a rug under both, a brass arc lamp over it.
 SEAT = dict(table=(3.28, 3.25), rug=(3.55, 3.25, 1.25, 1.80), lamp=(4.58, 4.95), reach=(3.95, 1.66, 4.45))
-SLATS = dict(z0=1.0, z1=5.3, high=2.76)  # oak battens on the wall behind the sofa
+SLATS = dict(z0=1.26, z1=5.3, high=2.76)  # oak battens on the wall behind the sofa, clear of the corner bookcase
 SIDE_LAMP = Vector((0.75, 0.68, 7.72))  # on the sideboard
 CORNER_LAMP = Vector((-0.55, 0.0, 7.45))  # on the floor, between the palm and the sideboard
 SCONCES = ((Vector((3.6, 1.72, 8.0)), Vector((0, 0, -1))), (Vector((5.0, 1.72, 7.25)), Vector((-1, 0, 0))))
@@ -159,13 +159,14 @@ def sun_toward(u):
 # surface: its slopes in red and green and its roughness in blue. The models add their own paints as they are stood in the room.
 
 PAINT = {
-    'wall': dict(colour=(0.94, 0.92, 0.89), rough=0.84, picture='room/wall.webp', relief='room/wall-n.webp', wrap='repeat', tint=(1.12, 1.10, 1.07)),
-    'white': dict(colour=(0.93, 0.91, 0.87), rough=0.72),
-    'mat': dict(colour=(0.94, 0.92, 0.89), rough=0.88),
-    'ceiling': dict(colour=(0.96, 0.95, 0.92), rough=0.88),
+    'wall': dict(colour=(0.97, 0.97, 0.96), rough=0.86, picture='room/wall.webp', relief='room/wall-n.webp', wrap='repeat', tint=(1.0, 1.0, 1.02)),
+    'white': dict(colour=(0.95, 0.95, 0.94), rough=0.58),
+    'mat': dict(colour=(0.95, 0.94, 0.91), rough=0.88),
+    'ceiling': dict(colour=(0.98, 0.98, 0.97), rough=0.88),
     'floor': dict(colour=(0.72, 0.62, 0.48), rough=0.35, picture='room/floor.webp', relief='room/floor-n.webp', wrap='repeat', gloss=0.82, tint=(1.36, 1.30, 1.20)),
     'oak': dict(colour=(0.68, 0.55, 0.39), rough=0.38, picture='room/oak.webp', relief='room/oak-n.webp', wrap='repeat', tint=(1.12, 1.06, 0.96)),
     'walnut': dict(colour=(0.38, 0.26, 0.17), rough=0.35, picture='room/walnut.webp', relief='room/walnut-n.webp', wrap='repeat', tint=(0.90, 0.76, 0.62)),
+    'marble': dict(colour=(0.94, 0.93, 0.91), rough=0.28, picture='room/marble.webp', relief='room/marble-n.webp', wrap='repeat'),
     'leather': dict(colour=(0.56, 0.32, 0.16), rough=0.34, picture='room/leather.webp', relief='room/leather-n.webp', wrap='repeat'),
     'pad': dict(colour=(0.08, 0.06, 0.05), rough=0.45, picture='room/leather.webp', relief='room/leather-n.webp', wrap='repeat', tint=(0.14, 0.12, 0.10)),
     'iron': dict(colour=(0.035, 0.035, 0.038), rough=0.42, metal=0.85),
@@ -174,8 +175,13 @@ PAINT = {
     'wool': dict(colour=(0.62, 0.57, 0.48), rough=1.0, picture='room/rug.webp', relief='room/rug-n.webp', wrap='repeat'),
     'steel': dict(colour=(0.035, 0.035, 0.035), rough=0.42, metal=0.6),
     'frame': dict(colour=(0.04, 0.04, 0.042), rough=0.45),
-    'alu': dict(colour=(0.68, 0.69, 0.71), rough=0.28, metal=1.0),
-    'black': dict(colour=(0.028, 0.028, 0.03), rough=0.38),
+    'alu': dict(colour=(0.72, 0.73, 0.75), rough=0.26, metal=1.0),
+    'black': dict(colour=(0.032, 0.032, 0.035), rough=0.42),
+    'keycap': dict(colour=(0.11, 0.115, 0.125), rough=0.52),
+    'keycap_mod': dict(colour=(0.22, 0.23, 0.25), rough=0.52),
+    'keycap_accent': dict(colour=(0.74, 0.27, 0.16), rough=0.48),
+    'mouse_body': dict(colour=(0.13, 0.135, 0.145), rough=0.36),
+    'trackpad_glass': dict(colour=(0.86, 0.87, 0.88), rough=0.20),
     'screen': dict(colour=(0.02, 0.02, 0.02), rough=0.1, glow=(0.93, 0.94, 0.92), power=1.2),
     'plastic': dict(colour=(0.035, 0.035, 0.035), rough=0.45),
     'chrome': dict(colour=(0.82, 0.83, 0.84), rough=0.14, metal=1.0),
@@ -189,18 +195,31 @@ PAINT = {
     'chair_fabric': dict(colour=(0.86, 0.81, 0.74), rough=0.92, picture='room/boucle.webp', relief='room/boucle-n.webp', wrap='repeat', tint=(1.0, 0.96, 0.90)),
     'mustard': dict(colour=(0.55, 0.36, 0.07), rough=0.8),
     'blue': dict(colour=(0.06, 0.12, 0.42), rough=0.8),
-    'pages': dict(colour=(0.74, 0.71, 0.62), rough=0.9),
-    'stoneware': dict(colour=(0.80, 0.77, 0.72), rough=0.34),
-    'coffee': dict(colour=(0.05, 0.026, 0.012), rough=0.05),
-    'bulb': dict(colour=(1.0, 0.9, 0.8), rough=0.5, glow=(1.0, 0.58, 0.26), power=30.0, shown=6.0),
+    'pages': dict(colour=(0.80, 0.77, 0.69), rough=0.9),
+    'stoneware': dict(colour=(0.84, 0.81, 0.76), rough=0.34),
+    'ceram_mug': dict(colour=(0.88, 0.85, 0.80), rough=0.32),
+    'clay_foot': dict(colour=(0.66, 0.50, 0.38), rough=0.86),
+    'terracotta_lamp': dict(colour=(0.74, 0.27, 0.15), rough=0.34),
+    'coffee': dict(colour=(0.92, 0.90, 0.88), rough=0.06, picture='room/coffee-crema.webp'),
+    'bulb': dict(colour=(1.0, 0.92, 0.82), rough=0.4, glow=(1.0, 0.64, 0.32), power=32.0, shown=6.5),
     # What else glows, and how bright the page shows it: a linen shade lit from inside, a globe of white glass, a strip of light.
-    'shade': dict(colour=(0.82, 0.76, 0.64), rough=0.9, glow=(1.0, 0.72, 0.42), power=2.2, shown=1.5),
-    'globe': dict(colour=(0.9, 0.88, 0.84), rough=0.3, glow=(1.0, 0.8, 0.58), power=9.0, shown=2.6),
-    'shelf': dict(colour=(1.0, 0.9, 0.8), rough=0.5, glow=(1.0, 0.7, 0.42), power=2.2, shown=3.0),
-    'led': dict(colour=(1.0, 0.9, 0.8), rough=0.5, glow=(1.0, 0.68, 0.38), power=10.0, shown=4.0),
-    'spines': dict(colour=(0.5, 0.4, 0.3), rough=0.7, picture='room/spines.webp'),
+    'shade': dict(colour=(0.82, 0.76, 0.64), rough=0.9, glow=(1.0, 0.74, 0.46), power=2.4, shown=1.5),
+    'washi': dict(colour=(0.98, 0.95, 0.88), rough=0.92, glow=(1.0, 0.82, 0.56), power=5.2, shown=2.1),
+    'globe': dict(colour=(0.94, 0.92, 0.88), rough=0.28, glow=(1.0, 0.82, 0.60), power=9.5, shown=2.8),
+    'shelf': dict(colour=(1.0, 0.92, 0.82), rough=0.5, glow=(1.0, 0.74, 0.46), power=4.5, shown=3.2),
+    'cove': dict(colour=(1.0, 0.94, 0.84), rough=0.5, glow=(1.0, 0.78, 0.52), power=5.5, shown=2.6),
+    'led': dict(colour=(1.0, 0.9, 0.8), rough=0.5, glow=(1.0, 0.70, 0.42), power=10.0, shown=4.0),
+    'spines': dict(colour=(0.88, 0.88, 0.88), rough=0.68, picture='room/spines.webp'),
+    'book_covers': dict(colour=(0.90, 0.90, 0.90), rough=0.56, picture='room/book-covers.webp'),
     'stone': dict(colour=(0.36, 0.34, 0.31), rough=0.85),
     'grass': dict(colour=(0.11, 0.18, 0.04), rough=1.0),
+    'toy_red': dict(colour=(0.58, 0.14, 0.09), rough=0.46),
+    'toy_sage': dict(colour=(0.24, 0.36, 0.26), rough=0.56),
+    'toy_ochre': dict(colour=(0.66, 0.45, 0.12), rough=0.54),
+    'toy_slate': dict(colour=(0.18, 0.27, 0.38), rough=0.54),
+    'toy_birch': dict(colour=(0.80, 0.72, 0.58), rough=0.50),
+    'family_photo': dict(colour=(0.88, 0.88, 0.88), rough=0.18, picture='room/family-photo.webp'),
+    'kids_drawing': dict(colour=(0.94, 0.93, 0.90), rough=0.92, picture='room/kids-drawing.webp'),
 }
 # Two more of the posters, framed on the wall behind: the file of each and where its middle hangs along that wall.
 FRAMED = (('03', 2.25), ('08', 1.25), ('14', 0.25))
@@ -225,13 +244,26 @@ def laid(paint, p, n):
         return (p.z / 2.4, p.y / 2.4)
     if paint == 'floor':
         return ((p.x + 2.0) / 1.7, p.z / 1.7)
-    if paint in ('oak', 'walnut'):
-        # The grain runs along x, and up a face that looks along x.
+    if paint == 'oak':
+        # oak.webp fibres run vertically along V, so put the plank's lengthwise axis on V.
+        if abs(n.x) > 0.6:
+            return (p.z / 1.15, p.y / 1.15)
+        if abs(n.y) > 0.6:
+            return (p.z / 1.15, (p.x + 0.3) / 1.15)
+        return (p.y / 1.15, (p.x + 0.3) / 1.15)
+    if paint == 'walnut':
+        # walnut.webp fibres run horizontally along U.
         if abs(n.x) > 0.6:
             return (p.y / 1.2, p.z / 1.2)
         if abs(n.y) > 0.6:
             return ((p.x + 0.3) / 1.2, p.z / 1.2)
         return ((p.x + 0.3) / 1.2, p.y / 1.2)
+    if paint == 'marble':
+        if abs(n.y) > 0.6:
+            return (p.x / 1.35, p.z / 1.35)
+        if abs(n.x) > 0.6:
+            return (p.z / 1.35, p.y / 1.35)
+        return (p.x / 1.35, p.y / 1.35)
     if paint == 'rug':
         return (p.x / 0.6, p.z / 0.6)
     if paint == 'wool':
@@ -771,8 +803,8 @@ def land():
     return t
 
 
-def tapered_leg(a, b, r0, r1, around=48):
-    """A turned tapered leg from a (top) to b (floor), with a brass ferrule on its foot."""
+def tapered_leg(a, b, r0, r1, around=48, u_shift=0.0):
+    """A turned tapered oak leg from a (top) to b (floor) with vertical wood grain along its axis and a brass foot ferrule."""
     a, b = Vector(a), Vector(b)
     axis = b - a
     length = axis.length
@@ -783,43 +815,55 @@ def tapered_leg(a, b, r0, r1, around=48):
     turn = Vector((0, 1, 0)).rotation_difference(axis).to_matrix().to_4x4()
     w_pts, w_faces, _ = lathe(p_wood, around)
     b_pts, b_faces, _ = lathe(p_brass, around)
-    return ([a + turn @ p for p in w_pts], w_faces, 'angle'), ([a + turn @ p for p in b_pts], b_faces, 'angle')
+    # Explicit vertical-grain UVs along V (matching oak.webp vertical fibres), unique per leg.
+    w_fuv = lathe_uvs(p_wood, around, (u_shift, 0.0, u_shift + 0.28, length / 1.1))
+    return ([a + turn @ p for p in w_pts], w_faces, 'angle'), w_fuv, ([a + turn @ p for p in b_pts], b_faces, 'angle')
 
 
 def desk():
     """
-    Modern Scandinavian natural-oak architectural writing desk (paired with the cream boucle tub
-    chair): crisp beveled light-oak top, minimalist flush floating apron with two slim integrated
-    drawers and subtle brass edge pulls, four sculpted solid-oak tapered pillar legs resting
-    cleanly on top of the Persian rug, and a tailored espresso leather desk mat.
+    Modern Scandinavian natural-oak architectural writing desk: crisp beveled light-oak top with
+    lengthwise timber grain, minimalist flush apron with recessed shadow-gap finger pulls (no
+    cheap handles) and independently offset horizontal drawer grain, four sculpted solid-oak
+    tapered legs with vertical grain and brass ferrules on top of the Persian rug, and an
+    espresso leather desk mat.
     """
     t = Thing('desk')
     cx, cz, top_y = DESK.x, DESK.z, 0.74
     hw, hd = 0.87, 0.39
-    # Crisp 2.8 cm thick chamfered natural-oak tabletop.
+    # Crisp 2.8 cm thick chamfered natural-oak tabletop: grain runs lengthwise along x (desk span).
     t.add(rbox((hw, 0.014, hd), 0.004, 3), 'oak', ON_DESK @ moved((cx, top_y - 0.005, cz)), lay=OFF_DESK)
-    # Clean flush 8.2 cm minimalist floating apron box beneath the tabletop.
+    # Clean flush 8.2 cm recessed carcass box beneath the tabletop.
     ap_h = 0.082
     ap_y = top_y - 0.019 - ap_h / 2
-    t.add(rbox((hw - 0.036, ap_h / 2, hd - 0.036), 0.003, 2), 'oak', ON_DESK @ moved((cx, ap_y, cz)), lay=OFF_DESK)
-    # Two sleek integrated flush drawer fronts across the sitter's side with subtle brass edge pulls.
-    dw = (hw - 0.065) * 0.96
-    for side in (-1, 1):
-        dx = cx + side * (dw / 2 + 0.006)
-        t.add(rbox((dw / 2, ap_h / 2 - 0.006, 0.008), 0.002, 2), 'oak', ON_DESK @ moved((dx, ap_y, cz + hd - 0.032)), lay=OFF_DESK)
-        t.add(rbox((0.052, 0.004, 0.009), 0.002, 2), 'brass', ON_DESK @ moved((dx, ap_y - 0.006, cz + hd - 0.022)), lay=OFF_DESK)
-    # Four modern architectural gently-tapered solid-oak legs with slim brass foot glides
+    t.add(rbox((hw - 0.036, ap_h / 2, hd - 0.036), 0.003, 2), 'oak', ON_DESK @ moved((cx, ap_y, cz)), lay=moved((0.42, 0.17, 0.31)) @ OFF_DESK)
+    # Two flush architectural oak drawer fronts with recessed shadow-gap finger pulls along the top edge
+    # (zero protruding handles) and independent horizontal grain offsets so panels never repeat the tabletop.
+    dw = (hw - 0.058) * 0.96
+    pull_h = 0.014
+    for idx, side in enumerate((-1, 1)):
+        dx = cx + side * (dw / 2 + 0.005)
+        # Dark recessed finger-pull shadow trough along the upper reveal of each drawer.
+        t.add(rbox((dw / 2 - 0.004, pull_h / 2, 0.006), 0.001, 1), 'black', ON_DESK @ moved((dx, ap_y + ap_h / 2 - pull_h / 2 - 0.002, cz + hd - 0.036)), lay=OFF_DESK)
+        # Flush mitered oak drawer front below the recessed finger reveal, chamfered cleanly on its top finger lip.
+        front_h = ap_h - pull_h - 0.006
+        front_y = ap_y - pull_h / 2 - 0.001
+        grain_shift = moved((0.37 + idx * 0.53, 0.29 + idx * 0.41, 0.18))
+        t.add(rbox((dw / 2, front_h / 2, 0.009), 0.0025, 2), 'oak', ON_DESK @ moved((dx, front_y, cz + hd - 0.031)), lay=grain_shift @ OFF_DESK)
+    # Four modern architectural gently-tapered solid-oak legs with vertical grain and slim brass foot glides
     # resting cleanly ON TOP OF the Persian rug (y = RUG_TOP).
+    leg_i = 0
     for sx in (-1, 1):
         for sz in (-1, 1):
             top_p = (cx + sx * (hw - 0.095), top_y - 0.095, cz + sz * (hd - 0.085))
             bot_p = (cx + sx * (hw - 0.070), RUG_TOP, cz + sz * (hd - 0.065))
-            wood, brass = tapered_leg(top_p, bot_p, 0.026, 0.016)
-            t.add(wood, 'oak', ON_DESK, lay=OFF_DESK)
+            wood, wood_fuv, brass = tapered_leg(top_p, bot_p, 0.026, 0.016, around=48, u_shift=0.19 * leg_i)
+            t.add(wood, 'oak', ON_DESK, face_uv=wood_fuv)
             t.add(brass, 'brass', ON_DESK, lay=OFF_DESK)
+            leg_i += 1
     # Subtle recessed rear oak stretcher rail for architectural stability.
-    t.add(rbox((hw - 0.09, 0.014, 0.014), 0.003, 2), 'oak', ON_DESK @ moved((cx, 0.24, cz - hd + 0.072)), lay=OFF_DESK)
-    # Tailored dark-leather desk mat.
+    t.add(rbox((hw - 0.09, 0.014, 0.014), 0.003, 2), 'oak', ON_DESK @ moved((cx, 0.24, cz - hd + 0.072)), lay=moved((0.61, 0.23, 0.15)) @ OFF_DESK)
+    # Tailored espresso-leather desk mat.
     t.add(rbox((0.38, 0.0025, 0.175), 0.002, 2), 'pad', ON_DESK @ moved((HINGE.x + 0.04, top_y + 0.0115, HINGE.z + 0.27)), lay=OFF_DESK)
     return t
 
@@ -830,8 +874,68 @@ def lid():
     return ON_DESK @ moved(HINGE) @ Matrix(((1, 0, 0, 0), (0, c, s_, 0), (0, -s_, c, 0), (0, 0, 0, 1)))
 
 
+def keycap_mesh(hw, hd, h=0.0072, taper=0.76):
+    """A sculpted, tapered PBT mechanical keycap with gently beveled edges and dished top feel."""
+    tw, td = hw * taper, hd * taper
+    pts = [
+        Vector((-hw, 0.0, -hd)), Vector((hw, 0.0, -hd)), Vector((hw, 0.0, hd)), Vector((-hw, 0.0, hd)),
+        Vector((-tw, h, -td)), Vector((tw, h, -td)), Vector((tw, h, td)), Vector((-tw, h, td)),
+    ]
+    faces = [
+        (0, 3, 2, 1),
+        (4, 5, 6, 7),
+        (0, 1, 5, 4),
+        (1, 2, 6, 5),
+        (2, 3, 7, 6),
+        (3, 0, 4, 7),
+    ]
+    return pts, faces, 'angle'
+
+
+def sculpted_mouse():
+    """
+    High-poly ergonomic 2026 wireless mouse (MX Master silhouette): smooth parametric palm arch,
+    subtle left thumb-rest flare, tapered front click slope, split button seam, and recessed
+    machined-aluminium MagSpeed scroll wheel.
+    """
+    n_u, n_v = 32, 20
+    pts, faces = [], []
+    hw_base, hl_base = 0.036, 0.058
+    for j in range(n_v + 1):
+        v = j / n_v
+        ang = v * (math.pi * 0.5)
+        r_scale = math.cos(ang) ** 0.72
+        for i in range(n_u):
+            phi = 2.0 * math.pi * i / n_u
+            ca, sa = math.cos(phi), math.sin(phi)
+            taper_front = 0.86 if sa < 0 else 1.0
+            thumb_flare = 0.0085 * max(0.0, -ca) ** 2.0 * math.exp(-((sa - 0.15) / 0.55) ** 2) * (1.0 - v * 0.85)
+            x = (hw_base * taper_front * r_scale + thumb_flare) * ca
+            z = hl_base * r_scale * sa
+            arch = math.sin(ang) * (0.041 - 0.011 * max(0.0, -sa) ** 1.3 - 0.005 * max(0.0, sa - 0.35) ** 1.5)
+            tilt_r = -0.0035 * ca * math.sin(ang)
+            y = max(0.002, 0.002 + arch + tilt_r)
+            pts.append(Vector((x, y, z)))
+    top_pole = len(pts)
+    pts.append(Vector((-0.002, 0.041, 0.008)))
+    bot_pole = len(pts)
+    pts.append(Vector((0.0, 0.001, 0.0)))
+    for j in range(n_v):
+        for i in range(n_u):
+            inext = (i + 1) % n_u
+            a, b = j * n_u + i, j * n_u + inext
+            c, d = (j + 1) * n_u + inext, (j + 1) * n_u + i
+            faces.append((a, b, c, d))
+    last = n_v * n_u
+    for i in range(n_u):
+        inext = (i + 1) % n_u
+        faces.append((last + i, last + inext, top_pole))
+        faces.append((bot_pole, inext, i))
+    return pts, faces, True
+
+
 def computer():
-    """An aluminium studio display on a sculpted L-stand, a keycap keyboard, a trackpad and a mouse."""
+    """An aluminium studio display, a CNC 75% mechanical keyboard with brass rotary knob, a Magic Trackpad, and an ergonomic sculpted mouse."""
     t, screen = Thing('computer'), Thing('screen')
     half, low, high = GLASS['half'], GLASS['low'], GLASS['high']
     face = lid()
@@ -843,79 +947,272 @@ def computer():
     t.add(rbox((0.042, 0.098, 0.0045), 0.003, 2), 'alu', ON_DESK @ moved((HINGE.x, top + 0.098, HINGE.z - 0.056)) @ Matrix.Rotation(math.radians(-6), 4, 'X'))
     t.add(rbox((0.042, 0.022, 0.022), 0.004, 2), 'alu', ON_DESK @ moved((HINGE.x, top + 0.174, HINGE.z - 0.036)))
     pad_top = top + 0.005
-    keys = ON_DESK @ moved((HINGE.x - 0.01, pad_top + 0.0055, HINGE.z + 0.285)) @ Matrix.Rotation(math.radians(4), 4, 'X')
-    t.add(rbox((0.148, 0.005, 0.058), 0.003, 3), 'alu', keys)
-    t.add(rbox((0.140, 0.002, 0.050), 0.001, 1), 'black', keys @ moved((0, 0.0045, 0)))
-    for row in range(5):
-        kz = -0.038 + row * 0.019
-        cols = 14 if row < 4 else 9
-        for col in range(cols):
-            if row == 4 and 3 <= col <= 5:
-                continue
-            kx = -0.125 + (col + 0.5) * (0.250 / cols)
-            kw = (0.250 / cols) * 0.43
-            t.add(rbox((kw, 0.0024, 0.0072), 0.0012, 1), 'plastic', keys @ moved((kx, 0.0072, kz)))
-    t.add(rbox((0.044, 0.0024, 0.0072), 0.0012, 1), 'plastic', keys @ moved((-0.004, 0.0072, 0.038)))
-    t.add(rbox((0.068, 0.0038, 0.056), 0.003, 3), 'alu', ON_DESK @ moved((HINGE.x + 0.228, pad_top + 0.0038, HINGE.z + 0.285)))
-    t.add(cushion((0.031, 0.014, 0.054), square=0.55, around=24, up=12), 'black', ON_DESK @ moved((HINGE.x + 0.345, pad_top + 0.008, HINGE.z + 0.285)))
+
+    # --- 1. Custom 75% CNC Aluminium Mechanical Keyboard with Sculpted PBT Keycaps & Brass Rotary Knob ---
+    kb_w, kb_d, kb_h = 0.322, 0.132, 0.016
+    keys = ON_DESK @ moved((HINGE.x - 0.03, pad_top + kb_h / 2 + 0.001, HINGE.z + 0.285)) @ Matrix.Rotation(math.radians(5.5), 4, 'X')
+    t.add(rbox((kb_w / 2, kb_h / 2, kb_d / 2), 0.0035, 3), 'alu', keys)
+    t.add(rbox((kb_w / 2 - 0.008, 0.0025, kb_d / 2 - 0.008), 0.001, 1), 'black', keys @ moved((0, kb_h / 2 - 0.001, 0)))
+    t.add(post(0.0, 0.0115, 0.0082, 0.0014, 32), 'brass', keys @ moved((kb_w / 2 - 0.018, kb_h / 2, -kb_d / 2 + 0.018)))
+    u = 0.0188
+    x_left = -7.95 * u
+    z_rows = [-0.0475, -0.0285, -0.0095, 0.0095, 0.0285, 0.0475]
+    layout = [
+        [(1.0, 'keycap_accent'), (0.35, None), *[(1.0, 'keycap') for _ in range(4)], (0.25, None), *[(1.0, 'keycap') for _ in range(4)], (0.25, None), *[(1.0, 'keycap') for _ in range(4)]],
+        [(1.0, 'keycap_mod'), *[(1.0, 'keycap') for _ in range(12)], (2.0, 'keycap_mod'), (1.0, 'keycap_mod')],
+        [(1.5, 'keycap_mod'), *[(1.0, 'keycap') for _ in range(12)], (1.5, 'keycap_mod'), (1.0, 'keycap_mod')],
+        [(1.75, 'keycap_mod'), *[(1.0, 'keycap') for _ in range(11)], (2.25, 'keycap_accent'), (1.0, 'keycap_mod')],
+        [(2.25, 'keycap_mod'), *[(1.0, 'keycap') for _ in range(10)], (1.75, 'keycap_mod'), (1.0, 'keycap_mod'), (1.0, 'keycap_mod')],
+        [(1.25, 'keycap_mod'), (1.25, 'keycap_mod'), (1.25, 'keycap_mod'), (6.25, 'keycap'), (1.0, 'keycap_mod'), (1.0, 'keycap_mod'), (1.0, 'keycap_mod'), (1.0, 'keycap_mod'), (1.0, 'keycap_mod'), (1.0, 'keycap_mod')],
+    ]
+    for r_i, row in enumerate(layout):
+        cur = 0.0
+        for w_u, paint in row:
+            if paint is not None:
+                kx = x_left + (cur + w_u * 0.5) * u
+                hw = w_u * u * 0.455
+                hd = u * 0.445
+                cap_h = 0.0078 if r_i in (0, 5) else 0.0068
+                t.add(keycap_mesh(hw, hd, cap_h, taper=0.74), paint, keys @ moved((kx, kb_h / 2 + 0.001, z_rows[r_i])))
+            cur += w_u
+
+    # --- 2. High-Detail Apple-Style Magic Trackpad (anodized aluminium wedge + flush frosted glass surface) ---
+    tp = ON_DESK @ moved((HINGE.x + 0.215, pad_top + 0.0042, HINGE.z + 0.285)) @ Matrix.Rotation(math.radians(3.5), 4, 'X')
+    t.add(rbox((0.078, 0.0036, 0.056), 0.0028, 3), 'alu', tp)
+    t.add(rbox((0.075, 0.0012, 0.053), 0.0012, 2), 'trackpad_glass', tp @ moved((0, 0.0032, 0)))
+
+    # --- 3. Sculpted 2026 Ergonomic Wireless Mouse (MX Master silhouette + machined aluminium scroll wheel) ---
+    ms = ON_DESK @ moved((HINGE.x + 0.345, pad_top, HINGE.z + 0.285)) @ turned(-0.08)
+    t.add(sculpted_mouse(), 'mouse_body', ms)
+    t.add(post(-0.0032, 0.0032, 0.0092, 0.0012, 32), 'alu', ms @ moved((-0.001, 0.032, -0.025)) @ Matrix.Rotation(math.pi / 2, 4, 'Z'))
+    t.add(post(-0.0055, 0.0055, 0.0042, 0.0008, 24), 'alu', ms @ moved((-0.029, 0.017, -0.008)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
     return t, screen
 
 
 def lamp():
-    """No extra procedural bulb needed: desk_lamp_arm_01 has its own bulb geometry lit by a point light."""
+    """Desk lamp is now built procedurally with weighted brass base + terracotta shade inside lamps()."""
     return Thing('bulb')
 
 
 def mug():
+    """
+    2026 Hasami / Fellow-inspired specialty ceramic coffee mug (thin flared lip, raw terracotta
+    stoneware foot ring, prominent sculpted D-handle turned clearly visible toward the camera,
+    and velvety rosetta latte-art espresso crema) on a chamfered walnut coaster.
+    """
     t = Thing('mug')
-    coaster_p = [(0, 0.0), (0.046, 0.0), (0.048, 0.002), (0.048, 0.004), (0.046, 0.006), (0, 0.006)]
+    coaster_p = [(0, 0.0), (0.047, 0.0), (0.049, 0.002), (0.049, 0.0045), (0.046, 0.0065), (0, 0.0065)]
     t.add(
         (*lathe(coaster_p, 64)[:2], 'angle'),
         'walnut',
         ON_DESK @ moved(MUG + Vector((0, -0.005, 0))),
-        face_lm=lathe_uvs(coaster_p, 64, (0.02, 0.66, 0.44, 0.98)),
+        face_lm=lathe_uvs(coaster_p, 64, (0.02, 0.68, 0.34, 0.98)),
     )
-    body = [(0, 0), (0.037, 0), (0.040, 0.003), (0.040, 0.086), (0.0385, 0.090), (0.0345, 0.090), (0.033, 0.087), (0.033, 0.058), (0, 0.058)]
+    mug_at = ON_DESK @ moved(MUG + Vector((0, 0.0015, 0))) @ turned(0.85)
+    foot_p = [(0, 0.0), (0.035, 0.0), (0.037, 0.0025), (0.0385, 0.013), (0.036, 0.013), (0, 0.013)]
+    t.add(
+        lathe(foot_p, 72),
+        'clay_foot',
+        mug_at,
+        face_lm=lathe_uvs(foot_p, 72, (0.37, 0.68, 0.56, 0.98)),
+    )
+    body = [
+        (0.0385, 0.0125), (0.0405, 0.028), (0.0412, 0.056), (0.0418, 0.082),
+        (0.0425, 0.091), (0.0410, 0.094), (0.0392, 0.094), (0.0385, 0.091),
+        (0.0375, 0.068), (0.0360, 0.064), (0.0, 0.064),
+    ]
     t.add(
         lathe(body, 72),
-        'stoneware',
-        ON_DESK @ moved(MUG + Vector((0, 0.001, 0))),
-        face_lm=lathe_uvs(body, 72, (0.02, 0.02, 0.98, 0.62)),
+        'ceram_mug',
+        mug_at,
+        face_lm=lathe_uvs(body, 72, (0.02, 0.02, 0.98, 0.64)),
     )
-    coffee_p = [(0, 0.0705), (0.033, 0.0705)]
+    # Velvety specialty latte-art espresso crema surface with planar circular UVs + seamless lightmap block.
+    c_r, c_y, c_n = 0.0382, 0.079, 64
+    c_pts = [Vector((0.0, c_y, 0.0))] + [
+        Vector((c_r * math.cos(2 * math.pi * i / c_n), c_y, c_r * math.sin(2 * math.pi * i / c_n)))
+        for i in range(c_n)
+    ]
+    c_faces = [(0, 1 + (i + 1) % c_n, 1 + i) for i in range(c_n)]
+    c_uv = [(0.5, 0.5)] + [(0.5 + 0.48 * math.cos(2 * math.pi * i / c_n), 0.5 + 0.48 * math.sin(2 * math.pi * i / c_n)) for i in range(c_n)]
+    c_flm = [
+        (
+            (0.67, 0.83),
+            (0.67 + 0.09 * math.cos(2 * math.pi * ((i + 1) % c_n) / c_n), 0.83 + 0.13 * math.sin(2 * math.pi * ((i + 1) % c_n) / c_n)),
+            (0.67 + 0.09 * math.cos(2 * math.pi * i / c_n), 0.83 + 0.13 * math.sin(2 * math.pi * i / c_n)),
+        )
+        for i in range(c_n)
+    ]
+    t.add((c_pts, c_faces, True), 'coffee', mug_at, solid=False, uv=c_uv, face_lm=c_flm)
+
+    handle_pts = [
+        (0.039, 0.078, 0), (0.054, 0.078, 0), (0.064, 0.072, 0), (0.067, 0.059, 0),
+        (0.065, 0.043, 0), (0.057, 0.030, 0), (0.047, 0.024, 0), (0.038, 0.023, 0),
+    ]
+    dense_h = []
+    for i in range(len(handle_pts) - 1):
+        p0, p1 = Vector(handle_pts[i]), Vector(handle_pts[i + 1])
+        for s in range(4):
+            dense_h.append(p0.lerp(p1, s / 4))
+    dense_h.append(Vector(handle_pts[-1]))
     t.add(
-        lathe(coffee_p, 72),
-        'coffee',
-        ON_DESK @ moved(MUG + Vector((0, 0.001, 0))),
-        flip=True,
-        solid=False,
-        face_lm=lathe_uvs(coffee_p, 72, (0.48, 0.66, 0.72, 0.98)),
-    )
-    reach = math.radians(100)
-    path = [(0.04 + 0.024 * math.cos(a), 0.047 + 0.024 * math.sin(a), 0) for a in [reach * (i / 16 - 1) for i in range(33)]]
-    t.add(
-        tube(path, [0.0055] * len(path), 24),
-        'stoneware',
-        ON_DESK @ moved(MUG),
-        face_lm=tube_uvs(len(path), 24, (0.76, 0.66, 0.98, 0.98)),
+        tube(dense_h, [0.0046] * len(dense_h), 24),
+        'ceram_mug',
+        mug_at,
+        face_lm=tube_uvs(len(dense_h), 24, (0.79, 0.68, 0.98, 0.98)),
     )
     return t
 
 
+def hardcover(t, place, hx, hy, hz, idx):
+    """
+    A realistic illustrated hardcover book lying flat in its own space: 2*hx wide across x,
+    2*hy thick along y, 2*hz tall along z (spine along -x, front cover on +y). Maps cover &
+    spine cleanly into cell `idx` (0..7) of the 4x2 `book-covers.webp` atlas.
+    """
+    col, row = idx % 4, idx // 4
+    cw, ch = 1.0 / 4.0, 1.0 / 2.0
+    u0 = col * cw
+    u_split = u0 + cw * (392.0 / 512.0)
+    u1 = (col + 1) * cw
+    v_top = 1.0 - row * ch
+    v_bot = 1.0 - (row + 1) * ch
+    e = 0.0015
+    cu0, cu1 = u0 + e, u_split - e
+    su0, su1 = u_split + e, u1 - e
+    vb, vt = v_bot + e, v_top - e
+    board = 0.0024
+    t.add(rbox((hx, board / 2, hz), 0.0008, 1), 'book_covers', place @ moved((0, hy - board / 2, 0)), uv=(cu0 + 0.01, vb + 0.01))
+    cov_pts, cov_faces, _ = quad((-hx + 0.001, hy + 0.0003, -hz + 0.001), (hx - 0.001, hy + 0.0003, -hz + 0.001), (hx - 0.001, hy + 0.0003, hz - 0.001), (-hx + 0.001, hy + 0.0003, hz - 0.001), (0, 1, 0))
+    cov_uv = [(cu0 + ((p.x + hx) / (2 * hx)) * (cu1 - cu0), vb + ((hz - p.z) / (2 * hz)) * (vt - vb)) for p in cov_pts]
+    t.add((cov_pts, cov_faces, None), 'book_covers', place, uv=cov_uv)
+    t.add(rbox((hx, board / 2, hz), 0.0008, 1), 'book_covers', place @ moved((0, -hy + board / 2, 0)), uv=(cu0 + 0.01, vb + 0.01))
+    t.add(rbox((board / 2, hy, hz), 0.0008, 1), 'book_covers', place @ moved((-hx + board / 2, 0, 0)), uv=(su0 + 0.01, vb + 0.01))
+    sp_pts, sp_faces, _ = quad((-hx - 0.0003, -hy + 0.001, hz - 0.001), (-hx - 0.0003, -hy + 0.001, -hz + 0.001), (-hx - 0.0003, hy - 0.001, -hz + 0.001), (-hx - 0.0003, hy - 0.001, hz - 0.001), (-1, 0, 0))
+    sp_uv = [(su0 + ((p.y + hy) / (2 * hy)) * (su1 - su0), vb + ((hz - p.z) / (2 * hz)) * (vt - vb)) for p in sp_pts]
+    t.add((sp_pts, sp_faces, None), 'book_covers', place, uv=sp_uv)
+    t.add(rbox((hx - 0.004, hy - board, hz - 0.0045), 0.0, 1), 'pages', place @ moved((0.002, 0, 0)))
+
+
 def books():
+    """
+    Three meaningful real hardcover books stacked on the desk (The Creative Act, Deep Work,
+    Four Thousand Weeks) plus ONE classic black Moleskine hardcover notebook and brushed-brass pen.
+    """
     t = Thing('books')
-    for y, half, angle, cover in (
-        (0.015, (0.090, 0.015, 0.125), 0.12, 'linen'),
-        (0.042, (0.080, 0.012, 0.110), -0.18, 'mustard'),
-        (0.064, (0.072, 0.010, 0.102), 0.34, 'blue'),
+    y_cur = 0.0
+    for half, angle, idx in (
+        ((0.092, 0.015, 0.122), 0.14, 2),   # bottom: The Creative Act (Rick Rubin)
+        ((0.084, 0.013, 0.112), -0.16, 1),  # middle: Deep Work (Cal Newport)
+        ((0.078, 0.012, 0.104), 0.28, 0),   # top: Four Thousand Weeks (Oliver Burkeman)
     ):
-        place = ON_DESK @ moved(BOOKS + Vector((0, y - 0.004, 0))) @ turned(angle)
         hx, hy, hz = half
-        board = 0.0025
-        for side in (-1, 1):
-            t.add(rbox((hx, board / 2, hz), 0.0008, 1), cover, place @ moved((0, side * (hy - board / 2), 0)))
-        t.add(rbox((board / 2, hy, hz), 0.0008, 1), cover, place @ moved((hx - board / 2, 0, 0)))
-        t.add(rbox((hx - 0.004, hy - board, hz - 0.005), 0.0, 1), 'pages', place @ moved((-0.002, 0, 0)))
+        place = ON_DESK @ moved(BOOKS + Vector((0, y_cur + hy - 0.004, 0))) @ turned(angle)
+        hardcover(t, place, hx, hy, hz, idx)
+        y_cur += 2 * hy + 0.0006
+
+    # ONE classic black Moleskine Large hardcover notebook with elastic closure band + brushed-brass pen.
+    nb = ON_DESK @ moved((1.06, 0.749, 0.43)) @ turned(-0.18)
+    nw, nh, nd = 0.066, 0.0085, 0.104
+    t.add(rbox((nw, 0.0014, nd), 0.0012, 2), 'black', nb @ moved((0, 0.0014, 0)))
+    t.add(rbox((nw, 0.0014, nd), 0.0012, 2), 'black', nb @ moved((0, 2 * nh - 0.0014, 0)))
+    t.add(rbox((0.0022, nh, nd), 0.0016, 2), 'black', nb @ moved((-nw + 0.0015, nh, 0)))
+    t.add(rbox((nw - 0.0035, nh - 0.0016, nd - 0.003), 0.001, 1), 'pages', nb @ moved((0.001, nh, 0)))
+    t.add(rbox((0.0042, nh + 0.0005, nd + 0.0008), 0.0006, 1), 'black', nb @ moved((nw - 0.015, nh, 0)))
+    t.add(rbox((0.0028, 0.0004, 0.018), 0.0, 1), 'black', nb @ moved((0.012, 0.0008, nd + 0.014)) @ turned(0.22))
+    pen = nb @ moved((0.008, 2 * nh + 0.0046, 0.004)) @ turned(0.32)
+    t.add(post(-0.068, 0.048, 0.0042, 0.0008, 6), 'brass', pen @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+    t.add(post(0.048, 0.066, 0.0036, 0.0012, 16), 'black', pen @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+    t.add(rbox((0.0012, 0.0014, 0.018), 0.0005, 1), 'brass', pen @ moved((0.0045, 0.0015, -0.042)))
+    return t
+
+
+def keepsakes():
+    """
+    Personal keepsakes on the left wing of the desk beside the display: a walnut-and-brass framed
+    family photograph taken in the courtyard outside these arched windows, and a child's crayon
+    drawing ("WORLD'S GREATEST PARENT") resting flat on a piece of sketch paper right beside it.
+    """
+    t = Thing('keepsakes')
+    y_top = 0.749
+
+    # 1. Framed 4:3 family photo standing right next to the left side of the monitor.
+    pw, ph = 0.072, 0.054          # photo opening: 14.4 cm x 10.8 cm (exact 4:3)
+    mw, mh = 0.088, 0.070          # archival off-white mat outer bounds
+    bar, hd = 0.013, 0.009         # walnut frame rail width & half-depth
+    cy = mh + bar                  # frame center height above its bottom edge
+    tilt = math.radians(13)
+    base_frame = ON_DESK @ moved((-0.02, y_top, 0.24)) @ turned(0.30)
+    # Pivot elevated by hd * sin(tilt) so the rear bottom edge sits flush on y_top with zero penetration.
+    frame = base_frame @ moved((0, hd * math.sin(tilt), 0)) @ Matrix.Rotation(-tilt, 4, 'X')
+
+    # Family portrait recessed behind the archival mat for subtle real depth and glossy glass sheen.
+    pts, faces, _ = quad((-pw, cy - ph, 0.0038), (pw, cy - ph, 0.0038), (pw, cy + ph, 0.0038), (-pw, cy + ph, 0.0038), (0, 0, 1))
+    uv = [((p.x + pw) / (2 * pw), (p.y - (cy - ph)) / (2 * ph)) for p in pts]
+    t.add((pts, faces, None), 'family_photo', frame, uv=uv)
+
+    # Off-white archival mat strips framing the portrait cleanly with no z-fighting.
+    mat_z, mat_hd = 0.0050, 0.0010
+    for centre, half in (
+        ((0, cy + (ph + mh) / 2, mat_z), (mw, (mh - ph) / 2, mat_hd)),
+        ((0, cy - (ph + mh) / 2, mat_z), (mw, (mh - ph) / 2, mat_hd)),
+        ((-(pw + mw) / 2, cy, mat_z), ((mw - pw) / 2, ph + 0.0005, mat_hd)),
+        (((pw + mw) / 2, cy, mat_z), ((mw - pw) / 2, ph + 0.0005, mat_hd)),
+    ):
+        t.add(rbox(half, 0.0004, 1), 'mat', frame @ moved(centre))
+
+    # Brushed-brass hairline inner fillet between mat and walnut frame.
+    fil, fil_z = 0.0022, 0.0068
+    for centre, half in (
+        ((0, cy + mh - fil / 2, fil_z), (mw, fil / 2, 0.0012)),
+        ((0, cy - mh + fil / 2, fil_z), (mw, fil / 2, 0.0012)),
+        ((-mw + fil / 2, cy, fil_z), (fil / 2, mh, 0.0012)),
+        ((mw - fil / 2, cy, fil_z), (fil / 2, mh, 0.0012)),
+    ):
+        t.add(rbox(half, 0.0005, 1), 'brass', frame @ moved(centre))
+
+    # Mitered chamfered walnut outer frame rails and solid backing board.
+    for centre, half in (
+        ((0, cy + mh + bar / 2, 0), (mw + bar, bar / 2, hd)),
+        ((0, cy - mh - bar / 2, 0), (mw + bar, bar / 2, hd)),
+        ((-mw - bar / 2, cy, 0), (bar / 2, mh, hd)),
+        ((mw + bar / 2, cy, 0), (bar / 2, mh, hd)),
+    ):
+        t.add(rbox(half, 0.002, 2), 'walnut', frame @ moved(centre), lay=OFF_DESK)
+    t.add(rbox((mw + 0.002, mh + 0.002, 0.0035), 0.001, 1), 'walnut', frame @ moved((0, cy, -0.0055)), lay=OFF_DESK)
+
+    # Angled walnut easel kickstand leg reaching cleanly down to the desktop at y = y_top.
+    hinge_y = cy * 1.15
+    hinge_p = Vector((0, hd * math.sin(tilt) + hinge_y * math.cos(tilt) - hd * math.sin(tilt), -hinge_y * math.sin(tilt) - hd * math.cos(tilt)))
+    foot_p = Vector((0, 0.0, -0.072))
+    strut_v = foot_p - hinge_p
+    strut_len = strut_v.length
+    strut_mid = (hinge_p + foot_p) * 0.5
+    strut_ang = math.atan2(-strut_v.z, -strut_v.y)
+    t.add(
+        rbox((0.022, strut_len / 2, 0.0035), 0.0012, 1),
+        'walnut',
+        base_frame @ moved(strut_mid) @ Matrix.Rotation(strut_ang, 4, 'X'),
+        lay=OFF_DESK,
+    )
+
+    # 2. Child's crayon drawing ("WORLD'S GREATEST PARENT"): a loose sheet of sketch paper resting
+    #    flat and slightly askew on the oak desk right next to the framed photo and desk mat.
+    paper_place = ON_DESK @ moved((-0.17, y_top, 0.50)) @ turned(0.24)
+    dw, dh = 0.180, 0.240          # 18 cm x 24 cm sketch paper (exact 3:4)
+    across, up = 14, 18
+
+    def paper_shape(u, v):
+        # Lies flush on the oak tabletop with a whisper-thin natural corner lift (~1.5 mm) like real paper.
+        x = (u - 0.5) * dw
+        z = (0.5 - v) * dh
+        edge = (2.0 * u - 1.0) ** 2 * (v ** 2)
+        wave = 0.0004 * math.sin(math.pi * u) * math.sin(math.pi * v)
+        y = 0.0006 + 0.0016 * edge + wave
+        return (x, y, z)
+
+    p_uv = [(i / across, j / up) for j in range(up + 1) for i in range(across + 1)]
+    t.add(sheet(across, up, paper_shape), 'kids_drawing', paper_place, solid=False, uv=p_uv)
     return t
 
 
@@ -1231,27 +1528,54 @@ def slats():
 
 def lamps():
     """
-    The lamps besides the one on the desk, none of them on the ceiling: an arc of brass that
-    reaches over the sofa, a pot of a lamp on the sideboard and a smaller one by the lounge
-    chair, a tall one in the far corner, two small globes on the walls, a line of light under the
-    cap of the battens and under every shelf, and one over the poster. What glows is kept apart
-    from what is lit.
+    Architectural & designer lighting throughout the room:
+    - Weighted-base brushed-brass & matte-terracotta articulated designer desk lamp (zero clamp!)
+    - Brass arc floor lamp over the sofa with visible glowing opal bulb
+    - Sculptural stone-plinth opal globe floor lamp behind the corner ficus
+    - Iconic Noguchi Akari-inspired ribbed washi-paper sculptural floor lantern in the SE corner
+    - Vertical architectural brass & fluted opal-glass linear wall sconce on the south wall
+    - Warm indirect recessed ceiling perimeter cove lighting along east & south walls
+    - Continuous architectural warm under-shelf LED strips across every bookcase bay
     """
     t, glow = Thing('lamps'), Thing('glows')
-    # The arc: a heavy foot, a stem, a quarter turn, and a dome hung from its end.
+
+    # --- 1. 2026 Sculptural Designer Desk Lamp (weighted brass base + twin brass arm + matte-terracotta dome) ---
+    dl = ON_DESK @ moved((-0.27, 0.749, 0.23)) @ turned(0.48)
+    # Heavy turned brushed-brass circular weighted base resting 100% flush on the oak tabletop.
+    t.add(post(0.0, 0.018, 0.078, 0.004, 64), 'brass', dl)
+    t.add(post(0.018, 0.036, 0.016, 0.002, 32), 'brass', dl)
+    # Articulated twin brushed-brass lower & upper cantilever arms with machined knuckle joints.
+    p_base = Vector((0.0, 0.032, 0.0))
+    p_elbow = Vector((-0.075, 0.275, -0.045))
+    p_head = Vector((0.125, 0.455, 0.055))
+    for off in (Vector((0, 0, -0.008)), Vector((0, 0, 0.008))):
+        t.add(capsule(p_base + off * 0.7, p_elbow + off, 0.0042, 20), 'brass', dl)
+    t.add(ball(0.012, 28, 16), 'brass', dl @ moved(p_elbow))
+    t.add(capsule(p_elbow, p_head, 0.0052, 24), 'brass', dl)
+    t.add(ball(0.011, 28, 16), 'brass', dl @ moved(p_head))
+    # Spun matte-terracotta designer dome shade tilted gently down toward the work area + warm glowing bulb inside.
+    shade_at = dl @ moved(p_head + Vector((0.024, -0.022, 0.010))) @ Matrix.Rotation(math.radians(-16), 4, 'Z')
+    t.add(post(0.022, 0.056, 0.022, 0.003, 40), 'brass', shade_at)
+    outer_cone = [(0.022, 0.025), (0.045, 0.012), (0.088, -0.032), (0.095, -0.052), (0.091, -0.055), (0.083, -0.034), (0.041, 0.008), (0.020, 0.020)]
+    t.add(lathe(outer_cone, 64), 'terracotta_lamp', shade_at)
+    glow.add(ball(0.026, 32, 16), 'bulb', shade_at @ moved((0, -0.016, 0)))
+
+    # --- 2. Brass Arc Floor Lamp over the sofa (clean weighted stone/brass base + visible glowing opal bulb) ---
     (bx, bz), (rx, ry, rz) = SEAT['lamp'], SEAT['reach']
-    t.add(post(0.0, 0.025, 0.16, 0.006, 64), 'brass', moved((bx, 0, bz)))
-    path = [Vector((bx, 0.02, bz)), Vector((bx, 0.9, bz))]
+    t.add(post(0.0, 0.032, 0.165, 0.007, 64), 'stone', moved((bx, 0, bz)))
+    t.add(post(0.032, 0.044, 0.145, 0.004, 64), 'brass', moved((bx, 0, bz)))
+    path = [Vector((bx, 0.04, bz)), Vector((bx, 0.92, bz))]
     for i in range(1, 29):
         turn = math.pi / 2 * i / 28
-        path.append(Vector((bx + (rx - bx) * (1 - math.cos(turn)), 0.9 + (ry + 0.2 - 0.9) * math.sin(turn), bz + (rz - bz) * (1 - math.cos(turn)))))
+        path.append(Vector((bx + (rx - bx) * (1 - math.cos(turn)), 0.92 + (ry + 0.22 - 0.92) * math.sin(turn), bz + (rz - bz) * (1 - math.cos(turn)))))
     t.add(tube(path, [0.011] * len(path), 24), 'brass')
-    t.add(capsule((rx, ry + 0.2, rz), (rx, ry + 0.13, rz), 0.006), 'brass')
-    start = math.asin(-0.03 / 0.14)
-    dome = arc(0.14, start, math.pi / 2, 28) + list(reversed(arc(0.135, start, math.pi / 2, 28)))
+    t.add(capsule((rx, ry + 0.22, rz), (rx, ry + 0.13, rz), 0.0065), 'brass')
+    start = math.asin(-0.03 / 0.145)
+    dome = arc(0.145, start, math.pi / 2, 32) + list(reversed(arc(0.139, start, math.pi / 2, 32)))
     dome.append(dome[0])
     t.add(lathe(dome, 72), 'brass', moved((rx, ry, rz)))
-    glow.add(ball(0.03, 32, 16), 'bulb', moved((rx, ry + 0.04, rz)))
+    # Prominent glowing frosted-opal globe bulb nested visibly under the brass dome!
+    glow.add(ball(0.044, 40, 20), 'globe', moved((rx, ry + 0.034, rz)))
 
     def table_lamp(at, k):
         """A stoneware pot, a brass neck, a linen drum."""
@@ -1267,29 +1591,76 @@ def lamps():
     t.add(post(0.042, 1.53, 0.0085, 0.001, 32), 'brass', moved(PLANT_LAMP))
     t.add(post(1.50, 1.55, 0.028, 0.003, 40), 'brass', moved(PLANT_LAMP))
     glow.add(ball(0.145, 64, 32), 'globe', moved(PLANT_LAMP + Vector((0, 1.66, 0))))
-    # The tall one: a foot, a stem, and a drum at the height of a seated head.
+
+    # Tall corner floor lamp near the west-south sideboard corner.
     t.add(post(0.0, 0.02, 0.15, 0.005, 64), 'brass', moved(CORNER_LAMP))
     t.add(post(0.02, 1.3, 0.009), 'brass', moved(CORNER_LAMP))
     glow.add(lathe([(0.2, 1.24), (0.2, 1.6)], 72), 'shade', moved(CORNER_LAMP), solid=False)
-    # The globes on the walls: a plate, a short arm, the glass.
-    for at, out in SCONCES:
-        turn = Vector((0, 1, 0)).rotation_difference(out).to_matrix().to_4x4()
-        t.add(post(0.0, 0.012, 0.05, 0.003), 'brass', moved(at) @ turn)
-        t.add(capsule(at, at + 0.1 * out, 0.007), 'brass')
-        t.add(capsule(at + 0.1 * out, at + 0.1 * out + Vector((0, 0.05, 0)), 0.007), 'brass')
-        glow.add(ball(0.075, 56, 28), 'globe', moved(at + 0.1 * out + Vector((0, 0.115, 0))))
-    # The cap over the battens, and the light under it.
+
+    # --- 3. Iconic Noguchi Akari-Inspired Sculptural Ribbed Washi-Paper Floor Lantern in the SE Corner ---
+    ak = Vector((4.36, 0.0, 7.28))
+    # Three slender matte-black steel wire tripod legs lifting the lantern gracefully off the oak floor.
+    for k in range(3):
+        a = math.radians(25 + 120 * k)
+        foot = ak + Vector((0.20 * math.cos(a), 0.0, 0.20 * math.sin(a)))
+        hip = ak + Vector((0.11 * math.cos(a), 0.25, 0.11 * math.sin(a)))
+        t.add(capsule(foot, hip, 0.0045, 16), 'iron')
+    t.add(post(0.22, 0.25, 0.125, 0.002, 48), 'iron', moved(ak))
+    # Organic glowing ribbed washi-paper sculptural cocoon (height 0.24 m to 1.22 m).
+    ak_prof = []
+    n_ak = 36
+    for i in range(n_ak + 1):
+        u = i / n_ak
+        y = 0.24 + 0.98 * u
+        # Graceful asymmetric ovoid lantern silhouette with subtle organic ribbing.
+        r = 0.225 * math.sin(math.pi * (0.08 + 0.84 * u)) ** 0.78 * (1.0 - 0.12 * u)
+        r *= 1.0 + 0.018 * math.sin(u * math.pi * 18.0)
+        ak_prof.append((max(0.018, r), y))
+    glow.add(lathe(ak_prof, 64), 'washi', moved(ak), solid=False)
+    # Delicate dark bamboo structural rings wrapping the outside of the paper lantern.
+    for u_ring in (0.14, 0.30, 0.46, 0.62, 0.78, 0.92):
+        y_r = 0.24 + 0.98 * u_ring
+        r_r = 0.227 * math.sin(math.pi * (0.08 + 0.84 * u_ring)) ** 0.78 * (1.0 - 0.12 * u_ring)
+        ring_pts = [ak + Vector((r_r * math.cos(2 * math.pi * j / 48), y_r, r_r * math.sin(2 * math.pi * j / 48))) for j in range(49)]
+        t.add(tube(ring_pts, [0.0020] * len(ring_pts), 10), 'iron')
+    t.add(post(1.20, 1.225, 0.068, 0.002, 40), 'iron', moved(ak))
+
+    # --- 4. Sculptural Vertical Brass & Opal-Glass Architectural Wall Sconce on the South Wall ---
+    sc = Vector((3.12, 1.72, ROOM['z1']))
+    t.add(rbox((0.022, 0.24, 0.009), 0.002, 2), 'brass', moved(sc + Vector((0, 0, -0.009))))
+    for dy in (-0.17, 0.17):
+        t.add(capsule(sc + Vector((0, dy, -0.012)), sc + Vector((0, dy, -0.056)), 0.006, 16), 'brass')
+        t.add(post(-0.008, 0.008, 0.022, 0.002, 32), 'brass', moved(sc + Vector((0, dy, -0.056))))
+    glow.add(post(-0.165, 0.165, 0.019, 0.006, 40), 'globe', moved(sc + Vector((0, 0, -0.056))))
+
+    # --- 5. Cap over the oak battens and warm linear wash under it ---
     x1, high, mid, half = ROOM['x1'], SLATS['high'], (SLATS['z0'] + SLATS['z1']) / 2, (SLATS['z1'] - SLATS['z0']) / 2
     t.add(rbox((0.07, 0.014, half + 0.02), 0.003, 1), 'oak', moved((x1 - 0.07, high + 0.014, mid)))
     glow.add(quad((x1 - 0.1, high - 0.001, mid - half + 0.05), (x1 - 0.075, high - 0.001, mid - half + 0.05), (x1 - 0.075, high - 0.001, mid + half - 0.05), (x1 - 0.1, high - 0.001, mid + half - 0.05), (0, -1, 0)), 'led')
-    # A line of light under every shelf of the bookcase, near its front edge.
+
+    # --- 6. Architectural Recessed Ceiling Perimeter Cove Lighting (east & south plaster walls) ---
+    cove_y = ROOM['high'] - 0.20
+    # Sleek architectural white plaster cove ledge concealing warm upward-grazing linear LED strips.
+    t.add(rbox((0.048, 0.018, (ROOM['z1'] - 1.24) / 2), 0.002, 1), 'ceiling', moved((x1 - 0.048, cove_y, (1.24 + ROOM['z1']) / 2)))
+    t.add(rbox((0.010, 0.032, (ROOM['z1'] - 1.24) / 2), 0.002, 1), 'ceiling', moved((x1 - 0.088, cove_y + 0.016, (1.24 + ROOM['z1']) / 2)))
+    glow.add(quad((x1 - 0.070, cove_y + 0.020, 1.32), (x1 - 0.032, cove_y + 0.020, 1.32), (x1 - 0.032, cove_y + 0.020, ROOM['z1'] - 0.12), (x1 - 0.070, cove_y + 0.020, ROOM['z1'] - 0.12), (0, 1, 0)), 'cove')
+    t.add(rbox(((x1 - ROOM['x0'] - 0.16) / 2, 0.018, 0.048), 0.002, 1), 'ceiling', moved(((ROOM['x0'] + x1) / 2, cove_y, ROOM['z1'] - 0.048)))
+    t.add(rbox(((x1 - ROOM['x0'] - 0.16) / 2, 0.032, 0.010), 0.002, 1), 'ceiling', moved(((ROOM['x0'] + x1) / 2, cove_y + 0.016, ROOM['z1'] - 0.088)))
+    glow.add(quad((ROOM['x0'] + 0.18, cove_y + 0.020, ROOM['z1'] - 0.070), (x1 - 0.14, cove_y + 0.020, ROOM['z1'] - 0.070), (x1 - 0.14, cove_y + 0.020, ROOM['z1'] - 0.032), (ROOM['x0'] + 0.18, cove_y + 0.020, ROOM['z1'] - 0.032), (0, 1, 0)), 'cove')
+
+    # --- 7. Continuous architectural warm LED strips cleanly below every shelf of both bookcase wings ---
     c = CASE
     bay = (c['x1'] - c['x0']) / c['bays']
-    for y in (*c['rows'][1:], c['high']):
+    top_led = c['high'] - c['fascia']
+    for y in (*c['rows'][1:], top_led):
+        under = y - 0.0332 if y < top_led else top_led - 0.0018
         for k in range(c['bays']):
-            xa, xb, z, under = c['x0'] + k * bay + 0.04, c['x0'] + (k + 1) * bay - 0.04, 0.012 + c['deep'] - 0.04, y - 0.0315
-            glow.add(quad((xa, under, z - 0.008), (xb, under, z - 0.008), (xb, under, z + 0.008), (xa, under, z + 0.008), (0, -1, 0)), 'shelf')
-    # And a picture light over the poster by the desk: an arm out of the wall, a bar, its light.
+            xa, xb, z = c['x0'] + k * bay + 0.03, c['x0'] + (k + 1) * bay - 0.03, 0.012 + c['deep'] - 0.042
+            glow.add(quad((xa, under, z - 0.010), (xb, under, z - 0.010), (xb, under, z + 0.010), (xa, under, z + 0.010), (0, -1, 0)), 'shelf')
+        za, zb, x = c['deep'] + 0.03, c['corner_z1'] - 0.03, ROOM['x1'] - 0.012 - c['deep'] + 0.042
+        glow.add(quad((x - 0.010, under, za), (x + 0.010, under, za), (x + 0.010, under, zb), (x - 0.010, under, zb), (0, -1, 0)), 'shelf')
+
+    # --- 8. Brushed-brass picture light over the Wrapped poster beside the desk ---
     px, top = POSTER['x'], POSTER['y'] + POSTER['half_h'] + 0.12
     t.add(capsule((px, top, 0.0), (px, top, 0.11), 0.006), 'brass')
     t.add(capsule((px - 0.19, top, 0.11), (px + 0.19, top, 0.11), 0.013), 'brass')
@@ -1297,26 +1668,108 @@ def lamps():
     return t, glow
 
 
-def piles():
-    """Books lying about: on the low table and on the sideboard."""
-    t, nxt = Thing('piles'), numbers(23)
-    flat = Matrix(((0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))
-    for (x, y, z), angle, count in (((SEAT['table'][0] - 0.12, 0.39, SEAT['table'][1] + 0.42), 1.45, 3), ((0.3, 0.68, 7.76), 0.1, 3)):
-        up = y
-        for _ in range(count):
-            w, h, d = 0.022 + 0.022 * nxt(), 0.24 + 0.05 * nxt(), 0.17 + 0.03 * nxt()
-            book(t, moved((x + 0.015 * nxt(), up + w, z + 0.015 * nxt())) @ turned(angle + 0.2 * (nxt() - 0.5)) @ flat, w, h, d, int(nxt() * 16), pages=False)
-            up += w + 0.0006
+def coffee_table():
+    """Architectural honed warm-marble & natural-oak trestle coffee table before the boucle sofa."""
+    t = Thing('coffee_table')
+    tx, tz = SEAT['table']
+    top_y, slab_h = 0.405, 0.034
+    hx, hz = 0.31, 0.61   # 62 cm deep x 122 cm long along the sofa
+    # Thick beveled honed-marble tabletop slab.
+    t.add(rbox((hx, slab_h / 2, hz), 0.006, 3), 'marble', moved((tx, top_y - slab_h / 2, tz)))
+    # Two sculpted mitered light-oak architectural slab trestle legs inset cleanly under the marble top.
+    leg_h = top_y - slab_h
+    for sz in (-1, 1):
+        lz = tz + sz * (hz - 0.16)
+        t.add(rbox((hx - 0.06, leg_h / 2, 0.024), 0.004, 2), 'oak', moved((tx, leg_h / 2, lz)), lay=moved((0.21 * sz, 0.0, 0.14)))
+    # Recessed longitudinal oak stretcher beam uniting the two trestle legs.
+    t.add(rbox((0.022, 0.044, hz - 0.16), 0.003, 2), 'oak', moved((tx, 0.14, tz)), lay=moved((0.45, 0.11, 0.27)))
     return t
 
 
-def knee_brace(t, z, x_wall, y_beam, drop=0.88, reach=0.72, half_w=0.056, thick=0.095, segs=36):
-    """A refined curved natural-oak knee-brace with arc-following wood grain UVs and clean timber joinery."""
+def sideboard():
+    """
+    Sunlit Scandinavian light-oak fluted/reeded credenza along the south wall (matching the
+    built-in oak bookcase and writing desk): crisp mitered oak carcass, 44 individually modelled
+    rounded vertical light-oak tambour slats with recessed shadow reveals, and 6 slender tapered
+    oak legs with brushed-brass ferrules.
+    """
+    t = Thing('sideboard')
+    cx, cz = 1.25, 7.72
+    hw, hd, high, leg_h = 1.20, 0.24, 0.68, 0.165
+    body_h = high - leg_h
+    body_cy = leg_h + body_h / 2
+    thick = 0.024
+    # Top & bottom mitered natural-oak slabs (grain running lengthwise along x!).
+    t.add(rbox((hw, thick / 2, hd), 0.004, 2), 'oak', moved((cx, high - thick / 2, cz)))
+    t.add(rbox((hw, thick / 2, hd), 0.003, 2), 'oak', moved((cx, leg_h + thick / 2, cz)), lay=moved((0.35, 0.0, 0.22)))
+    # Left & right vertical oak end panels.
+    for sx in (-1, 1):
+        t.add(rbox((thick / 2, (body_h - 2 * thick) / 2, hd), 0.003, 2), 'oak', moved((cx + sx * (hw - thick / 2), body_cy, cz)), lay=moved((0.17 * sx, 0.12, 0.0)))
+    # Recessed matte-black inner carcass behind the reeded vertical oak slats so shadow gaps read crisply.
+    inner_w = hw - thick
+    inner_h = (body_h - 2 * thick) / 2
+    t.add(rbox((inner_w, inner_h, hd - 0.016), 0.001, 1), 'black', moved((cx, body_cy, cz + 0.014)))
+    # 44 crisp vertical rounded light-oak fluted slats across four flush doors facing into the room (-z).
+    doors = 4
+    door_w = (2 * inner_w - 0.012) / doors
+    slats_per = 11
+    for d_i in range(doors):
+        dx0 = (cx - inner_w + 0.006) + d_i * door_w + 0.004
+        dw = door_w - 0.008
+        pitch = dw / slats_per
+        slat_w = pitch * 0.68
+        for s_i in range(slats_per):
+            sx_pos = dx0 + (s_i + 0.5) * pitch
+            # Rotate lay so vertical oak slats show crisp vertical oak grain along V!
+            t.add(
+                rbox((slat_w / 2, inner_h - 0.004, 0.009), 0.003, 2),
+                'oak',
+                moved((sx_pos, body_cy, cz - hd + 0.010)),
+                lay=Matrix.Rotation(math.pi / 2, 4, 'Z') @ moved((0.0, 0.13 * (d_i * 7 + s_i), 0.0)),
+            )
+    # Six slender tapered light-oak architectural legs with brushed-brass ferrules resting cleanly on y = 0.
+    leg_i = 0
+    for lx in (cx - hw + 0.11, cx, cx + hw - 0.11):
+        for lz in (cz - hd + 0.065, cz + hd - 0.065):
+            wood, wood_fuv, brass = tapered_leg((lx, leg_h, lz), (lx, 0.0, lz), 0.020, 0.013, around=32, u_shift=0.17 * leg_i)
+            t.add(wood, 'oak', face_uv=wood_fuv)
+            t.add(brass, 'brass')
+            leg_i += 1
+    return t
+
+
+def piles():
+    """Curated illustrated editorial monographs stacked neatly on the honed-marble coffee table and oak sideboard."""
+    t = Thing('piles')
+    # Coffee-table monograph stack (centered well inside the 1.22 x 0.62 m marble slab!).
+    tx, tz = SEAT['table']
+    y_cur = 0.405
+    for half, angle, idx in (
+        ((0.135, 0.015, 0.168), 1.48, 5),   # bottom: Saul Leiter: Early Color
+        ((0.124, 0.014, 0.155), 1.62, 4),   # middle: Kinfolk Home
+        ((0.114, 0.012, 0.142), 1.38, 3),   # top: Dieter Rams: Ten Principles for Good Design
+    ):
+        hx, hy, hz = half
+        hardcover(t, moved((tx - 0.02, y_cur + hy, tz + 0.30)) @ turned(angle), hx, hy, hz, idx)
+        y_cur += 2 * hy + 0.0006
+
+    # Sideboard monograph stack (resting cleanly on top of the light-oak fluted credenza at y = 0.68).
+    y_cur = 0.68
+    for half, angle, idx in (
+        ((0.132, 0.015, 0.164), 3.04, 7),   # bottom: Magnum Contact Sheets
+        ((0.120, 0.013, 0.150), 3.22, 6),   # top: Architectural Digest at 100
+    ):
+        hx, hy, hz = half
+        hardcover(t, moved((0.36, y_cur + hy, 7.70)) @ turned(angle), hx, hy, hz, idx)
+        y_cur += 2 * hy + 0.0006
+    return t
+
+
+def knee_brace(t, z, x_wall, y_beam, drop=0.88, reach=0.72, half_w=0.062, thick=0.105, segs=36):
+    """A refined curved natural-oak knee-brace with arc-following wood grain UVs (V along grain for oak.webp)."""
     p0 = Vector((x_wall + 0.03, y_beam - drop, z))
     pc = Vector((x_wall + 0.20, y_beam - 0.20, z))
     p1 = Vector((x_wall + reach, y_beam + 0.015, z))
-    # Build each of the 4 sides separately with explicit UVs running along arc length (u = along grain, v = across width)
-    # so 2K oak_veneer_01 grain follows the curve smoothly like real bent/cut solid oak.
     rings, arc_s = [], [0.0]
     prev = None
     for i in range(segs + 1):
@@ -1333,50 +1786,86 @@ def knee_brace(t, z, x_wall, y_beam, drop=0.88, reach=0.72, half_w=0.056, thick=
             Vector((at.x + n.x * thick / 2, at.y + n.y * thick / 2, z + half_w)),
             Vector((at.x + n.x * thick / 2, at.y + n.y * thick / 2, z - half_w)),
         ))
-    # Four strip faces: (0,1) underside, (2,3) topside, (1,2) +z cheek, (3,0) -z cheek
     for ia, ib, span in ((0, 1, 2 * half_w), (2, 3, 2 * half_w), (1, 2, thick), (3, 0, thick)):
         s_pts, s_faces, s_uv = [], [], []
         for i, ring in enumerate(rings):
             s_pts.append(ring[ia])
             s_pts.append(ring[ib])
-            s_uv.append((arc_s[i] * 0.72, 0.0))
-            s_uv.append((arc_s[i] * 0.72, span * 0.72))
+            # oak.webp fibres run along V, so put arc length on V!
+            s_uv.append((0.0, arc_s[i] * 0.72))
+            s_uv.append((span * 0.72, arc_s[i] * 0.72))
         for i in range(segs):
             k = 2 * i
             s_faces.append((k, k + 2, k + 3, k + 1))
         t.add((s_pts, s_faces, True), 'oak', solid=False, uv=s_uv)
-    # Clean slim vertical oak wall-post supporting the knee-brace foot (mortise-and-tenon look, no heavy iron bands).
-    t.add(rbox((0.052, (drop + 0.14) / 2, half_w + 0.004), 0.004, 2), 'oak', moved((x_wall + 0.052, y_beam - drop / 2 + 0.03, z)))
+    t.add(rbox((0.056, (drop + 0.14) / 2, half_w + 0.004), 0.004, 2), 'oak', moved((x_wall + 0.056, y_beam - drop / 2 + 0.03, z)))
 
 
 def beams():
-    """Refined exposed natural-oak ceiling beams, west wall-plate and curved knee-braces on the arch piers."""
+    """
+    Authentic architectural structural white-oak ceiling beams: substantial chamfered tie beams
+    (17.5 cm wide x 20.5 cm deep) landing cleanly onto continuous oak wall-plate header beams on
+    BOTH west and east walls, supported by curved knee-braces on the west arch piers and sculpted
+    chamfered timber corbel brackets on the east wall.
+    """
     t, r = Thing('beams'), ROOM
-    beam_h, beam_w = 0.17, 0.125
-    for z in BEAMS:
-        t.add(rbox(((r['x1'] - r['x0']) / 2, beam_h / 2, beam_w / 2), 0.005, 2), 'oak', moved(((r['x0'] + r['x1']) / 2, r['high'] - beam_h / 2, z)))
-    # Continuous slim oak wall-plate header beam running above the arched windows.
-    t.add(rbox((0.062, 0.075, (r['z1'] - r['z0']) / 2), 0.004, 2), 'oak', moved((r['x0'] + 0.062, r['high'] - 0.075, (r['z0'] + r['z1']) / 2)))
+    beam_h, beam_w = 0.205, 0.175
+    for idx, z in enumerate(BEAMS):
+        bx1 = CASE['x1'] if idx == 0 else r['x1'] - 0.05
+        t.add(
+            rbox(((bx1 - r['x0']) / 2, beam_h / 2, beam_w / 2), 0.006, 2),
+            'oak',
+            moved(((r['x0'] + bx1) / 2, r['high'] - beam_h / 2, z)),
+            lay=moved((0.27 * idx, 0.11 * idx, 0.0)),
+        )
+        # Sculpted chamfered oak corbel bracket supporting each tie beam cleanly against the east wall (never raw sticks!).
+        if idx > 0:
+            corbel = moved((r['x1'] - 0.16, r['high'] - beam_h - 0.045, z))
+            t.add(rbox((0.15, 0.048, beam_w / 2 + 0.006), 0.005, 2), 'oak', corbel, lay=moved((0.33 * idx, 0.0, 0.19)))
+            t.add(rbox((0.075, 0.055, beam_w / 2 - 0.006), 0.005, 2), 'oak', moved((r['x1'] - 0.085, r['high'] - beam_h - 0.115, z)), lay=moved((0.51 * idx, 0.0, 0.19)))
+    # Continuous perimeter oak wall-plate header beams on BOTH west (above arches) and east walls!
+    t.add(rbox((0.070, 0.085, (r['z1'] - r['z0']) / 2), 0.004, 2), 'oak', moved((r['x0'] + 0.070, r['high'] - 0.085, (r['z0'] + r['z1']) / 2)))
+    t.add(rbox((0.058, 0.085, (r['z1'] - CASE['corner_z1']) / 2), 0.004, 2), 'oak', moved((r['x1'] - 0.058, r['high'] - 0.085, (CASE['corner_z1'] + r['z1']) / 2)))
     # Curved oak knee-braces descending onto the four piers flanking the three arched windows.
     for z in BEAMS[:4]:
         knee_brace(t, z, r['x0'], r['high'] - beam_h)
     return t
 
 
-def book(t, place, w, h, d, colour, pages=True):
-    """A book in its own space: w thick along x, h tall, its spine at z = 0 and its pages behind."""
-    uv = ((colour % 4 + 0.5) / 4, (colour // 4 + 0.5) / 4)
-    t.add(rbox((w / 2, h / 2, d / 2), 0.0, 1), 'spines', place @ moved((w / 2, h / 2, -d / 2)), uv=uv)
+def book(t, place, w, h, d, idx, pages=True):
+    """
+    A detailed upright book in its own space: w thick along x, h tall along y, d deep along -z
+    (spine at z = 0 facing +z). Maps the spine cleanly to one of 48 real titled book spines in
+    `spines.webp` (8 cols x 6 rows) and covers/backs to its matching cloth swatch strip.
+    """
+    idx = idx % 48
+    col, row = idx % 8, idx // 8
+    cw, ch = 1.0 / 8.0, 1.0 / 6.0
+    u0 = col * cw
+    u_spine0 = u0 + cw * 0.02
+    u_spine1 = u0 + cw * 0.81
+    u_swatch = u0 + cw * 0.91
+    v_top = 1.0 - row * ch - 0.003
+    v_bot = 1.0 - (row + 1) * ch + 0.003
+    v_mid = 0.5 * (v_bot + v_top)
+    # Book body in matching cloth swatch colour.
+    t.add(rbox((w / 2, h / 2, d / 2), 0.0, 1), 'spines', place @ moved((w / 2, h / 2, -d / 2)), uv=(u_swatch, v_mid))
+    # Crisp printed spine quad on the visible +z front face!
+    sp_pts, sp_faces, _ = quad((0.0, 0.0, 0.0005), (w, 0.0, 0.0005), (w, h, 0.0005), (0.0, h, 0.0005), (0, 0, 1))
+    sp_uv = [(u_spine0 + (p.x / max(w, 1e-5)) * (u_spine1 - u_spine0), v_bot + (p.y / max(h, 1e-5)) * (v_top - v_bot)) for p in sp_pts]
+    t.add((sp_pts, sp_faces, None), 'spines', place, uv=sp_uv)
     if pages:
         y = h + 0.0006
         t.add(quad((0.003, y, -d + 0.004), (w - 0.003, y, -d + 0.004), (w - 0.003, y, -0.005), (0.003, y, -0.005), (0, 1, 0)), 'pages', place)
 
 
 def bookcase():
-    """Cupboards with brass pulls along the foot of the poster's wall, shelves above, and styled books."""
-    case, shelved, c = Thing('case'), Thing('shelved'), CASE
-    x0, x1, deep, base, counter, high = c['x0'], c['x1'], c['deep'], c['base'], c['counter'], c['high']
+    """Floor-to-ceiling L-corner built-in oak bookcase: lower flush cupboards with brass pulls, 6 shelf rows to the 3.60 m ceiling, and styled books."""
+    case, shelved, shelved_e, c = Thing('case'), Thing('shelved'), Thing('shelved_e'), CASE
+    x0, x1, deep, base, counter, high, fascia = c['x0'], c['x1'], c['deep'], c['base'], c['counter'], c['high'], c['fascia']
     wide, bay, board, back = x1 - x0, (x1 - x0) / c['bays'], 0.032, 0.012
+    top_inner = high - fascia
+    # --- North wall built-in bookcase (x = 0.05..4.68, z = 0..0.332, floor to 3.60 m ceiling) ---
     case.add(quad((x0, counter, back), (x1, counter, back), (x1, high, back), (x0, high, back), (0, 0, 1)), 'oak')
     case.add(rbox((wide / 2, 0.04, (base - 0.06) / 2), 0.0, 1), 'black', moved(((x0 + x1) / 2, 0.04, (base - 0.06) / 2)))
     case.add(rbox((wide / 2, (counter - board - 0.08) / 2, (base - 0.02) / 2), 0.0, 1), 'black', moved(((x0 + x1) / 2, (counter - board + 0.08) / 2, (base - 0.02) / 2)))
@@ -1390,14 +1879,71 @@ def bookcase():
         )
         # Sculpted brushed-brass knob on each lower cabinet door.
         knob_x = dx_door + (0.075 if k % 2 == 0 else -0.075)
-        case.add(post(0.0, 0.018, 0.005, 0.001, 16), 'brass', moved((knob_x, counter - board - 0.065, base)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
-        case.add(ball(0.011, 20, 10), 'brass', moved((knob_x, counter - board - 0.065, base + 0.020)))
+        case.add(post(0.0, 0.018, 0.005, 0.001, 20), 'brass', moved((knob_x, counter - board - 0.065, base)) @ Matrix.Rotation(math.pi / 2, 4, 'X'))
+        case.add(ball(0.011, 24, 12), 'brass', moved((knob_x, counter - board - 0.065, base + 0.020)))
     case.add(rbox((wide / 2, board / 2, (base + 0.016) / 2), 0.004, 2), 'oak', moved(((x0 + x1) / 2, counter - board / 2, (base + 0.016) / 2)))
     for k in range(c['bays'] + 1):
         x = min(x1 - board / 2, max(x0 + board / 2, x0 + k * bay))
-        case.add(rbox((board / 2, (high - counter) / 2, deep / 2), 0.003, 2), 'oak', moved((x, (high + counter) / 2, back + deep / 2)))
-    for y in (*c['rows'][1:], high):
+        case.add(rbox((board / 2, (top_inner - counter) / 2, deep / 2), 0.003, 2), 'oak', moved((x, (top_inner + counter) / 2, back + deep / 2)))
+    for y in c['rows'][1:]:
         case.add(rbox((wide / 2 - board, board / 2, deep / 2 - 0.004), 0.003, 2), 'oak', moved(((x0 + x1) / 2, y - board / 2, back + deep / 2 - 0.004)))
+    # Flush architectural ceiling crown / top fascia uniting the bookcase seamlessly with the 3.60 m ceiling.
+    case.add(rbox((wide / 2, fascia / 2, (deep + back) / 2), 0.003, 2), 'oak', moved(((x0 + x1) / 2, high - fascia / 2, (deep + back) / 2)))
+
+    # --- East-wall L-corner return wing (x = 4.668..5.00, z = 0.0..1.20, floor to 3.60 m ceiling) ---
+    rx1 = ROOM['x1']
+    ez0, ez1 = 0.0, c['corner_z1']
+    open_z0 = back + deep  # 0.332 m — butts cleanly against the front of the north bookcase
+    ewide = ez1 - open_z0
+    # Solid oak corner carcass behind the miter (z = 0..open_z0) + full-height east back panel.
+    case.add(quad((rx1 - back, counter, ez0), (rx1 - back, counter, ez1), (rx1 - back, high, ez1), (rx1 - back, high, ez0), (-1, 0, 0)), 'oak')
+    # Lower corner cupboard (z = 0..ez1, x = rx1 - base..rx1) with flush oak doors facing -X.
+    case.add(rbox(((base - 0.06) / 2, 0.04, ez1 / 2), 0.0, 1), 'black', moved((rx1 - (base - 0.06) / 2, 0.04, ez1 / 2)))
+    case.add(rbox(((base - 0.02) / 2, (counter - board - 0.08) / 2, ez1 / 2), 0.0, 1), 'black', moved((rx1 - (base - 0.02) / 2, (counter - board + 0.08) / 2, ez1 / 2)))
+    # Two flush oak doors along the exposed lower face (z = base..ez1) with matching brass knobs.
+    ed_z0 = base
+    ed_w = (ez1 - ed_z0) / 2
+    for k in range(2):
+        dz_door = ed_z0 + (k + 0.5) * ed_w
+        dy_door = (counter - board + 0.08) / 2
+        case.add(
+            rbox((0.010, (counter - board - 0.08) / 2 - 0.003, ed_w / 2 - 0.003), 0.003, 2),
+            'oak',
+            moved((rx1 - base + 0.010, dy_door, dz_door)),
+        )
+        knob_z = dz_door + (0.075 if k == 0 else -0.075)
+        case.add(post(0.0, 0.018, 0.005, 0.001, 20), 'brass', moved((rx1 - base, counter - board - 0.065, knob_z)) @ Matrix.Rotation(math.pi / 2, 4, 'Z'))
+        case.add(ball(0.011, 24, 12), 'brass', moved((rx1 - base - 0.020, counter - board - 0.065, knob_z)))
+    # Matching oak counter ledge mitering into the north counter.
+    case.add(rbox(((base + 0.016) / 2, board / 2, ez1 / 2), 0.004, 2), 'oak', moved((rx1 - (base + 0.016) / 2, counter - board / 2, ez1 / 2)))
+    # Full-height vertical oak side panels flanking the open corner bay (z = open_z0 and z = ez1).
+    for z_side in (open_z0 + board / 2, ez1 - board / 2):
+        case.add(rbox((deep / 2, (top_inner - counter) / 2, board / 2), 0.003, 2), 'oak', moved((rx1 - back - deep / 2, (top_inner + counter) / 2, z_side)))
+    # Corner filler panel closing the blind corner cleanly (x = x1..rx1, z = 0..open_z0).
+    case.add(rbox(((rx1 - x1) / 2, (high - counter) / 2, open_z0 / 2), 0.002, 1), 'oak', moved(((x1 + rx1) / 2, (high + counter) / 2, open_z0 / 2)))
+    # 5 upper horizontal shelves + flush ceiling cornice fascia on the east L-return bay.
+    for y in c['rows'][1:]:
+        case.add(rbox((deep / 2 - 0.004, board / 2, ewide / 2 - board), 0.003, 2), 'oak', moved((rx1 - back - deep / 2 + 0.004, y - board / 2, (open_z0 + ez1) / 2)))
+    case.add(rbox(((deep + back) / 2, fascia / 2, ewide / 2), 0.003, 2), 'oak', moved((rx1 - (deep + back) / 2, high - fascia / 2, (open_z0 + ez1) / 2)))
+
+    # --- Curated storytelling books on north wing (`shelved`) and east L-return wing (`shelved_e`) ---
+    # Eye-level shelves (Row 2) showcase intentional collections:
+    #   Bay 0: Harry Potter I-VII + The Hobbit (0..7)
+    #   Bay 1: Steve Jobs & Jony Ive / Apple Design (8..15)
+    #   Bay 2: Startups & Entrepreneurship (16..23)
+    #   Bay 3: Design, Architecture & Typography (32..39)
+    #   Bay 4: Software Craft & Living (40..47)
+    curated = {
+        (0, 2): list(range(0, 8)),
+        (1, 2): list(range(8, 16)),
+        (2, 2): list(range(16, 24)),
+        (3, 2): list(range(32, 40)),
+        (4, 2): list(range(40, 48)),
+        (2, 1): list(range(24, 32)),
+        (1, 1): list(range(16, 24)),
+        (3, 3): list(range(8, 16)),
+        (0, 3): list(range(32, 40)),
+    }
     nxt = numbers(11)
     flat = Matrix(((0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 1, 0), (0, 0, 0, 1)))
     for b in range(c['bays']):
@@ -1405,22 +1951,118 @@ def bookcase():
             left, right = x0 + b * bay + board / 2 + 0.012, x0 + (b + 1) * bay - board / 2 - 0.012
             front = back + deep - 0.03
             clear = (b, r) in SHELF_PLACES.values()
-            run = (0.3 if clear else 0.44 + 0.48 * nxt()) * (right - left)
+            if (b, r) in curated and not clear:
+                series = curated[(b, r)]
+                x, used = left + 0.02, 0.0
+                for idx in series:
+                    # Harry Potter 1-7 get cohesive boxed-series height; other shelves vary naturally.
+                    if idx < 7:
+                        w, h, d = 0.032 + 0.004 * (idx // 2), 0.245, 0.165
+                    else:
+                        w, h, d = 0.028 + 0.018 * nxt(), 0.21 + 0.075 * nxt(), 0.145 + 0.045 * nxt()
+                    if used + w > (right - left) - 0.04:
+                        break
+                    book(shelved, moved((x + used, y, front - 0.012 * nxt())), w, h, d, idx)
+                    used += w + 0.0012
+                # Fill any remaining room in the bay with a complementary horizontal stack of 2-3 books.
+                if (right - left) - used > 0.34:
+                    at, up = x + used + 0.05, y
+                    for _ in range(2 + int(nxt() * 2)):
+                        w, h, d = 0.026 + 0.016 * nxt(), 0.22 + 0.04 * nxt(), 0.15 + 0.03 * nxt()
+                        book(shelved, moved((at + 0.015 * nxt(), up + w, front - 0.025 * nxt())) @ flat, w, h, d, int(nxt() * 48), pages=False)
+                        up += w + 0.0006
+                continue
+            run = (0.3 if clear else 0.46 + 0.44 * nxt()) * (right - left)
             from_left = nxt() < 0.6
             x, used = (left if from_left else right - run), 0.0
             while True:
-                w, h, d = 0.018 + 0.03 * nxt() ** 2, 0.19 + 0.11 * nxt(), 0.13 + 0.06 * nxt()
+                w, h, d = 0.024 + 0.026 * nxt() ** 1.5, 0.20 + 0.095 * nxt(), 0.14 + 0.05 * nxt()
                 if used + w > run:
                     break
-                book(shelved, moved((x + used, y, front - 0.02 * nxt())), w, h, d, int(nxt() * 16))
-                used += w + 0.0008
+                book(shelved, moved((x + used, y, front - 0.018 * nxt())), w, h, d, int(nxt() * 48))
+                used += w + 0.001
             if not clear and (right - left) - run > 0.34 and nxt() < 0.6:
                 at, up = (x + run + 0.05 if from_left else x - 0.05 - 0.26), y
                 for _ in range(2 + int(nxt() * 3)):
-                    w, h, d = 0.022 + 0.025 * nxt(), 0.21 + 0.05 * nxt(), 0.15 + 0.03 * nxt()
-                    book(shelved, moved((at + 0.02 * nxt(), up + w, front - 0.03 * nxt())) @ flat, w, h, d, int(nxt() * 16), pages=False)
+                    w, h, d = 0.024 + 0.022 * nxt(), 0.21 + 0.05 * nxt(), 0.15 + 0.03 * nxt()
+                    book(shelved, moved((at + 0.02 * nxt(), up + w, front - 0.03 * nxt())) @ flat, w, h, d, int(nxt() * 48), pages=False)
                     up += w + 0.0006
-    return case, shelved
+
+    # East-wall L-corner return bay books (facing -X into the room).
+    turn_e = turned(-math.pi / 2)
+    e_front = rx1 - back - deep + 0.03
+    for r, y in enumerate(c['rows']):
+        left_z, right_z = open_z0 + board + 0.014, ez1 - board - 0.014
+        run = (0.48 + 0.42 * nxt()) * (right_z - left_z)
+        from_left = nxt() < 0.55
+        z_cur, used = (left_z if from_left else right_z - run), 0.0
+        while True:
+            w, h, d = 0.024 + 0.026 * nxt() ** 1.5, 0.20 + 0.095 * nxt(), 0.14 + 0.05 * nxt()
+            if used + w > run:
+                break
+            book(shelved_e, moved((e_front + 0.018 * nxt(), y, z_cur + used + w)) @ turn_e, w, h, d, int(nxt() * 48))
+            used += w + 0.001
+        if (right_z - left_z) - run > 0.26 and nxt() < 0.65:
+            at_z, up = (z_cur + run + 0.04 if from_left else z_cur - 0.04 - 0.22), y
+            for _ in range(2 + int(nxt() * 3)):
+                w, h, d = 0.024 + 0.020 * nxt(), 0.20 + 0.04 * nxt(), 0.14 + 0.03 * nxt()
+                book(shelved_e, moved((e_front + 0.03 * nxt(), up + w, at_z + 0.20)) @ turn_e @ flat, w, h, d, int(nxt() * 48), pages=False)
+                up += w + 0.0006
+    return case, shelved, shelved_e
+
+
+def toys():
+    """Tasteful Scandinavian wooden kids' toys scattered naturally near the desk and Persian rug edge."""
+    t = Thing('toys')
+
+    def ring_torus(major_r, tube_r, around=56, segs=24):
+        prof = [(major_r + tube_r * math.cos(2 * math.pi * i / segs), tube_r + tube_r * math.sin(2 * math.pi * i / segs)) for i in range(segs + 1)]
+        return lathe(prof, around)
+
+    # 1. Montessori wooden stacking-ring tower on the sunlit oak floor between chair and bookcase.
+    tx, tz = 1.18, 1.88
+    t.add(post(0.0, 0.018, 0.062, 0.005, 56), 'toy_birch', moved((tx, 0.0, tz)))
+    t.add(capsule((tx, 0.018, tz), (tx, 0.168, tz), 0.013, 32), 'toy_birch')
+    y_ring = 0.018
+    for major_r, tube_r, paint in (
+        (0.046, 0.0145, 'toy_red'),
+        (0.040, 0.0138, 'toy_ochre'),
+        (0.034, 0.0132, 'toy_sage'),
+        (0.028, 0.0125, 'toy_slate'),
+    ):
+        t.add(ring_torus(major_r, tube_r), paint, moved((tx, y_ring, tz)))
+        y_ring += tube_r * 1.92
+    # Top natural birch ring dropped playfully beside the base on the oak floor.
+    t.add(ring_torus(0.023, 0.0115), 'toy_birch', moved((1.31, 0.0, 1.98)))
+
+    # 2. Classic matte terracotta-red child's play ball resting on the sunlit oak planks.
+    t.add(ball(0.078, 64, 32), 'toy_red', moved((1.39, 0.078, 1.72)))
+
+    # 3. Beveled Scandinavian wooden building blocks & roof prism on the sunlit Persian rug beside the desk.
+    t.add(rbox((0.032, 0.032, 0.032), 0.005, 4), 'toy_birch', moved((-0.68, RUG_TOP + 0.032, 4.24)) @ turned(0.28))
+    t.add(rbox((0.032, 0.032, 0.032), 0.005, 4), 'toy_sage', moved((-0.60, RUG_TOP + 0.032, 4.21)) @ turned(-0.18))
+    # Triangular wooden roof prism resting atop the two base blocks.
+    prism_pts = [
+        Vector((-0.056, 0.0, -0.028)), Vector((0.056, 0.0, -0.028)), Vector((0.0, 0.052, -0.028)),
+        Vector((-0.056, 0.0, 0.028)), Vector((0.056, 0.0, 0.028)), Vector((0.0, 0.052, 0.028)),
+    ]
+    prism_faces = [(0, 2, 1), (3, 4, 5), (0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)]
+    t.add((prism_pts, prism_faces, 'angle'), 'toy_red', moved((-0.64, RUG_TOP + 0.064, 4.225)) @ turned(0.06))
+    # Scattered single blocks nearby on the rug.
+    t.add(rbox((0.028, 0.028, 0.028), 0.004, 4), 'toy_ochre', moved((-0.52, RUG_TOP + 0.028, 4.36)) @ turned(0.72))
+    t.add(rbox((0.028, 0.028, 0.052), 0.004, 4), 'toy_slate', moved((-0.80, RUG_TOP + 0.028, 4.34)) @ turned(-0.54))
+    t.add(rbox((0.026, 0.026, 0.026), 0.004, 4), 'toy_birch', moved((-0.74, RUG_TOP + 0.026, 4.44)) @ turned(1.12))
+
+    # 4. Sculpted Scandinavian beechwood toy car with turned walnut wheels & brass axles on the rug edge.
+    car = moved((-0.34, RUG_TOP, 4.28)) @ turned(0.42)
+    t.add(rbox((0.072, 0.020, 0.034), 0.009, 5), 'toy_birch', car @ moved((0.0, 0.036, 0.0)))
+    t.add(rbox((0.038, 0.018, 0.030), 0.011, 5), 'toy_birch', car @ moved((-0.006, 0.064, 0.0)))
+    wheel_turn = Matrix.Rotation(math.pi / 2, 4, 'X')
+    for wx in (-0.042, 0.042):
+        t.add(post(-0.044, 0.044, 0.0035, 0.001, 20), 'brass', car @ moved((wx, 0.021, 0.0)) @ wheel_turn)
+        for wz in (-0.038, 0.038):
+            t.add(post(-0.007, 0.007, 0.021, 0.003, 36), 'walnut', car @ moved((wx, 0.021, wz)) @ wheel_turn)
+    return t
 
 
 def shelf_place(name, dx=0.62, dz=0.16):
@@ -1434,28 +2076,26 @@ SHELF_PLACES = {'snapshot': (0, 1), 'elephant': (1, 2), 'camera': (2, 1), 'brass
 
 # ---- free models -----------------------------------------------------------------------------
 MODELS = {
-    'desklamp': dict(model='desk_lamp_arm_01', at=tuple(ON_DESK @ LAMP), turn=98, tall=0.56, rough=0.38, fine=2.5, most=28000),
     'ficus': dict(model='potted_plant_01', at=(PLANT.x, 0, PLANT.z), turn=28, tall=1.54, rough=0.55, fine=1.5, most=60000),
     'windowplant': dict(model='potted_plant_02', at=(-1.36, 0, 6.45), turn=40, tall=1.08, rough=0.55, fine=1.5, most=42000),
-    'vase': dict(model='ceramic_vase_01', px=512, at=(2.78, 0, 7.72), rough=0.3),
-    'elephant': dict(model='carved_wooden_elephant', px=512, at=shelf_place('elephant'), turn=-20, rough=0.6),
-    'snapshot': dict(model='standing_picture_frame_01', px=512, at=shelf_place('snapshot'), turn=75, rough=0.5),
-    'camera': dict(model='Camera_01', px=512, at=shelf_place('camera'), turn=22, tall=0.11, rough=0.4, most=18000),
-    'brass_pot': dict(model='brass_vase_04', px=512, at=shelf_place('brass_pot'), turn=15, tall=0.24, rough=0.3),
-    'succulent': dict(model='potted_plant_04', px=512, at=tuple(ON_DESK @ Vector((1.15, 0.749, 0.28))), rough=0.58),
+    'vase': dict(model='ceramic_vase_01', px=1024, at=(2.78, 0, 7.72), rough=0.3),
+    'elephant': dict(model='carved_wooden_elephant', px=1024, at=shelf_place('elephant'), turn=-20, rough=0.6),
+    'snapshot': dict(model='standing_picture_frame_01', px=1024, at=shelf_place('snapshot'), turn=75, rough=0.5),
+    'camera': dict(model='Camera_01', px=1024, at=shelf_place('camera'), turn=22, tall=0.11, rough=0.4, most=18000),
+    'brass_pot': dict(model='brass_vase_04', px=1024, at=shelf_place('brass_pot'), turn=15, tall=0.24, rough=0.3),
+    # Single lush broad-leafed tropical potted plant (alocasia/monstera-style) on the desk corner reaching monitor height (~47 cm tall).
+    'deskplant': dict(model='potted_plant_02', px=1024, at=tuple(ON_DESK @ Vector((1.17, 0.749, 0.21))), turn=55, tall=0.47, rough=0.48, fine=2.5, most=32000),
     'sprig': dict(model='potted_plant_04', px=512, at=shelf_place('sprig'), turn=120, rough=0.58),
     'palm': dict(model='potted_plant_02', at=(-1.28, 0, 7.35), tall=1.28, rough=0.58, fine=1.0, most=42000),
-    'sideboard': dict(model='modern_wooden_cabinet', at=(1.25, 0, 7.98), turn=180, hold='wall', rough=0.45, fine=2.0),
     'pillows': dict(model='throw_pillows_01', at=(4.58, 0.43, 2.6), turn=90, rough=0.9),
-    'low': dict(model='modern_coffee_table_01', at=(SEAT['table'][0], 0, SEAT['table'][1]), rough=0.45, fine=2.0),
-    'jar': dict(model='ceramic_vase_04', px=512, at=(SEAT['table'][0] + 0.08, 0.39, SEAT['table'][1] - 0.3), rough=0.3),
-    'bowl': dict(model='wooden_bowl_01', px=512, at=(SEAT['table'][0] - 0.05, 0.39, SEAT['table'][1] + 0.05), turn=40, rough=0.48),
-    'urn': dict(model='ceramic_vase_02', px=512, at=(1.75, 0.68, 7.7), rough=0.3),
-    'photo': dict(model='standing_picture_frame_02', px=512, at=(2.28, 0.68, 7.76), turn=290, rough=0.5),
-    'bush': dict(model='potted_plant_01', at=(4.48, 0, 7.45), turn=40, rough=0.58, fine=1.0, most=60000),
+    'jar': dict(model='ceramic_vase_04', px=1024, at=(SEAT['table'][0] + 0.08, 0.405, SEAT['table'][1] - 0.30), rough=0.3),
+    'bowl': dict(model='wooden_bowl_01', px=1024, at=(SEAT['table'][0] - 0.05, 0.405, SEAT['table'][1] + 0.02), turn=40, rough=0.48),
+    'urn': dict(model='ceramic_vase_02', px=1024, at=(1.75, 0.68, 7.72), rough=0.3),
+    'photo': dict(model='standing_picture_frame_02', px=1024, at=(2.24, 0.68, 7.76), turn=290, rough=0.5),
+    'bush': dict(model='potted_plant_01', at=(3.64, 0, 7.46), turn=40, rough=0.58, fine=1.0, most=60000),
     'hamper': dict(model='wicker_basket_02', at=(4.55, 0, 5.35), turn=70, tall=0.36, rough=0.8, fine=1.5),
-    'folio': dict(model='binder_notebook', px=512, at=tuple(ON_DESK @ Vector((-0.02, 0.749, 0.56))), turn=-82, rough=0.6),
-    'ukulele': dict(model='Ukulele_01', at=(4.93, 0, 0.8), turn=90, rough=0.4, fine=1.5),
+    # Ukulele resting flat on its back on the sunlit oak floor beside the bookcase/slats (zero floating!).
+    'ukulele': dict(model='Ukulele_01', px=1024, at=(4.42, 0.0, 1.56), turn=38, lie=True, rough=0.4, fine=2.0),
 }
 
 
@@ -1817,6 +2457,8 @@ def model(name, spec):
     # Into the room's own measure, then to its place: glTF and the room agree on which way is up.
     room = TO_BLENDER
     mesh.transform(room.inverted())
+    if spec.get('lie'):
+        mesh.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
     at = np.array([v.co for v in mesh.vertices])
     low, top = at.min(axis=0), at.max(axis=0)
     grow = spec['tall'] / (top[1] - low[1]) if 'tall' in spec else 1.0
@@ -1863,9 +2505,8 @@ def build(poster_file):
             block.remove(item)
     for name in sorted(os.listdir(TEXTURES)):
         shutil.copyfile(os.path.join(TEXTURES, name), os.path.join(PUBLIC, 'room', name))
-    write_spines()
-    things = [*shell(), doors(), ledge(), land(), desk(), *computer(), mug(), books(), *chair(), rug(), poster()]
-    things += [beams(), framed(), *bookcase(), sofa(), slats(), *lamps(), piles()]
+    things = [*shell(), doors(), ledge(), land(), desk(), *computer(), mug(), books(), keepsakes(), *chair(), rug(), poster(), toys()]
+    things += [beams(), framed(), *bookcase(), sofa(), coffee_table(), sideboard(), slats(), *lamps(), piles()]
     made = {thing.name: make(thing, poster_file) for thing in things}
     made['land'].visible_shadow = False  # the page's sun reaches the glass whatever hill stands before it
     for name, spec in MODELS.items():
@@ -1909,20 +2550,12 @@ class Lights:
         scene.collection.objects.link(self.sun)
         # A bulb under a dome is too small for the tracer to find: each has a point of light where it is.
         self.lamps = []
-        lamp_at = ON_DESK @ SHADE
-        dl = bpy.data.objects.get('desklamp')
-        if dl:
-            # Find the center of desk_lamp_arm_01's light-emitting bulb faces in room coordinates.
-            li = [i for i, m in enumerate(dl.data.materials) if m and m.name == 'desklamp_2']
-            if li:
-                pts = [v.co for p in dl.data.polygons if p.material_index == li[0] for v in [dl.data.vertices[k] for k in p.vertices]]
-                if pts:
-                    c = sum(pts, Vector()) / len(pts)
-                    lamp_at = Vector((c.x, c.z - 0.04, -c.y))
+        lamp_at = ON_DESK @ Vector((-0.14, 1.15, 0.28))
         for at, watts, soft in (
-            (lamp_at, 7.5, 0.02),
+            (lamp_at, 12.0, 0.03),
             (PLANT_LAMP + Vector((0.06, 1.66, 0.06)), 18.0, 0.14),
-            (Vector(SEAT['reach']) + Vector((0, 0.02, 0)), 9.5, 0.02),
+            (Vector(SEAT['reach']) + Vector((0, 0.01, 0)), 22.0, 0.05),
+            (Vector((4.36, 0.78, 7.28)), 16.0, 0.20),
         ):
             lamp_ = bpy.data.lights.new('lamp', 'POINT')
             lamp_.shadow_soft_size, lamp_.color = soft, (1.0, 0.62, 0.30)
@@ -2001,9 +2634,9 @@ UNLIT = ('screen', 'glows', 'land', *PLANTS)
 OUT = {'land': 3, **{name: spec['part'] for name, spec in PLANTS.items()}}
 # How finely light is kept on a thing, by area, against the near walls and the floor. What is
 # not named here is kept four times as finely.
-FINE = {'shell': 2.2, 'far': 1.8, 'ledge': 0.35, 'beams': 1.4, 'case': 1.2, 'shelved': 0.8, 'slats': 0.8, 'rug': 4.5, 'framed': 1.2, 'desk': 3.5, 'chair': 4.0, 'seat': 4.5, 'mug': 5.0, 'doors': 2.5, 'sofa': 2.5}
+FINE = {'shell': 2.2, 'far': 1.8, 'ledge': 0.35, 'beams': 1.4, 'case': 1.2, 'shelved': 0.8, 'shelved_e': 0.8, 'slats': 0.8, 'rug': 4.5, 'framed': 1.2, 'desk': 3.5, 'chair': 4.0, 'seat': 4.5, 'mug': 5.0, 'keepsakes': 6.0, 'toys': 5.0, 'doors': 2.5, 'sofa': 2.5, 'coffee_table': 3.5, 'sideboard': 2.5}
 # What keeps its light as one flat picture, and which two of Blender's axes that picture lies along.
-FLAT = {'shelved': (0, 2), 'slats': (1, 2)}
+FLAT = {'shelved': (0, 2), 'shelved_e': (1, 2), 'slats': (1, 2)}
 SUN_STOPS = (0.04, 0.27, 0.5, 0.73, 0.96)
 GAMMA = 2.6
 
@@ -2281,16 +2914,18 @@ def export(things, path):
 def places():
     """What the page has to know about where things are."""
     along = [[CASE['x0'] + 0.3 + 0.55 * k, 0.05, 0.8] for k in range(9)]
+    along += [[ROOM['x1'] - 0.15, 0.45, 0.65], [ROOM['x1'] - 0.15, 1.0, 0.65]]
     desk_ = [list((ON_DESK @ Vector((DESK.x + dx, 0, DESK.z))).xz) + [0.62] for dx in (-0.55, 0.0, 0.55)]
     couch = [[SOFA['x'] - SOFA['deep'] / 2, SOFA['z'] + dz, 0.8] for dz in (-0.9, -0.3, 0.3, 0.9)]
     couch += [[SEAT['table'][0], SEAT['table'][1] + dz, 0.55] for dz in (-0.35, 0.35)]
     couch += [[*SEAT['lamp'], 0.4], [MODELS['hamper']['at'][0], MODELS['hamper']['at'][2], 0.55], [MODELS['bush']['at'][0], MODELS['bush']['at'][2], 0.65]]
     face = lid()
     glass = [face @ Vector((x, y, 0.0046)) for x, y in ((-GLASS['half'], GLASS['low']), (GLASS['half'], GLASS['low']), (GLASS['half'], GLASS['high']), (-GLASS['half'], GLASS['high']))]
-    board = [[MODELS['sideboard']['at'][0] + dx, 7.75, 0.6] for dx in (-0.65, 0.0, 0.65)]
+    board = [[1.25 + dx, 7.75, 0.6] for dx in (-0.65, 0.0, 0.65)]
     stood = [[spec['at'][0], spec['at'][2], reach] for spec, reach in ((MODELS['palm'], 0.75), (MODELS['windowplant'], 0.65), (MODELS['vase'], 0.45))]
     stood.append([CORNER_LAMP.x, CORNER_LAMP.z, 0.5])
     stood.append([PLANT_LAMP.x, PLANT_LAMP.z, 0.45])
+    stood.append([4.36, 7.28, 0.55])
     return dict(
         sunStops=list(SUN_STOPS),
         eye=list(EYE),

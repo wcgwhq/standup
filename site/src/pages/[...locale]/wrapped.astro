@@ -370,6 +370,20 @@ const installs = install.agents.map((agent) => ({
         ))}
       </ul>
     </div>
+    <div class="wr-sheet wr-cue-wrap" data-md="skip">
+      <button
+        type="button"
+        class="room-cue"
+        data-ready={ui.wrappedRoomScroll}
+        data-loading={ui.wrappedRoomLoading}
+        hidden
+      >
+        <span class="room-cue-text">{ui.wrappedRoomLoading}</span>
+        <span class="room-cue-arrow" aria-hidden="true">
+          ↓
+        </span>
+      </button>
+    </div>
   </footer>
   {/* Where the page ends: the room one of these ends up in, with this page on its display. */}
   <WrappedRoom slot="end" label={ui.wrappedRoomAlt} hint={ui.wrappedRoomHint} poster={wrapped.room.poster} />
