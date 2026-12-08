@@ -310,7 +310,7 @@
     "wrappedFactDeck": "in the deck. Shuffle deals another set.",
     "wrappedFactSize": "Tall, like a phone. Saves as a PNG, or as a PDF to print.",
     "wrappedGalleryTitle": "One person's year.",
-    "wrappedGalleryBody": "{prompts} prompts in {conversations} conversations, {from} to {to}, all on one machine. Here are all {shown} of its posters, with repo names and conversation titles hidden. Yours will read differently.",
+    "wrappedGalleryBody": "{prompts} prompts in {conversations} conversations, {from} to {to}, all on one machine. Here are {shown} of its {deck} posters, with repo names and conversation titles hidden. Yours will read differently.",
     "wrappedViewerLabel": "The posters, large",
     "wrappedViewerClose": "Close",
     "wrappedViewerPrevious": "Previous poster",

@@ -42,8 +42,9 @@ const galleryBody = ui.wrappedGalleryBody
   .replace('{conversations}', number(wrapped.conversations))
   .replace('{from}', day(wrapped.from))
   .replace('{to}', day(wrapped.to, true))
-  // The token quiz and its answer (57 and 57b) are one poster.
-  .replace('{shown}', number(new Set(wrapped.gallery.map((poster) => poster.file.replace(/b$/, ''))).size));
+  // The token quiz and its answer (49 and 49b) are one poster.
+  .replace('{shown}', number(new Set(wrapped.gallery.map((poster) => poster.file.replace(/b$/, ''))).size))
+  .replace('{deck}', number(wrapped.posters));
 
 const kinds: Record<string, string> = {
   commits: ui.wrappedReadsCommits,
