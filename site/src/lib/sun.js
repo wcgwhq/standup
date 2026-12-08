@@ -16,8 +16,8 @@ precision highp float;
 in vec2 vUv;
 out vec4 o;
 uniform vec2 uRes, uC, uSun, uEnds;
-uniform float uDpr, uR, uRail, uRadius, uTime, uNight, uE, uHover, uVeil, uFlash, uHeat, uPhase, uMoonOn;
-uniform vec3 uMuted;
+uniform float uDpr, uR, uRail, uRadius, uTime, uNight, uE, uHover, uVeil, uFlash, uHeat, uMoonLit, uMoonRoll, uMoonOn;
+uniform vec3 uMuted, uMoonL;
 uniform sampler2D uMoon;
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -117,24 +117,27 @@ void main() {
       c = over(vec4(sc * disc, disc), c);
     }
   } else {
-    // The moon, lit to its phase, with the faint earthshine on its dark side.
-    float lit = 0.5 - 0.5 * cos(uPhase);
-    float halo = exp(-rr * 0.42) * (0.12 + 0.3 * lit) * (1.0 - uVeil * 0.6) * (1.0 + 0.5 * uHover);
-    c = over(vec4(vec3(0.78, 0.83, 0.95) * halo, halo * 0.8), c);
+    // The moon, lit to its real astronomical phase and tilted for the visitor's location.
+    float halo = exp(-rr * 0.44) * (0.20 + 0.30 * uMoonLit) * (1.0 - uVeil * 0.55) * (1.0 + 0.45 * uHover);
+    c = over(vec4(vec3(0.76, 0.83, 0.96) * halo, halo * 0.85), c);
     if (r < 1.06) {
       float mu = sqrt(max(1.0 - r * r, 0.0));
       vec3 n = vec3(q.x, -q.y, mu);
-      vec3 L = vec3(sin(uPhase), 0.0, -cos(uPhase));
-      float ndl = dot(n, L);
-      float sun = smoothstep(-0.04, 0.1, ndl) * (0.8 + 0.35 * max(ndl, 0.0));
-      float albedo = mix(0.62 + 0.25 * fbm(vec3(q * 5.0, 1.0)), texture(uMoon, q * 0.5 + 0.5).r * 1.25, uMoonOn);
-      float veil = 1.0 - uVeil * 0.5;
-      // The lit side, opaque. The dark side is the sky itself, seen through the moon, with the faint
-      // grey of earthshine on it, the way a crescent looks from the ground.
-      float shine = 0.16 * (1.0 - sun);
-      float a = body * veil * clamp(sun + shine, 0.0, 1.0);
-      vec3 mc = vec3(0.98, 0.97, 0.93) * albedo * (sun + shine * 0.55);
-      c = over(vec4(mc * body * veil, a), c);
+      float ndl = dot(n, uMoonL);
+      float sun = smoothstep(-0.02, 0.07, ndl);
+      // Rotate the lunar texture by the local parallactic angle so maria match the visitor's hemisphere.
+      float cr = cos(uMoonRoll), sr = sin(uMoonRoll);
+      vec2 mq = vec2(q.x * cr - q.y * sr, q.x * sr + q.y * cr);
+      float albedo = mix(0.62 + 0.25 * fbm(vec3(mq * 5.0, 1.0)), texture(uMoon, mq * 0.5 + 0.5).r * 1.25, uMoonOn);
+      // Solid opaque sphere so the dark side blocks stars or textured scenes behind it, lit by
+      // cool earthshine and a subtle lunar limb rim so thin crescents and new moons stay legible.
+      vec3 darkSide = vec3(0.07, 0.08, 0.11) + vec3(0.14, 0.16, 0.21) * albedo;
+      float rim = pow(1.0 - mu, 2.5) * (0.28 + 0.22 * uHover);
+      darkSide += vec3(0.66, 0.72, 0.84) * rim;
+      vec3 litSide = vec3(1.0, 0.99, 0.95) * (0.24 + 0.90 * albedo) * (0.88 + 0.28 * max(ndl, 0.0));
+      vec3 mc = clamp(mix(darkSide, litSide, sun), 0.0, 1.0);
+      float a = body * mix(0.95, 1.0, sun) * (1.0 - uVeil * 0.28);
+      c = over(vec4(mc * a, a), c);
     }
   }
   c.rgb += vec3(0.85, 0.88, 1.0) * uFlash * 0.15 * c.a;
@@ -148,10 +151,51 @@ const rgb = (value, fallback) => {
   const m = String(value).match(/[\d.]+/g);
   return m && m.length >= 3 ? m.slice(0, 3).map((v) => Number(v) / 255) : fallback;
 };
-// The moon's age, in radians round its cycle: 0 new, π full (reference new moon 2000-01-06 18:14 UTC).
-const moonPhase = () => {
-  const days = (Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000;
-  return ((((days % 29.530588) + 29.530588) % 29.530588) / 29.530588) * Math.PI * 2;
+const RAD = Math.PI / 180;
+const OBL = 23.4397 * RAD;
+
+// Real lunar phase and local sky orientation for today at dial minute m and location (lat, lon):
+// Meeus/SunCalc solar & lunar equatorial coordinates give exact elongation, bright-limb angle chi
+// and observer parallactic angle pa (Northern vs Southern hemisphere flip and local sky tilt).
+const moonState = (minute, latDeg, lonDeg) => {
+  const now = new Date();
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, minute, 0);
+  const d = date.getTime() / 86400000 - 10957.5;
+  const Ms = RAD * (357.5291 + 0.98560028 * d);
+  const Cs = RAD * (1.9148 * Math.sin(Ms) + 0.02 * Math.sin(2 * Ms) + 0.0003 * Math.sin(3 * Ms));
+  const Ls = Ms + Cs + RAD * 102.9372 + Math.PI;
+  const raS = Math.atan2(Math.sin(Ls) * Math.cos(OBL), Math.cos(Ls));
+  const decS = Math.asin(Math.sin(OBL) * Math.sin(Ls));
+
+  const Lm = RAD * (218.316 + 13.176396 * d);
+  const Mm = RAD * (134.963 + 13.064993 * d);
+  const Fm = RAD * (93.272 + 13.22935 * d);
+  const lonM = Lm + RAD * 6.289 * Math.sin(Mm);
+  const latM = RAD * 5.128 * Math.sin(Fm);
+  const raM = Math.atan2(Math.sin(lonM) * Math.cos(OBL) - Math.tan(latM) * Math.sin(OBL), Math.cos(lonM));
+  const decM = Math.asin(Math.sin(latM) * Math.cos(OBL) + Math.cos(latM) * Math.sin(OBL) * Math.sin(lonM));
+
+  const cosPsi = Math.sin(decS) * Math.sin(decM) + Math.cos(decS) * Math.cos(decM) * Math.cos(raS - raM);
+  const psi = Math.acos(Math.max(-1, Math.min(1, cosPsi)));
+  const chi = Math.atan2(
+    Math.cos(decS) * Math.sin(raS - raM),
+    Math.sin(decS) * Math.cos(decM) - Math.cos(decS) * Math.sin(decM) * Math.cos(raS - raM),
+  );
+  const phi = latDeg * RAD;
+  const lst = RAD * (280.16 + 360.9856235 * d) + lonDeg * RAD;
+  const H = lst - raM;
+  const sinAlt = Math.sin(phi) * Math.sin(decM) + Math.cos(phi) * Math.cos(decM) * Math.cos(H);
+  // While the moon is up, tilt with its real sky hour angle; while below the horizon, hold its
+  // local culmination orientation (preserving Northern/Southern hemisphere flip cleanly).
+  const hUse = sinAlt > -0.1 ? H : 0;
+  const pa = Math.atan2(Math.sin(hUse), Math.tan(phi) * Math.cos(decM) - Math.sin(decM) * Math.cos(hUse));
+  const alpha = chi - pa;
+  const s = Math.sin(psi);
+  return {
+    L: [-Math.sin(alpha) * s, Math.cos(alpha) * s, -Math.cos(psi)],
+    lit: (1 - cosPsi) * 0.5,
+    roll: pa,
+  };
 };
 
 export function startSun() {
@@ -242,7 +286,16 @@ export function startSun() {
     gl.uniform1f(u.uVeil, veil);
     gl.uniform1f(u.uFlash, w.flash || 0);
     gl.uniform1f(u.uHeat, moving ? w.heat : 0);
-    gl.uniform1f(u.uPhase, moonPhase());
+    const lat = Number.parseFloat(dial.dataset.lat);
+    const lon = Number.parseFloat(dial.dataset.lon);
+    const lunar = moonState(
+      m,
+      Number.isFinite(lat) ? lat : 45,
+      Number.isFinite(lon) ? lon : (-new Date().getTimezoneOffset() / 60) * 15,
+    );
+    gl.uniform3fv(u.uMoonL, lunar.L);
+    gl.uniform1f(u.uMoonLit, lunar.lit);
+    gl.uniform1f(u.uMoonRoll, lunar.roll);
     gl.uniform1f(u.uMoonOn, moonOn);
     gl.uniform3fv(u.uMuted, ink);
     gl.activeTexture(gl.TEXTURE0);

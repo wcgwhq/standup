@@ -152,30 +152,28 @@ const lightAt = (minute: number) => {
   const eve = smooth(0.4, 0.6, u);
   const gold = smooth(0.2, 0.65, low);
   const sunCol = scale3(
-    mix3([1, 0.93, 0.82], mix3([1, 0.7, 0.44], [1, 0.44, 0.13], eve), low),
-    4.4 * up * (1 - 0.2 * gold),
+    mix3([1, 0.93, 0.81], mix3([1, 0.68, 0.38], [1, 0.42, 0.12], eve), low),
+    11.0 * up * (1 - 0.14 * gold),
   );
-  const moonCol = scale3([0.46, 0.62, 1], 0.15 * (1 - day));
+  const moonCol = scale3([0.46, 0.62, 1], 0.18 * (1 - day));
   // What comes in from the sky: a touch cool in the morning and warm after noon, peach while the
   // sun is low, the blue of the hour either side of the day, and at night almost nothing.
   const NIGHT: Vec3 = [0.012, 0.02, 0.05];
   const dusk = day * (1 - day) * 4;
-  const hour = mix3([0.95, 1, 1.06], [1.04, 1, 0.95], smooth(0.15, 0.85, u));
+  const hour = mix3([0.93, 0.99, 1.08], [1.05, 0.99, 0.92], smooth(0.15, 0.85, u));
   const air = mix3(
-    mix3(hour, mix3([0.8, 0.92, 1.1], [0.86, 0.9, 1.04], eve), gold),
-    [0.42, 0.56, 1],
-    dusk * 0.6,
+    mix3(hour, mix3([0.76, 0.88, 1.1], [0.84, 0.88, 1.04], eve), gold),
+    [0.4, 0.54, 1],
+    dusk * 0.65,
   );
-  const meadow = mix3(NIGHT, scale3(air, mix(1.9, 1.0, gold)), day);
+  const meadow = mix3(NIGHT, scale3(air, mix(1.85, 0.95, gold)), day);
   // The display and the lamps share a picture that already holds their colours. After dark the eye
-  // opens to them: their pools are what the room is seen by, printed a little less orange than
-  // they are, so the wall, the oak and the poster stay three colours. By day they stay on, and
-  // the eye, set for the room and not the garden, takes more of the daylight that has come
-  // indoors too: no corner of the room is left dark at any hour.
-  const lampLit = mix(2.6, 2.0 + 0.5 * gold, day);
+  // opens to them: their pools are what the room is seen by. By day the sun leads with moody
+  // shadow contrast so komorebi shafts, cast shadows and contact shadows read cinematically.
+  const lampLit = mix(3.1, 0.72 + 1.05 * gold, day);
   const glow = scale3(mix3([0.86, 1, 1.3], [1, 1, 1], day), lampLit);
-  const within = mix3(mix3([0.93, 0.99, 1.1], [1, 0.97, 0.93], gold), [0.42, 0.56, 1], dusk * 0.6);
-  const fill = mix3(NIGHT, scale3(within, mix(4.0, 2.6, gold)), day);
+  const within = mix3(mix3([0.88, 0.96, 1.12], [0.98, 0.94, 0.92], gold), [0.4, 0.54, 1], dusk * 0.65);
+  const fill = mix3(NIGHT, scale3(within, mix(1.38, 0.88, gold)), day);
   // The sky as the eye sees it: deep overhead, pale and bright at the horizon, peach there while
   // the sun is low. And what it lays on the ground out of doors.
   const skyHigh = mix3([0.003, 0.006, 0.016], mix3([0.045, 0.135, 0.46], [0.05, 0.1, 0.3], gold), day);
@@ -213,10 +211,10 @@ const lightAt = (minute: number) => {
     sunSide: sunSide(u),
     day,
     screen: 1.1,
-    exposure: mix(2.4, mix(1.05, 1.22, gold), day),
-    // How much light a metre of the room's air throws about, and how much the lens spreads.
-    haze: sunny ? mix(0.03, 0.06, gold) : 0,
-    veil: mix(0.08, 0.05, day),
+    exposure: mix(2.45, mix(1.16, 1.34, gold), day),
+    // Visible volumetric sun shafts slicing through the arched windows + subtle 35mm film halation.
+    haze: sunny ? mix(0.115, 0.21, gold) : 0,
+    veil: mix(0.12, 0.085 + 0.055 * gold, day),
     // How much of what is seen a metre of the garden's air takes: more while the sun is low.
     mist: mix(1 / 300, mix(1 / 170, 1 / 210, eve), low) * day + (1 - day) / 320,
   };
@@ -238,11 +236,22 @@ vec3 swayed(vec3 at, vec3 own, float foot) {
 
 const SHADE_VERT = `#version 300 es
 in vec3 p;
+in vec2 uv;
 uniform mat4 uView, uModel;
 ${SWAY}
-void main() { gl_Position = uView * vec4(swayed((uModel * vec4(p, 1.0)).xyz, p, uModel[3].y), 1.0); }`;
+out vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = uView * vec4(swayed((uModel * vec4(p, 1.0)).xyz, p, uModel[3].y), 1.0);
+}`;
 const SHADE_FRAG = `#version 300 es
-void main() {}`;
+precision mediump float;
+in vec2 vUv;
+uniform bool uCut;
+uniform sampler2D uPicture;
+void main() {
+  if (uCut && texture(uPicture, vUv).a < 0.45) discard;
+}`;
 
 const VERT = `#version 300 es
 in vec3 p;
@@ -348,20 +357,19 @@ float shadeOut(vec3 p, float bias) {
   return open / 8.0;
 }
 
-// The ground's own colour at a place: a mown lawn inside the fence, in the mower's stripes; past
-// it rough grass that darkens to the litter under the trees.
+// The ground's own colour at a place: shaded garden grass and moss near the windows, deepening
+// to woodland floor under the trees.
 vec3 turf(vec2 at, out float lawn) {
   lawn = step(uLawn.x, at.x) * step(at.x, uLawn.y) * step(uLawn.z, at.y) * step(at.y, uLawn.w);
   float big = fbm(at * 0.045), mid = fbm(at * 0.31 + 9.0);
-  vec3 meadow = mix(vec3(0.05, 0.085, 0.014), vec3(0.15, 0.165, 0.03), big);
-  meadow = mix(meadow, vec3(0.23, 0.2, 0.07), 0.5 * smoothstep(0.5, 0.8, mid));
+  vec3 meadow = mix(vec3(0.045, 0.075, 0.014), vec3(0.11, 0.135, 0.028), big);
+  meadow = mix(meadow, vec3(0.14, 0.13, 0.045), 0.4 * smoothstep(0.5, 0.8, mid));
   float far = length(at - uMiddle);
   meadow = mix(meadow, vec3(0.012, 0.024, 0.008), smoothstep(0.5, 0.58, fbm(at * 0.011 + 3.0)) * smoothstep(110.0, 190.0, far));
   float past = max(max(uLawn.x - at.x, at.x - uLawn.y), max(uLawn.z - at.y, at.y - uLawn.w));
   meadow = mix(meadow, vec3(0.022, 0.027, 0.012) * (0.7 + 0.6 * mid), smoothstep(0.4, 4.5, past));
-  float stripe = smoothstep(-0.6, 0.6, sin(at.y * 3.6 + 0.6 * sin(at.x * 0.21)));
-  vec3 mown = mix(vec3(0.058, 0.092, 0.018), vec3(0.07, 0.106, 0.021), stripe) * (0.78 + 0.44 * mid) * (0.9 + 0.2 * big);
-  return mix(meadow, mown, lawn);
+  vec3 garden = mix(vec3(0.036, 0.058, 0.013), vec3(0.058, 0.088, 0.020), big) * (0.76 + 0.46 * mid);
+  return mix(meadow, garden, lawn);
 }
 
 // Grass in the light: the sky on it, darker toward the roots; the sun, which a low sun lays on
@@ -397,7 +405,7 @@ uniform bool uPictured;      // whether the paint is a photograph
 uniform vec3 uWash;          // a tint over the photograph
 uniform float uThin;         // how much of the light behind a sheet comes through it
 uniform bool uRelief;        // whether the paint has a second picture, of its slopes and its roughness
-uniform sampler2D uPicture, uReliefPic, uLight, uGlass;
+uniform sampler2D uPicture, uReliefPic, uLight, uGlass, uEnv;
 uniform highp sampler2D uShadow;
 uniform vec3 uTint[8];       // the colour of each baked picture of light at this hour
 uniform float uGamma;
@@ -413,8 +421,22 @@ uniform vec2 uPort;          // the frame's size in pixels
 uniform vec4 uRing;          // where a click would walk to: x, z, how wide the ring, and how strong
 uniform vec2 uGlitch;        // how hard the display glitches, 0 to 1, and a clock for it
 uniform float uAlone;        // 1 while the display's picture fills the frame: nothing of the room shows on its glass
+uniform float uClock;        // seconds, for gently swaying komorebi dappled leaf shadows
 out vec4 outCol;
 ${OUT}
+
+// Komorebi (木漏れ日): gently swaying dappled sunlight filtering through overhanging canopy leaves
+// in the sun's projection plane so shadows and mid-air light shafts match 1:1 across the room.
+float komorebi(vec2 uv, float t) {
+  vec2 drift1 = vec2(sin(t * 0.45) * 0.022, cos(t * 0.35) * 0.014);
+  vec2 drift2 = vec2(sin(t * 0.95 + 1.4) * 0.014, cos(t * 0.8 + 0.7) * 0.012);
+  vec2 p1 = (uv + drift1) * vec2(8.5, 6.2);
+  vec2 p2 = mat2(0.8, -0.6, 0.6, 0.8) * (uv + drift2) * vec2(19.0, 14.5);
+  float bough = noise(p1);
+  float leaves = 0.6 * noise(p2) + 0.4 * noise(p2 * 1.9 + 4.2);
+  float canopy = 0.48 * bough + 0.52 * leaves;
+  return mix(0.26, 1.18, smoothstep(0.30, 0.68, canopy));
+}
 
 // The baked light on this surface: eight pictures, two across and four down, in one sheet.
 vec3 baked(vec2 m) {
@@ -451,14 +473,16 @@ float reached(vec3 p, vec3 n) {
     float d = textureLod(uShadow, s.xy + uKeySpan.z * r * vec2(cos(a), sin(a)), 0.0).r;
     if (d < s.z - uKeySpan.w) { depth += d; found += 1.0; }
   }
-  if (found < 0.5) return 1.0;
+  if (found < 0.5) return p.x >= uOutside ? komorebi(s.xy, uClock) : 1.0;
   float wide = clamp((s.z - depth / found) * uKeySpan.x * uKeySpan.y, 0.7 / float(textureSize(uShadow, 0).x), uKeySpan.z);
   float open = 0.0;
   for (int i = 0; i < 24; i++) {
     float a = turn + 2.39996 * float(i), r = sqrt((float(i) + 0.5) / 24.0);
     open += step(s.z - uKeySpan.w, textureLod(uShadow, s.xy + wide * r * vec2(cos(a), sin(a)), 0.0).r);
   }
-  return open / 24.0;
+  float lit = open / 24.0;
+  // Indoors, modulate sunlit pools with gently swaying komorebi dappled canopy light.
+  return p.x >= uOutside ? lit * komorebi(s.xy, uClock) : lit;
 }
 
 void main() {
@@ -547,11 +571,23 @@ void main() {
     // doors, from above): a slope turned that way is a little brighter, one turned away darker.
     vec3 source = vP.x < uOutside ? normalize(vec3(-0.3, 1.0, 0.0)) : normalize(uWindow - vP);
     vec3 lit = baked(vLm);
-    col = paint * lit * clamp(1.0 + 0.9 * (dot(n, source) - dot(level, source)), 0.4, 1.6);
-    // And a smooth surface gives a little of that light back as a sheen.
+    float nv = max(dot(n, eye), 0.0);
+    float fresnel = pow(1.0 - nv, 4.0);
+    float metalFill = mix(1.0, 0.38 + 0.42 * fresnel, uMetal);
+    col = paint * lit * metalFill * clamp(1.0 + 0.9 * (dot(n, source) - dot(level, source)), 0.4, 1.6);
+    // Physically-based environment reflection probe (Cycles 360 IBL) filtered by surface roughness.
+    vec3 refl = reflect(-eye, n);
+    vec2 envUv = vec2(0.5 + atan(refl.x, -refl.z) / 6.2831853, 0.5 - asin(clamp(refl.y, -1.0, 1.0)) / 3.14159265);
+    vec3 envCol = pow(textureLod(uEnv, envUv, rough * 6.0).rgb, vec3(2.2));
+    float envLum = clamp(dot(lit, vec3(0.28, 0.52, 0.20)), 0.03, 2.0);
+    vec3 F0 = mix(vec3(0.04), paint, uMetal);
+    vec3 F = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - nv, 5.0);
+    vec3 envTint = mix(vec3(1.0), vec3(0.45, 0.54, 0.78), uNight * 0.7);
+    col += envCol * envTint * (0.35 + 0.65 * envLum) * F * mix(0.75, 1.45, uMetal) * (1.0 - 0.55 * rough * rough);
+    // And a smooth surface gives a little of that light back as a direct window sheen.
     float smooth_ = (1.0 - rough) * (1.0 - rough);
-    float sheen = pow(max(dot(reflect(-eye, n), source), 0.0), 2.0 + 40.0 * smooth_) * smooth_;
-    col += lit * mix(vec3(0.04), paint, uMetal) * sheen * 1.2;
+    float sheen = pow(max(dot(refl, source), 0.0), 2.0 + 40.0 * smooth_) * smooth_;
+    col += lit * mix(vec3(0.04), paint, uMetal) * sheen * (0.85 + 1.1 * uMetal);
     float facing = dot(n, uKey);
     if (uKeyCol != vec3(0.0) && facing < 0.0 && uThin > 0.0) {
       // The light is behind this sheet: some of it comes through, in the sheet's colour.
@@ -689,20 +725,45 @@ uniform vec3 uEye, uRight, uUp, uAhead, uKey;
 uniform vec4 uFrame;         // the frame on a plane a metre ahead: its middle, half its width and height
 uniform vec2 uDeep;          // the two numbers that turn a stored depth back into metres ahead
 uniform mat4 uKeyView, uOutView;
-uniform float uBias, uOutBias, uOutside, uTick;
+uniform float uBias, uOutBias, uOutside, uTick, uClock;
 uniform vec2 uSteps;         // how many points of the room's air are read, and of the garden's
 out vec4 outCol;
 float scatter(vec2 at) { return fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715)))); }
+float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float bNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(bHash(i), bHash(i + vec2(1.0, 0.0)), f.x), mix(bHash(i + vec2(0.0, 1.0)), bHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float beamKomorebi(vec2 uv, float t) {
+  vec2 drift1 = vec2(sin(t * 0.45) * 0.022, cos(t * 0.35) * 0.014);
+  vec2 drift2 = vec2(sin(t * 0.95 + 1.4) * 0.014, cos(t * 0.8 + 0.7) * 0.012);
+  vec2 p1 = (uv + drift1) * vec2(8.5, 6.2);
+  vec2 p2 = mat2(0.8, -0.6, 0.6, 0.8) * (uv + drift2) * vec2(19.0, 14.5);
+  float canopy = 0.48 * bNoise(p1) + 0.52 * (0.6 * bNoise(p2) + 0.4 * bNoise(p2 * 1.9 + 4.2));
+  return mix(0.22, 1.25, smoothstep(0.30, 0.68, canopy));
+}
 void main() {
   float seen = uDeep.y / (texture(uDepth, vAt).r * 2.0 - 1.0 - uDeep.x), ahead = min(seen, 18.0);
   vec3 way = uAhead + (uFrame.x + (vAt.x * 2.0 - 1.0) * uFrame.z) * uRight + (uFrame.y + (vAt.y * 2.0 - 1.0) * uFrame.w) * uUp;
-  // The room's air first, as far as the glass.
+  // The room's air first, as far as the glass: distinct komorebi light shafts + sunlit dust motes.
   float glass = way.x < 0.0 ? max((uOutside - uEye.x) / way.x, 0.0) : 1e6;
   ahead = min(ahead, glass);
   float lit = 0.0, start = scatter(gl_FragCoord.xy + uTick);
   for (int i = 0; i < int(uSteps.x); i++) {
-    vec4 s = uKeyView * vec4(uEye + way * ahead * (float(i) + start) / uSteps.x, 1.0);
-    if (s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0) lit += step(s.z - uBias, textureLod(uShadow, s.xy, 0.0).r);
+    vec3 p = uEye + way * ahead * (float(i) + start) / uSteps.x;
+    vec4 s = uKeyView * vec4(p, 1.0);
+    if (s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0) {
+      float inSun = step(s.z - uBias, textureLod(uShadow, s.xy, 0.0).r);
+      if (inSun > 0.5) {
+        float k = beamKomorebi(s.xy, uClock);
+        // Subtle atmospheric thickening near the arched windows + delicate suspended dust glints.
+        float nearWin = 0.75 + 0.65 * exp(-max(p.x - uOutside, 0.0) * 0.45);
+        vec3 mp = p * 7.5 + vec3(0.0, -uClock * 0.06, sin(uClock * 0.25) * 0.15);
+        float mote = smoothstep(0.92, 0.995, bNoise(mp.xy + mp.z * 1.7)) * 0.75;
+        lit += k * (nearWin + mote);
+      }
+    }
   }
   lit *= ahead / uSteps.x;
   // Then the garden's, a seventh as thick, out to the trees behind the fence: the sun's second
@@ -718,7 +779,7 @@ void main() {
     }
     lit += 0.08 * open / uSteps.y * (reach - glass);
   }
-  float toward = dot(normalize(way), uKey), g = 0.42;
+  float toward = dot(normalize(way), uKey), g = 0.56;
   float thrown = (1.0 - g * g) / (12.566 * pow(1.0 + g * g - 2.0 * g * toward, 1.5));
   outCol = vec4(lit * length(way) * thrown, 0.0, 0.0, 1.0);
 }`;
@@ -796,6 +857,21 @@ void main() {
     // What no point reached is this pixel's own where it is sharp, and more of the same where it is spread.
     float left = max(n - got, 0.0), own = 1.0 - smoothstep(0.5, 1.5, mine);
     col = (sum + left * mix(got > 0.0 ? sum / got : here.rgb, here.rgb, own)) / max(got, n);
+  }
+  // Screen-space contact AO: grounds chair legs, casters, desk feet, books and drawer seams.
+  if (deep < 9.5) {
+    float ddx = clamp(dFdx(deep), -0.05, 0.05), ddy = clamp(dFdy(deep), -0.05, 0.05);
+    float rad = clamp(0.18 / max(deep, 0.5), 0.0035, 0.025);
+    float occ = 0.0, aoTurn = 6.2831853 * scatter(gl_FragCoord.xy + uTick * 1.37 + 11.0);
+    for (int i = 0; i < 8; i++) {
+      float a = aoTurn + 2.39996 * float(i), r = rad * sqrt((float(i) + 0.5) / 8.0);
+      vec2 off = vec2(cos(a), sin(a)) * r * vec2(uPixel.x / uPixel.y, 1.0);
+      float sd = metres(vAt + off);
+      float diff = (deep + ddx * off.x / uPixel.x + ddy * off.y / uPixel.y) - sd;
+      if (diff > 0.0025 && diff < 0.34)
+        occ += smoothstep(0.0025, 0.032, diff) * (1.0 - smoothstep(0.12, 0.34, diff));
+    }
+    col *= 1.0 - 0.74 * (occ / 8.0) * (1.0 - smoothstep(6.0, 9.5, deep));
   }
   // The beams: four slanted reads, each already the mean of four points of the half-size sheet.
   float beam = 0.0;
@@ -1019,12 +1095,13 @@ const [
   KEPT,
   FOCUS,
   SPREAD,
-] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+  ENV,
+] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
 /** The lens: the disc a point one dioptre out of focus makes and the widest disc, in pixels of a frame 900 tall; how fast the focus is pulled. */
-const LENS = [10, 14];
+const LENS = [4.2, 7.2];
 const FOCUS_PULL = 5;
 /** The film: its exposure over the light's own, its contrast, its depth of colour, and how much of an edge it gives back. */
-const GRADE = [1.5, 1.35, 1.28, 0.5];
+const GRADE = [1.46, 1.42, 1.26, 0.65];
 /** How many frames more the camera draws after the last change, for the picture to gather. */
 const SETTLE = 32;
 /** How dark a point of a leaf photograph is, of 255, before it counts as the black behind the leaves. */
@@ -1043,7 +1120,7 @@ const SHADOW_SIZE = 2048;
 /** How far toward the sun from the doors a tree may stand and still shade them, in metres. */
 const TREES_REACH = 46;
 /** Half the sun's width in the sky, as the bake has it: how fast a shadow's edge softens with distance. */
-const SUN_HALF = 0.0105;
+const SUN_HALF = 0.0055;
 /** Seconds the seat takes to go once round. */
 const SEAT_TURN = 16;
 
@@ -1107,9 +1184,11 @@ export const mountRoom = (
   // A paint's relief is read indoors alone: the garden's shading has no use for it, so what only the garden wears loads none.
   const indoors = new Set(baked.groups.filter((group) => group.part < 2).map((group) => group.paint));
   const reliefOf = (name: string, paint: Paint) => (indoors.has(name) ? paint.relief : undefined);
+  const ENV_FILE = 'room/env.webp';
   const files = [
     ...new Set([
       LIT,
+      ENV_FILE,
       ...Object.entries(PAINTS).flatMap(([name, paint]) =>
         [fileOf(paint) ?? [], reliefOf(name, paint) ?? []].flat(),
       ),
@@ -1151,7 +1230,7 @@ export const mountRoom = (
   let settle = 0;
   let before: Float32Array | null = null;
   // How many points of its disc the lens reads: fewer on a phone.
-  const points = matchMedia('(pointer: coarse)').matches ? 10 : 16;
+  const points = matchMedia('(pointer: coarse)').matches ? 8 : 10;
 
   let room: WebGLProgram, shade: WebGLProgram, heaven: WebGLProgram, grass: WebGLProgram;
   let meshes: WebGLVertexArrayObject | null = null;
@@ -1439,6 +1518,7 @@ export const mountRoom = (
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     texture(LIGHT, loaded[LIT], undefined, false);
+    texture(ENV, loaded[ENV_FILE], 'mirror', true);
     texture(GLASS, glass, undefined, true);
     const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
     painted = {};
@@ -1510,6 +1590,8 @@ export const mountRoom = (
     shadowsOut = deepening(SHADE_OUT);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
+    gl.useProgram(shade);
+    gl.uniform1i(uniform(shade, 'uPicture'), PICTURE);
     gl.useProgram(room);
     for (const [name, unit] of [
       ['uLight', LIGHT],
@@ -1520,6 +1602,7 @@ export const mountRoom = (
       gl.uniform1i(uniform(room, name), unit);
     gl.uniform1i(uniform(room, 'uMirror'), MIRROR);
     gl.uniform1i(uniform(room, 'uReliefPic'), RELIEF);
+    gl.uniform1i(uniform(room, 'uEnv'), ENV);
     gl.uniform1f(uniform(room, 'uGamma'), baked.gamma);
     for (const outside of [room, heaven, grass]) {
       gl.useProgram(outside);
@@ -1582,7 +1665,7 @@ export const mountRoom = (
    * holds as many blades far off as near; short on the lawn, long past the fence.
    */
   const sown = () => {
-    const count = matchMedia('(pointer: coarse)').matches ? 70_000 : 240_000;
+    const count = matchMedia('(pointer: coarse)').matches ? 35_000 : 90_000;
     const rows = new ArrayBuffer(count * 20);
     const [places, kinds] = [new Float32Array(rows), new Uint8Array(rows)];
     let state = 20261207;
@@ -1597,15 +1680,14 @@ export const mountRoom = (
     const [deckX, deck0, deck1] = LAND.deck;
     let made = 0;
     for (let tries = 0; made < count && tries < count * 4; tries++) {
-      const [r, a] = [4.3 * (90 / 4.3) ** next(), Math.PI * 0.49 * (2 * next() - 1)];
+      const [r, a] = [1.8 * (75 / 1.8) ** next(), Math.PI * 0.49 * (2 * next() - 1)];
       const [x, z] = [cx - r * Math.cos(a), cz + r * Math.sin(a)];
       const lawn = x > fenceX && x < houseX && z > z0 && z < z1;
-      // Not under the deck or its steps, and not through the stepping stones.
-      if (x > deckX - 0.75 && z > deck0 - 0.1 && z < deck1 + 0.1) continue;
-      if (lawn && Math.abs(z - cz) < 0.38 && x < deckX - 0.8) continue;
+      // Keep grass clear of the stone ledge right below the arched windows.
+      if (x > deckX - 0.14 && z > deck0 - 0.08 && z < deck1 + 0.08) continue;
       const patch = 0.5 + 0.5 * Math.sin(x * 0.37 + 1.3) * Math.sin(z * 0.29 + 0.4);
       places.set(
-        [x, groundAt(x, z), z, lawn ? 0.05 + 0.045 * next() : 0.22 + 0.34 * next() * (0.5 + patch)],
+        [x, groundAt(x, z), z, lawn ? 0.08 + 0.12 * next() : 0.22 + 0.34 * next() * (0.5 + patch)],
         made * 5,
       );
       kinds.set([next() * 255, next() * 255, next() * 255, next() * 255], made * 20 + 16);
@@ -1794,7 +1876,7 @@ export const mountRoom = (
   };
 
   const draw = () => {
-    if (!ready || !near || gl.isContextLost()) return;
+    if (!ready || (!near && shown) || gl.isContextLost()) return;
     const light = lightAt(minute);
     const lit = light.keyCol.some((part) => part > 0);
     const { room: key, garden } = keyView(light.key);
@@ -1835,7 +1917,24 @@ export const mountRoom = (
           for (let rowAt = 0; rowAt < 3; rowAt++)
             clip[column * 4 + rowAt] = 2 * clip[column * 4 + rowAt] - (column === 3 ? 1 : 0);
         gl.uniformMatrix4fv(uniform(shade, 'uView'), false, clip);
-        meshesOf(shade, clip, (group) => !PAINTS[group.paint].glow && casts(group.part), true);
+        const shadeCut = uniform(shade, 'uCut');
+        meshesOf(
+          shade,
+          clip,
+          (group) => {
+            const paint = PAINTS[group.paint];
+            if (paint.glow || !casts(group.part)) return false;
+            const file = fileOf(paint) ?? '';
+            const isCut = cut.has(file);
+            gl.uniform1i(shadeCut, isCut ? 1 : 0);
+            if (isCut && painted[file]) {
+              gl.activeTexture(gl.TEXTURE0 + PICTURE);
+              gl.bindTexture(gl.TEXTURE_2D, painted[file]);
+            }
+            return true;
+          },
+          true,
+        );
       }
     }
 
@@ -1883,7 +1982,8 @@ export const mountRoom = (
     gl.useProgram(room);
     gl.uniform3fv(uniform(room, 'uTint'), light.tint);
     gl.uniformMatrix4fv(uniform(room, 'uKeyView'), false, key.view);
-    gl.uniform4f(uniform(room, 'uKeySpan'), key.metres, SUN_HALF / key.across, 0.03, 0.004 / key.metres);
+    gl.uniform4f(uniform(room, 'uKeySpan'), key.metres, SUN_HALF / key.across, 0.013, 0.004 / key.metres);
+    gl.uniform1f(uniform(room, 'uClock'), clock);
     gl.uniform1f(uniform(room, 'uOutside'), baked.opening[0] - 0.001);
     gl.uniform3f(
       uniform(room, 'uWindow'),
@@ -2060,8 +2160,9 @@ export const mountRoom = (
         gl.uniform3fv(uniform(beam, 'uKey'), light.key);
         gl.uniform4f(uniform(beam, 'uFrame'), sx, sy, shot.halfW, shot.halfH);
         gl.uniform1f(uniform(beam, 'uTick'), scattered);
+        gl.uniform1f(uniform(beam, 'uClock'), clock);
         // Gathered frames smooth what fewer points leave rough.
-        gl.uniform2f(uniform(beam, 'uSteps'), gathers >= 1 ? 24 : 40, gathers >= 1 ? 12 : 24);
+        gl.uniform2f(uniform(beam, 'uSteps'), gathers >= 1 ? 32 : 48, gathers >= 1 ? 12 : 24);
         gl.uniform2f(
           uniform(beam, 'uDeep'),
           (far + close) / (far - close),
