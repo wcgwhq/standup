@@ -245,6 +245,26 @@ Everything works there that works in an app with tools: other periods, saving ca
 copying, setup and forgetting. Writing a new update is the one thing that needs your
 agent, so that card gives you the prompt to copy.
 
+## Wrapped
+
+Say "standup wrapped" (or "my wrapped", "print my year") and the agent runs
+`python3 skills/standup/standup_wrapped.py`. It reads the same files as the week
+report for 1 January to today (`--since` and `--until` for another window, `--unit`
+for another unit; with none, your `work` unit, else every repo in your code
+folders), and writes your year as posters: one HTML page in
+`~/.claude/standup/wrapped/` (the temp folder when that can't be written), which
+opens in your browser.
+
+Each run deals up to 17 posters from a deck of 61; posters whose numbers are too
+small to fill them are left out, and a window with no prompts prints none.
+Shuffle deals another set, and each poster saves as a 1080 x 1920 PNG or a PDF to
+print. The page holds everything it shows: the template, the pictures and the
+fonts in `skills/standup/wrapped/` (fonts under the SIL Open Font License, in
+`wrapped/fonts/licences/`). It opens no network connection and calls no model; the
+pictures were made once, ahead of time. The posters show your repo names, a
+conversation's title and prompts you typed more than once, so read them before
+you share one.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).

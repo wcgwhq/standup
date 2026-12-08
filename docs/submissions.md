@@ -2,7 +2,7 @@
 
 Ready-to-paste text for listing Standup in each vendor's directory. Where to submit and what each vendor requires is in `marketplaces.md`; re-open the vendor's page before pasting, because forms change. Written on 18 November 2026 for plugin 0.6.1; brought up to date on 8 December 2026 for 0.8.10.
 
-Every statement here is true of 0.8.11. If the engine changes what it reads or sends, change this file with it.
+Every statement here is true of 0.9.0. If the engine changes what it reads or sends, change this file with it.
 
 ## The basics
 
@@ -11,7 +11,7 @@ Every statement here is true of 0.8.11. If the engine changes what it reads or s
 | Name | `standup` |
 | Display name | Standup |
 | Publisher / developer | What Could Go Wrong |
-| Version | 0.8.11 |
+| Version | 0.9.0 |
 | Licence | MIT |
 | Price | Free |
 | Repository | https://github.com/wcgwhq/standup |
@@ -102,7 +102,7 @@ For questionnaires. Answer each question as the form asks it; these are the fact
 | Does it send data to the developer? | No. Nothing is sent to What Could Go Wrong. |
 | Does it make network requests? | No, unless you set `"github": true` in `config.json`: then it runs your own `gh` once per report to list the pull requests that involve you, sending GitHub only the report's first day. To show the cards in a browser it listens on `127.0.0.1` only, under a random path, and stops after 30 minutes with no tab open. |
 | What does it read? | Local files only: git history of the repositories you point it at, and the session files that coding agents write on your disk (Claude Code, Codex, Grok, Gemini CLI, opencode, Cowork, Cursor, Antigravity). |
-| What does it write? | Nothing outside its own settings folder, `~/.claude/standup/`: `config.json` (your folders, groups and setup answers), `units.json`, `style.md` (your style and the corrections it learned), and an empty `.lock` file that keeps two agents from saving at once. Your own `pricing.json`, if you add one, is read from there. |
+| What does it write? | Nothing outside its own settings folder, `~/.claude/standup/`: `config.json` (your folders, groups and setup answers), `units.json`, `style.md` (your style and the corrections it learned), an empty `.lock` file that keeps two agents from saving at once, and, when you ask for Wrapped, its posters as one HTML page in `wrapped/`. Your own `pricing.json`, if you add one, is read from there. |
 | What reaches the model provider? | The report the script prints becomes part of your conversation with your agent, so it reaches your model provider like anything else you say: folder paths, commit subjects, names of changed files, token counts, short excerpts of what was asked in each agent session and the agent's answer and, when a repository has commits by someone else, their email address. No file contents and never a whole session transcript. |
 | Does it run code? | Yes, three Python scripts in the skill's folder. `standup.py` and `standup_week.py` build the report. `standup_mcp.py` is a local MCP server over stdio, which Claude Code, the Claude app and Codex start from the plugin's manifest; it runs the same two scripts and serves the cards. Run with `--view`, it serves the cards to your browser from `127.0.0.1`. No lifecycle hooks. |
 | Does it need credentials? | No. No API keys, tokens or logins. |
@@ -127,7 +127,7 @@ OpenAI's catalog needs an HTTPS privacy-policy URL: **https://standup.wcgw.fun/p
 
 For "how can we test this" or "anything the reviewer should know".
 
-> Install it, open any folder that holds a git repository with a commit from today, and say "write my standup update". The plugin is one skill, `standup`, and a local MCP server. The skill's instructions tell the agent to get the report from the server where it has it, and otherwise to run `standup.py` (a day) or `standup_week.py` (a week, a month or a range) from the skill's folder, then to write the update from the report. In an app that shows MCP Apps the report also appears as cards. All three scripts are plain Python 3.9 with no imports outside the standard library and no network calls unless GitHub is turned on. `python3 standup.py --check` prints what it can read on this machine. With no agent session files present it still reports the git commits.
+> Install it, open any folder that holds a git repository with a commit from today, and say "write my standup update". The plugin is one skill, `standup`, and a local MCP server. The skill's instructions tell the agent to get the report from the server where it has it, and otherwise to run `standup.py` (a day) or `standup_week.py` (a week, a month or a range) from the skill's folder, then to write the update from the report. In an app that shows MCP Apps the report also appears as cards. All four scripts (the fourth, `standup_wrapped.py`, prints a year as posters) are plain Python 3.9 with no imports outside the standard library and no network calls unless GitHub is turned on. `python3 standup.py --check` prints what it can read on this machine. With no agent session files present it still reports the git commits.
 
 ## Vendor by vendor
 
@@ -176,7 +176,7 @@ OpenAI takes a ZIP of the plugin folder, and reads the listing from `plugin/plug
 Make the ZIP from the committed tree, so nothing stray gets in:
 
 ```sh
-git archive --format=zip -o standup-0.8.11.zip HEAD:plugin
+git archive --format=zip -o standup-0.9.0.zip HEAD:plugin
 ```
 
 | Field | Value | Limit |

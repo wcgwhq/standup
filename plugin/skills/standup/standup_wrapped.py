@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+"""Standup Wrapped: a year of your prompts and your agents' replies, as posters.
+
+    python3 standup_wrapped.py                      # 1 January to today
+    python3 standup_wrapped.py --since 2026-03-01 --until 2026-11-30
+    python3 standup_wrapped.py --unit work --no-open
+
+Reads the same files as the week report (standup_week.py), for the whole window,
+and writes one HTML page with everything inside it: the posters' template
+(wrapped/template.html), its pictures and its fonts. It is written to
+~/.claude/standup/wrapped/ (or the temp folder when that can't be written), opened
+in the default browser, and its path printed. It opens no network connection and
+calls no model: the pictures ship in wrapped/, made once, ahead of time.
+"""
+
+from __future__ import annotations
+
+import base64
+import collections
+import datetime as dt
+import json
+import os
+import pathlib
+import sys
+import tempfile
+import webbrowser
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import standup  # noqa: E402
+import standup_week  # noqa: E402
+
+ASSETS = os.path.join(HERE, "wrapped")
+APP_FONTS = os.path.join(HERE, "app", "fonts")
+MIME = {".jpg": "image/jpeg", ".webp": "image/webp", ".png": "image/png"}
+
+
+# ------------------------------ numbers ------------------------------------ #
+
+
+def _human(n: int) -> str:
+    n = int(n or 0)
+    if n >= 1_000_000_000_000:
+        return f"{n / 1e12:.2f}T"
+    if n >= 1_000_000_000:
+        return f"{n / 1e9:.2f}B"
+    if n >= 1_000_000:
+        return f"{n / 1e6:.2f}M"
+    if n >= 1_000:
+        return f"{n / 1e3:.1f}K"
+    return str(n)
+
+
+def _usd(amount: float) -> str:
+    amount = float(amount or 0.0)
+    if amount >= 100:
+        return f"${amount:,.0f}"
+    if amount >= 10:
+        return f"${amount:,.1f}"
+    return f"${amount:,.2f}"
+
+
+def _longest_streak(dates: list) -> int:
+    days = sorted({dt.date.fromisoformat(d[:10]) for d in dates if len(d) >= 10})
+    best = cur = 1 if days else 0
+    for a, b in zip(days, days[1:]):
+        cur = cur + 1 if (b - a).days == 1 else 1
+        best = max(best, cur)
+    return best
+
+
+# ~1.08M words in the seven Harry Potter books, ~0.75 words a token.
+_HP_SERIES_TOKENS = 1_400_000
+
+
+def _quiz_option(tokens: int, correct: bool, cost_usd: float, grand: int) -> dict:
+    share = cost_usd * tokens / grand if grand > 0 and cost_usd > 0 else 0.0
+    n = tokens / _HP_SERIES_TOKENS
+    hp = ("0× Harry Potter series" if n <= 0 else
+          f"≈ {n:,.0f}× Harry Potter series" if n >= 100 else
+          f"≈ {n:.0f}× Harry Potter series" if n >= 10 else
+          f"≈ {n:.1f}× Harry Potter series" if n >= 1 else f"≈ {n:.2f}× Harry Potter series")
+    return {"label": _human(tokens), "tokens": tokens, "correct": correct, "cost_usd": round(share, 2),
+            "cost_label": "≈ " + _usd(share) if share else "unpriced", "hp_label": hp}
+
+
+def _quiz(grand: int, cost_usd: float) -> dict:
+    """Three answers to "how many tokens?", one of them right."""
+    if grand <= 0:
+        opts = [_quiz_option(0, True, cost_usd, 1), _quiz_option(1_200_000, False, cost_usd, 1),
+                _quiz_option(24_000_000, False, cost_usd, 1)]
+    else:
+        opts = [_quiz_option(max(1000, int(grand * 0.28)), False, cost_usd, grand),
+                _quiz_option(grand, True, cost_usd, grand),
+                _quiz_option(int(grand * 2.75), False, cost_usd, grand)]
+        rot = (grand // 1000) % 3
+        opts = opts[rot:] + opts[:rot]
+    return {"prompt": "How many tokens?", "options": opts}
+
+
+def summarize(report: dict) -> dict:
+    """What the posters draw, from a week report built with `wrapped=True`."""
+    start = dt.date.fromisoformat(report["window"]["start"])
+    end = dt.date.fromisoformat(report["window"]["end"])
+    commits = report.get("commits") or []
+    per_day = collections.Counter(c["date"][:10] for c in commits)
+    per_repo = collections.Counter(c.get("repo") or "repo" for c in commits)
+    hours = [0] * 24
+    for c in commits:
+        if len(c.get("date") or "") >= 13:
+            hours[int(c["date"][11:13])] += 1
+    active = list(per_day)
+    for row in report.get("worked_on") or []:
+        if not row.get("personal"):
+            active += [str(d)[:10] for d in row.get("days") or []]
+    busiest = max(per_day.items(), key=lambda kv: (kv[1], kv[0])) if per_day else None
+
+    tk = report.get("tokens") or {}
+    totals = tk.get("totals") or {}
+    output, fresh, cache = (int(totals.get(k) or 0) for k in ("output", "fresh_input", "cache_read"))
+    grand = int(totals.get("grand_total") or output + fresh + cache)
+    cost = float(tk.get("cost_usd_estimate") or 0.0)
+    by_model = tk.get("by_model") or {}
+    models = []
+    for name, b in sorted(by_model.items(), key=lambda kv: (-(kv[1].get("cost_usd") or 0.0), -(kv[1].get("output") or 0)))[:6]:
+        if name == "synthetic":
+            continue
+        models.append({"model": name, "output": int(b.get("output") or 0), "output_human": _human(b.get("output") or 0),
+                       "cost_usd": b.get("cost_usd"),
+                       "cost_label": "unpriced" if b.get("cost_usd") is None else _usd(b["cost_usd"])})
+
+    # The agents that put something in the report.
+    contributed = set(report.get("contributed") or [])
+    sessions = report.get("sessions") or {}
+    worked = {str(w.get("agent") or "").lower() for w in report.get("worked_on") or []}
+    calls = sum(m.get("calls", 0) for name, m in by_model.items() if name != "synthetic")
+    agents = [
+        ("Claude Code", "claude" in worked or any(m["model"].startswith(("claude", "opus", "sonnet", "haiku", "fable"))
+                                                  for m in models) or (calls > 0 and not contributed)),
+        ("Claude Cowork", "Cowork" in contributed),
+        ("Codex CLI", "Codex" in contributed),
+        ("opencode", "opencode" in contributed),
+        ("Gemini CLI", "Gemini CLI" in contributed),
+        ("Grok CLI", "Grok" in contributed),
+        ("Cursor", bool((sessions.get("cursor") or {}).get("sessions"))),
+        ("Antigravity", bool((sessions.get("antigravity") or {}).get("sessions"))),
+    ]
+    active_agents = [name for name, on in agents if on]
+
+    days = [per_day.get((start + dt.timedelta(i)).isoformat(), 0) for i in range((end - start).days + 1)]
+    months: dict = {}
+    for i, n in enumerate(days):
+        label = (start + dt.timedelta(i)).strftime("%b").upper()
+        months[label] = months.get(label, 0) + n
+    ghosts = [{"name": r["repo"], "turns": r.get("turns", 0)} for r in report.get("activity") or []
+              if not r.get("commits") and not r.get("personal")]
+    return {
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        "asks": report["asks"],
+        "calls": calls,
+        "commits_total": len(commits),
+        "repos_total": len(per_repo),
+        "repos": [{"name": k, "count": v} for k, v in per_repo.most_common()],
+        "ghosts": sorted(ghosts, key=lambda g: -g["turns"]),
+        "days": days,
+        "months": [{"label": k, "count": v} for k, v in months.items()],
+        "clock": {
+            "hours": hours,
+            "busiest_day": dt.date.fromisoformat(busiest[0]).strftime("%a, %b %d") if busiest else "—",
+            "busiest_commits": busiest[1] if busiest else 0,
+            "streak_days": _longest_streak(active),
+        },
+        "tokens": {"output": output, "fresh": fresh, "cache": cache, "total": grand,
+                   "output_human": _human(output), "fresh_human": _human(fresh), "cache_human": _human(cache),
+                   "total_human": _human(grand), "cache_pct": round(cache / grand * 100, 1) if grand else 0.0,
+                   "calls": int(totals.get("calls") or 0)},
+        "trivia": _quiz(grand, cost),
+        "cost_usd": cost,
+        "cost_label": f"≈ {_usd(cost)}" if cost > 0 else "$0",
+        "models": models,
+        "active_agents": active_agents,
+        "active_agent_count": len(active_agents),
+    }
+
+
+# ------------------------------- the page ---------------------------------- #
+
+
+def _data_url(path: str, mime: str) -> str:
+    with open(path, "rb") as fh:
+        return f"data:{mime};base64," + base64.b64encode(fh.read()).decode("ascii")
+
+
+def pictures(folder: str) -> dict:
+    """Every picture in a folder of wrapped/, as {name: data URL}. They go inside
+    the page, so it stays one file and the PNG export can draw them."""
+    path = os.path.join(ASSETS, folder)
+    return {os.path.splitext(n)[0]: _data_url(os.path.join(path, n), MIME[os.path.splitext(n)[1]])
+            for n in sorted(os.listdir(path)) if os.path.splitext(n)[1] in MIME}
+
+
+# Each row: family, weight range, style, file, and the unicode-range for a latin-ext half.
+# Bricolage Grotesque and the latin JetBrains Mono are the app's own files (app/fonts/);
+# every other face is in wrapped/fonts/. All are under the SIL Open Font License.
+LATIN_EXT = ("U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,"
+             "U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF")
+FACES = [
+    ("Bricolage Grotesque", "200 800;font-stretch:75% 100%", "normal", APP_FONTS, "bricolage-grotesque-latin-standard-normal"),
+    ("JetBrains Mono", "400", "normal", APP_FONTS, "jetbrains-mono-latin-400-normal"),
+    ("JetBrains Mono", "700", "normal", APP_FONTS, "jetbrains-mono-latin-700-normal"),
+    ("JetBrains Mono", "400", "normal", ASSETS, "jetbrains-mono-latin-ext-400-normal"),
+    ("JetBrains Mono", "700", "normal", ASSETS, "jetbrains-mono-latin-ext-700-normal"),
+    ("Instrument Serif", "400", "italic", ASSETS, "instrument-serif-latin-400-italic"),
+    ("Instrument Serif", "400", "italic", ASSETS, "instrument-serif-latin-ext-400-italic"),
+    ("Abril Fatface", "400", "normal", ASSETS, "abril-fatface-latin-400-normal"),
+    ("Abril Fatface", "400", "normal", ASSETS, "abril-fatface-latin-ext-400-normal"),
+    ("Courier Prime", "400", "normal", ASSETS, "courier-prime-latin-400-normal"),
+    ("Courier Prime", "700", "normal", ASSETS, "courier-prime-latin-700-normal"),
+    ("Unbounded", "200 900", "normal", ASSETS, "unbounded-latin-wght-normal"),
+    ("Inter Tight", "100 900", "normal", ASSETS, "inter-tight-latin-wght-normal"),
+    ("Outfit", "100 900", "normal", ASSETS, "outfit-latin-wght-normal"),
+    ("Caveat", "400 700", "normal", ASSETS, "caveat-latin-wght-normal"),
+    ("Space Mono", "400", "normal", ASSETS, "space-mono-latin-400-normal"),
+    ("Space Mono", "700", "normal", ASSETS, "space-mono-latin-700-normal"),
+]
+
+
+def font_css() -> str:
+    out = []
+    for family, weight, style, folder, name in FACES:
+        sub = os.path.join("fonts", name + ".woff2") if folder == ASSETS else name + ".woff2"
+        url = _data_url(os.path.join(folder, sub), "font/woff2")
+        limit = f"unicode-range:{LATIN_EXT};" if "-latin-ext-" in name else ""
+        out.append(f"@font-face{{font-family:'{family}';font-weight:{weight};font-style:{style};{limit}"
+                   f"src:url('{url}') format('woff2');}}")
+    return "\n".join(out)
+
+
+def page(data: dict) -> str:
+    """The template with its fonts, the data and the pictures put in."""
+    with open(os.path.join(ASSETS, "template.html"), encoding="utf-8") as fh:
+        html = fh.read()
+    with open(os.path.join(ASSETS, "cutouts", "sizes.json"), encoding="utf-8") as fh:
+        sizes = json.load(fh)
+    cutouts = {k: {"src": v, **sizes.get(k, {})} for k, v in pictures("cutouts").items()}
+    for slot, text in (("/*__FONTS__*/", font_css()),
+                       ("__DATA_JSON__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")),
+                       ("__PLATES_JSON__", json.dumps(pictures("plates"))),
+                       ("__TEXTURES_JSON__", json.dumps(pictures("textures"))),
+                       ("__SCENES_JSON__", json.dumps(pictures("scenes"))),
+                       ("__CUTOUTS_JSON__", json.dumps(cutouts))):
+        html = html.replace(slot, text, 1)
+    return html
+
+
+def write(html: str, name: str) -> str:
+    """Writes the page under ~/.claude/standup/wrapped/, or the temp folder when
+    that can't be written. Returns its path."""
+    for folder in (os.path.join(standup.CONFIG_DIR, "wrapped"), tempfile.gettempdir()):
+        dest = os.path.join(folder, name)
+        try:
+            os.makedirs(folder, exist_ok=True)
+            with open(dest, "w", encoding="utf-8") as fh:
+                fh.write(html)
+            return dest
+        except OSError:
+            continue
+    sys.exit("standup wrapped: could not write the posters to ~/.claude/standup/wrapped/ or the temp folder.")
+
+
+# --------------------------------- main ------------------------------------ #
+
+
+def main() -> None:
+    p = standup_week.parser()
+    p.description = ("Standup Wrapped: your year with coding agents, as posters in one HTML file. "
+                     "Default window: 1 January of this year to today.")
+    p.add_argument("--no-open", action="store_true", help="write the page and print its path, but don't open it")
+    args = p.parse_args()
+    if args.month or args.week_offset:
+        sys.exit("standup wrapped takes --since/--until, not --month or --week-offset.")
+    today = dt.date.today()
+    args.since = args.since or f"{today.year}-01-01"
+    # With no unit or path named: the 'work' unit, else every repo in the code folders.
+    if not args.unit and not args.path:
+        if "work" in standup.load_units():
+            args.unit = "work"
+        else:
+            roots = standup.load_config().get("dev_roots") or standup.DEV_ROOTS_DEFAULT
+            args.path = os.path.expanduser(roots[0])
+            args.all_branches = True
+    args.json = False
+    report = standup_week.build_report(args, wrapped=True)
+    data = summarize(report)
+    if not data["asks"]["total"]:
+        sys.exit(f"standup wrapped: no prompts to your agents from {data['start']} to {data['end']} in "
+                 f"{report['unit']['path']}, so there is nothing to print. Try a longer window (--since).")
+    dest = write(page(data), f"standup-wrapped-{data['start']}-to-{data['end']}.html")
+    if not args.no_open:
+        webbrowser.open(pathlib.Path(dest).as_uri())
+    asks = data["asks"]
+    print(f"{dest}\n{asks['total']:,} prompts in {asks['conversations']:,} conversations, {data['commits_total']:,} commits, "
+          f"{data['start']} to {data['end']}." + ("" if args.no_open else " Opened in the browser."))
+
+
+if __name__ == "__main__":
+    main()
