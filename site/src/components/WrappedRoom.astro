@@ -45,7 +45,10 @@ const stanzas = epilogue.split('\n\n').map((stanza, stanzaIndex) => {
         </p>
       ))}
       <p class="room-epilogue-line room-signature" style={`--step:${lineStep + 1.6}`}>
-        Radu C
+        <svg viewBox="0 0 190 72" role="img" aria-label="Radu C">
+          <path d="M17 57C22 40 28 22 35 7C55 1 63 15 48 24C42 28 35 29 30 27C41 32 45 46 53 51C58 45 60 40 64 43C67 47 64 52 61 49C65 43 71 40 74 45C77 37 80 22 83 14C81 29 78 42 82 47C86 50 88 44 90 41C92 47 96 48 100 42C108 37 116 40 124 37" />
+          <path d="M152 21C141 13 127 22 129 36C131 48 147 50 159 40C171 30 177 35 168 45C151 62 82 67 22 62" />
+        </svg>
       </p>
     </aside>
   </div>
@@ -156,21 +159,24 @@ const stanzas = epilogue.split('\n\n').map((stanza, stanzaIndex) => {
     opacity: 1;
     transition: opacity 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.2s;
   }
-  @font-face {
-    font-family: 'Wrapped Signature';
-    src: url('../../../plugin/skills/standup/wrapped/fonts/caveat-latin-wght-normal.woff2') format('woff2');
-    font-weight: 400 700;
-    font-display: swap;
-  }
+  /* Signed by hand: one pen line, the name a scrawl rather than lettering. */
   .room-signature {
-    margin: 0.3em 0 0;
-    font:
-      520 2.25rem/1.1 'Wrapped Signature',
-      cursive;
-    letter-spacing: -0.035em;
+    margin: 0.5em 0 0;
     rotate: -4deg;
     transform-origin: left center;
-    width: fit-content;
+    width: 6.5rem;
+  }
+  .room-signature svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 1px 3px rgb(10 8 6 / 0.44));
   }
   .room-epilogue-stanza {
     margin: 0;

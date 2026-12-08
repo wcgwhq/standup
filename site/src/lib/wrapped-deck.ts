@@ -65,7 +65,7 @@ export function liven(banner: HTMLElement, deck: string[]) {
     // Lay the hand out where it belongs now (after a deal, or when the pointer comes or goes).
     const layout = (duration: number) =>
       hand.forEach((card, i) =>
-        gsap.to(card, { ...slot(i, spread), '--raise': spread, duration, ease: SETTLE, overwrite: 'auto' }),
+        gsap.to(card, { ...slot(i, spread), duration, ease: SETTLE, overwrite: 'auto' }),
       );
 
     const sweep = (card: HTMLElement) =>
@@ -98,7 +98,6 @@ export function liven(banner: HTMLElement, deck: string[]) {
         rotation: -26,
         zIndex: 0,
         autoAlpha: 1,
-        '--raise': 0,
       });
       dealing = gsap
         .timeline({
@@ -118,7 +117,6 @@ export function liven(banner: HTMLElement, deck: string[]) {
           yPercent: -38,
           rotation: 34,
           z: 120,
-          '--raise': 1,
           duration: 0.55,
           ease: OUT,
         })

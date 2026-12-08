@@ -20,9 +20,11 @@ const { label, missing } = Astro.props;
 <div class="rv" data-label={label} data-missing={missing}></div>
 
 <style>
-  /* Wider than the column: the view lays its cards out for an app's width. */
+  /* The frame spans the whole window, so a thrown card leaves at the window's edge and no frame
+     edge ever cuts it; the view pads itself back to an app's width inside it (`frameless` below).
+     --page-w is the window without its scrollbar, measured by the script below. */
   .rv {
-    --rv-w: min(calc(100vw - 2rem), 62rem);
+    --rv-w: var(--page-w, 100vw);
     width: var(--rv-w);
     min-height: 34rem;
     margin-inline-start: calc(50% - var(--rv-w) / 2);
@@ -103,8 +105,14 @@ const { label, missing } = Astro.props;
     html, body, #app, .su { background: transparent !important; border-radius: 0 !important; }
     #app, .su { overflow-x: clip !important; overflow-y: visible !important; }
     .su-sky { display: none !important; }
-    .su-in { padding-inline: 12px !important; }
+    .su-in { padding-inline: 30px !important; max-width: calc(54rem + 36px) !important; }
   </style>`;
+
+  // The window's width without its scrollbar, so the full-width frame never makes the page scroll sideways.
+  const measure = () =>
+    document.documentElement.style.setProperty('--page-w', `${document.documentElement.clientWidth}px`);
+  measure();
+  addEventListener('resize', measure);
 
   async function start(box: HTMLElement) {
     const sample: Sample = await fetch('/report-view.json').then((r) => r.json());
@@ -132,21 +140,36 @@ const { label, missing } = Astro.props;
       doc.documentElement.style.colorScheme = scheme;
       const app = doc.getElementById('app');
       if (!app) return;
-      app.style.colorScheme = scheme;
       app.dataset.sky = night ? 'night' : 'day';
       app.dataset.night = String(night);
+      // The view paints its own colours inline from its clock, again on every redraw, so the
+      // site's colours go in as !important rules it cannot paint over: the logo, the picker and
+      // the dock take the homepage's sky, not the view's guess at the hour.
       const cs = getComputedStyle(root);
-      const copyVar = (src: string, dst: string) => {
+      const take = (src: string) =>
         // Prefer inline style set by SunDial.astro over computed (which may be mid-@property transition).
-        const v = root.style.getPropertyValue(src).trim() || cs.getPropertyValue(src).trim();
-        if (v) app.style.setProperty(dst, v);
-      };
-      copyVar('--color-ink', '--ink');
-      copyVar('--color-muted', '--muted');
-      copyVar('--color-paper', '--paper');
-      copyVar('--color-rule', '--rule');
-      copyVar('--color-accent', '--accent');
-      copyVar('--color-sun', '--sun');
+        root.style.getPropertyValue(src).trim() || cs.getPropertyValue(src).trim();
+      const rules = (
+        [
+          ['--color-ink', '--ink'],
+          ['--color-muted', '--muted'],
+          ['--color-paper', '--paper'],
+          ['--color-rule', '--rule'],
+          ['--color-accent', '--accent'],
+          ['--color-sun', '--sun'],
+        ] as const
+      )
+        .map(([src, dst]) => [dst, take(src)])
+        .filter(([, v]) => v)
+        .map(([dst, v]) => `${dst}: ${v} !important;`)
+        .join(' ');
+      let style = doc.getElementById('site-sky');
+      if (!style) {
+        style = doc.createElement('style');
+        style.id = 'site-sky';
+        doc.head.append(style);
+      }
+      style.textContent = `#app { ${rules} } #app :is(.su-bar, .su-foot) { color-scheme: ${scheme} !important; }`;
       post({ method: 'ui/notifications/host-context-changed', params: { theme: scheme } });
     };
 
@@ -173,6 +196,9 @@ const { label, missing } = Astro.props;
             method: 'ui/notifications/tool-input',
             params: { arguments: { period: 'day', args: ['--unit', 'work'] } },
           });
+          // The view's calendar knows only the days of the reports it has read, so it reads "all
+          // of it" first: every day of the sample is then pickable, and the day opens over it.
+          post({ method: 'ui/notifications/tool-result', params: report('all') });
           post({ method: 'ui/notifications/tool-result', params: report(sample.open) });
           requestAnimationFrame(syncSky);
           return;

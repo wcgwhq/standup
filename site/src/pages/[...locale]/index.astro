@@ -231,7 +231,6 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
           {agent.note && <p class="mt-2 text-sm text-[var(--color-muted)]">{agent.note}</p>}
         </div>
       ))}
-      <p class="mt-2 text-sm text-[var(--color-muted)]">{ui.installNote}</p>
 
       {/* One line: the button copies the prompt, and the prompt itself opens in a popover (no JavaScript needed). */}
       <p class="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
@@ -537,12 +536,20 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
         <Fragment>
           {group.label && <h3 class="mt-8 text-sm font-normal text-[var(--color-muted)]">{group.label}</h3>}
           <ul class="sources mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm min-[400px]:grid-cols-3">
-            {group.items.map((item) => (
-              <li class="flex items-center gap-2.5">
-                <AgentIcon agent={item.icon} size={18} />
-                {item.name}
-              </li>
-            ))}
+            {group.items.map((item) => {
+              // An agent with its own page links to it; this list is the homepage's way to those pages.
+              const page = installs.find((agent) => agent.name === item.name && 'slug' in agent);
+              return (
+                <li class="flex items-center gap-2.5">
+                  <AgentIcon agent={item.icon} size={18} />
+                  {page && 'slug' in page ? (
+                    <a href={localePath(locale, `/${page.slug}/`)}>{item.name}</a>
+                  ) : (
+                    item.name
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </Fragment>
       ))}
@@ -571,15 +578,6 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
       <p class="text-[var(--color-muted)]">{ui.requirements}</p>
       <nav>
         <ul class="flex flex-wrap gap-x-5">
-          {installs
-            .filter((agent) => 'slug' in agent)
-            .map((agent) => (
-              <li>
-                <a class="inline-block min-w-11 py-3" href={localePath(locale, `/${agent.slug}/`)}>
-                  {agent.name}
-                </a>
-              </li>
-            ))}
           <li>
             <a class="inline-block min-w-11 py-3" href={localePath(locale, '/about/')}>
               {ui.about}

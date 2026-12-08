@@ -1,12 +1,11 @@
 ---
 /**
- * Super-wide, short-in-height Swiss poster strip at the top of the homepage linking to /wrapped/.
+ * The strip at the top of the homepage that links to /wrapped/, on a deep cobalt ground.
  *
- * Uses /wrapped/'s own architectural hairline-grid grammar in miniature on a deep Standup cobalt
- * ground: a 7-cell condensed W|R|A|P|P|E|D strip with a diagonal-slash empty cell and live year
- * countdown on the left, clean sentence-case copy & CTA in the middle, the live GSAP-animated hand
- * of three real 9:16 posters on the right (src/lib/wrapped-deck.ts), and a 2px sun-gold year
- * progress hairline along the bottom edge. Shown while `released` is true in src/data/wrapped.json.
+ * Left: WRAPPED and the year in the same cells, as on poster 53, with the days left in the year's
+ * spare cells. Middle: the line and the link. Right: the live hand of three real posters
+ * (src/lib/wrapped-deck.ts), standing up out of the strip; only the strip's bottom edge cuts them.
+ * Shown while `released` is true in src/data/wrapped.json.
  */
 import '@fontsource-variable/bricolage-grotesque/wdth.css';
 import wrapped from '@/data/wrapped.json';
@@ -34,7 +33,6 @@ const daysLeft = (n: number) =>
     .replace(/ in \d{4}\.?$/, '');
 
 const done = Math.min(Math.max(today, 0), length);
-const progressPct = ((done / length) * 100).toFixed(2);
 
 // Three posters dealt at build, and a fourth waiting under the cell to be dealt in; the browser
 // shuffles the whole deck and keeps dealing from it.
@@ -53,20 +51,12 @@ const dealt = ['08', '37', '01', deck[2]];
       data-md-text={`${title} ${go} ${year}.`}
     >
       <span class="wb-mark" aria-hidden="true">
-        <span class="wb-letters">
-          {'WRAPPED'.split('').map((ch) => (
+        {['WRAPPED', String(year)]
+          .flatMap((word) => word.split(''))
+          .map((ch) => (
             <span>{ch}</span>
           ))}
-        </span>
-        <span class="wb-meta">
-          <span class="wb-year">{year}</span>
-          <span class="wb-slash">
-            <svg viewBox="0 0 10 10" preserveAspectRatio="none">
-              <path d="M0 10L10 0" />
-            </svg>
-          </span>
-          <span class="wb-left">{daysLeft(length - done)}</span>
-        </span>
+        <span class="wb-left">{daysLeft(length - done)}</span>
       </span>
 
       <span class="wb-copy">
@@ -98,20 +88,17 @@ const dealt = ['08', '37', '01', deck[2]];
           ))}
         </span>
       </span>
-
-      <span class="wb-progress" aria-hidden="true">
-        <span class="wb-progress-fill" style={`width: ${progressPct}%`}></span>
-      </span>
     </a>
   </div>
 )}
 
 <style>
-  /* Break cleanly wider than the narrow reading column on desktop so the strip reads as a wide,
-     short panoramic Swiss exhibition banner; stays flush with the column on phones. */
+  /* A little wider than the reading column on desktop; flush with it on phones. The top padding
+     is the room the posters stand up into. */
   .wb-bleed {
-    width: min(calc(100vw - 3rem), 48rem);
+    width: min(calc(100vw - 3rem), 44rem);
     margin-inline: 50%;
+    padding-top: 2.25rem;
     transform: translateX(-50%);
     container-type: inline-size;
   }
@@ -121,111 +108,61 @@ const dealt = ['08', '37', '01', deck[2]];
       color-mix(in srgb, var(--color-accent) 76%, #061438),
       color-mix(in srgb, var(--color-accent) 32%, #091533)
     );
-    --wb-bg-hover: light-dark(
-      color-mix(in srgb, var(--color-accent) 84%, #061438),
-      color-mix(in srgb, var(--color-accent) 42%, #0a193d)
-    );
     --wb-ink: #f4f5f2;
     --wb-rule: rgb(244 245 242 / 0.26);
     --wb-gold: color-mix(in srgb, var(--color-sun) 35%, #ffe82d);
     position: relative;
     display: grid;
-    grid-template-columns: 12.25rem minmax(0, 1fr) 11.75rem;
+    grid-template-columns: 14rem minmax(0, 1fr) 11rem;
+    grid-template-areas: 'mark copy deck';
     align-items: stretch;
-    overflow: hidden;
     border: 1px solid rgb(244 245 242 / 0.22);
+    border-radius: 0.5rem;
     background: var(--wb-bg);
     color: var(--wb-ink);
     text-decoration: none;
-    transition:
-      background-color 200ms ease,
-      border-color 200ms ease,
-      box-shadow 240ms ease,
-      transform 200ms ease;
-  }
-  .wb:hover,
-  .wb:focus-visible {
-    border-color: rgb(244 245 242 / 0.45);
-    background: var(--wb-bg-hover);
-    box-shadow: 0 18px 36px -24px rgb(5 16 48 / 0.65);
-    transform: translateY(-1px);
   }
   .wb:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
   }
 
-  /* Left cell: miniature 7-column /wrapped/ poster header (W|R|A|P|P|E|D + year / slash / days). */
+  /* WRAPPED over the year, a character to a cell, as on poster 53; the days left fill the year's
+     three spare cells. */
   .wb-mark {
-    display: grid;
-    grid-template-rows: 1fr auto;
-    border-inline-end: 1px solid var(--wb-rule);
-  }
-  .wb-letters {
+    grid-area: mark;
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
-    align-items: center;
-    border-block-end: 1px solid var(--wb-rule);
-    font-size: 1.15rem;
+    grid-template-rows: repeat(2, minmax(2.7rem, 1fr));
+    font-size: 1.45rem;
     font-stretch: 75%;
     font-weight: 700;
     line-height: 1;
     text-align: center;
   }
-  .wb-letters span {
+  .wb-mark > * {
     display: grid;
     place-items: center;
-    height: 100%;
-    padding-block: 0.45rem;
-  }
-  .wb-letters span:not(:last-child) {
     border-inline-end: 1px solid var(--wb-rule);
   }
-  .wb-meta {
-    display: grid;
-    grid-template-columns: auto 1.35rem minmax(0, 1fr);
-    align-items: stretch;
-    font-size: 0.72rem;
-    line-height: 1;
-  }
-  .wb-year {
-    display: flex;
-    align-items: center;
-    padding: 0.36rem 0.5rem;
-    border-inline-end: 1px solid var(--wb-rule);
-    font-family: var(--font-mono);
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .wb-slash {
-    position: relative;
-    border-inline-end: 1px solid var(--wb-rule);
-  }
-  .wb-slash svg {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-  }
-  .wb-slash path {
-    fill: none;
-    stroke: var(--wb-rule);
-    stroke-width: 1;
-    vector-effect: non-scaling-stroke;
+  .wb-mark > :nth-child(-n + 7) {
+    border-block-end: 1px solid var(--wb-rule);
   }
   .wb-left {
-    display: flex;
-    align-items: center;
-    padding: 0.36rem 0.5rem;
+    grid-column: span 3;
+    place-items: end start;
+    padding: 0.4rem 0.45rem;
     color: rgb(244 245 242 / 0.78);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 0.7rem;
+    font-stretch: 100%;
+    font-weight: 500;
+    line-height: 1.15;
+    text-align: start;
+    text-wrap: balance;
   }
 
-  /* Center cell: crisp sentence-case editorial copy + warm sun-gold link. */
   .wb-copy {
+    grid-area: copy;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -235,7 +172,7 @@ const dealt = ['08', '37', '01', deck[2]];
   }
   .wb-title {
     color: var(--wb-ink);
-    font-size: clamp(0.95rem, 2.2cqw, 1.12rem);
+    font-size: clamp(0.95rem, 2.5cqw, 1.12rem);
     font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.22;
@@ -264,13 +201,14 @@ const dealt = ['08', '37', '01', deck[2]];
     transform: translateX(4px);
   }
 
-  /* Right cell: ruled poster window holding the live GSAP-animated 3-poster hand. */
+  /* The hand of posters stands up out of the strip: only the strip's bottom edge cuts it, so a new
+     poster is dealt in from under it. */
   .wb-deck {
+    grid-area: deck;
     position: relative;
-    min-height: 5.15rem;
-    overflow: hidden;
+    min-height: 5.4rem;
     border-inline-start: 1px solid var(--wb-rule);
-    background: color-mix(in srgb, #040d26 26%, transparent);
+    clip-path: inset(-100vmax -100vmax 0 -100vmax);
     perspective: 900px;
   }
   .wb-stage {
@@ -282,11 +220,10 @@ const dealt = ['08', '37', '01', deck[2]];
     --turn: 0deg;
     --shift: 0%;
     --lift: 0%;
-    --raise: 0;
     position: absolute;
-    bottom: -62%;
-    left: 50%;
-    width: 39%;
+    bottom: -14%;
+    left: 45%;
+    width: 42%;
     transform: translateX(calc(-50% + var(--shift))) translateY(var(--lift)) rotate(var(--turn));
     transform-origin: 50% 100%;
     transition: transform 180ms ease-out;
@@ -321,15 +258,6 @@ const dealt = ['08', '37', '01', deck[2]];
     display: block;
     overflow: hidden;
     border-radius: 2px;
-    box-shadow: 0 6px 14px -4px rgb(0 0 0 / 0.45);
-  }
-  .wb-float::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    box-shadow: 0 22px 34px -16px rgb(0 0 0 / 0.55);
-    opacity: var(--raise);
-    pointer-events: none;
   }
   .wb-float img {
     display: block;
@@ -351,62 +279,43 @@ const dealt = ['08', '37', '01', deck[2]];
     pointer-events: none;
   }
 
-  /* 2px year progress hairline along the bottom edge, in the posters' sun-gold. */
-  .wb-progress {
-    position: absolute;
-    inset: auto 0 0;
-    height: 2px;
-    background: rgb(244 245 242 / 0.14);
-    pointer-events: none;
-  }
-  .wb-progress-fill {
-    display: block;
-    height: 100%;
-    background: var(--wb-gold);
-  }
-
-  /* Mid-width / narrow phones: fold into a tight 2-row poster strip (7-letter band across the top,
-     copy + live poster deck side-by-side underneath). */
+  /* Phones: the line and the hand on top, so the posters still stand up out of the strip, and
+     the WRAPPED / year grid across the foot. */
   @container (max-width: 36rem) {
     .wb {
-      grid-template-columns: minmax(0, 1fr) 8.25rem;
-      grid-template-rows: auto auto;
+      grid-template-columns: minmax(0, 1fr) 8.5rem;
+      grid-template-areas:
+        'copy deck'
+        'mark mark';
     }
     .wb-mark {
-      grid-column: 1 / -1;
-      grid-template-rows: auto;
-      grid-template-columns: minmax(0, 1fr) auto;
-      border-inline-end: 0;
-      border-block-end: 1px solid var(--wb-rule);
+      border-block-start: 1px solid var(--wb-rule);
+      grid-template-rows: repeat(2, 2.6rem);
     }
-    .wb-letters {
-      border-block-end: 0;
-      border-inline-end: 1px solid var(--wb-rule);
-      font-size: 0.92rem;
-    }
-    .wb-letters span {
-      padding-block: 0.28rem;
-    }
-    .wb-meta {
-      grid-template-columns: auto;
-    }
-    .wb-year {
-      border-inline-end: 0;
-      padding: 0.28rem 0.55rem;
-    }
-    .wb-slash,
+    .wb-mark > :nth-child(7),
     .wb-left {
-      display: none;
+      border-inline-end: 0;
+    }
+    .wb-left {
+      place-items: center start;
     }
     .wb-copy {
       padding: 0.65rem 0.7rem 0.72rem 0.8rem;
     }
     .wb-deck {
-      min-height: 4.8rem;
+      min-height: 5rem;
     }
     .wb-card {
-      bottom: -46%;
-      width: 45%;
+      left: 44%;
+      width: 40%;
+    }
+  }
+
+  /* The flicked poster flies off to the right; where the page has no room for it, it stops at
+     the strip's edge rather than widen the page. */
+  @media (max-width: 56rem) {
+    .wb-bleed {
+      overflow-x: clip;
     }
   }
 
@@ -417,14 +326,9 @@ const dealt = ['08', '37', '01', deck[2]];
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .wb,
     .wb-card,
     .wb-go svg {
       transition: none;
-    }
-    .wb:hover,
-    .wb:focus-visible {
-      transform: none;
     }
   }
 </style>
@@ -459,7 +363,5 @@ const dealt = ['08', '37', '01', deck[2]];
       .replace(/ in \d{4}\.?$/, '');
     const left = banner.querySelector('.wb-left');
     if (left) left.textContent = say;
-    const fill = banner.querySelector<HTMLElement>('.wb-progress-fill');
-    if (fill) fill.style.width = `${((done / length) * 100).toFixed(2)}%`;
   }
 </script>
