@@ -9,6 +9,8 @@ SKILL.md format (Codex, Cursor, Gemini CLI, opencode).
 
 One skill, **standup**. Ask for a day and it writes the day; ask for a week, a month or a range and it writes that, day by day.
 
+In the Claude app, Codex in the ChatGPT app and T3 Code the report also opens in the chat as [an app](#the-app); in a terminal, the agent opens it in your browser.
+
 Each report combines:
 
 1. **Commits** from `git log`, filtered by branch, author and date.
@@ -204,9 +206,13 @@ files. So a Cowork session reads, through it, folders that Cowork itself does
 not share with the sandbox. It passes on only the scripts' report flags and `--init`,
 never one that writes or reads a file you name, and opens no network connection
 either. Each report also carries your `style.md`, default voice and own voices, which
-Cowork can't read. The one file it writes is `style.md`: a dated line under
-`## Learned from feedback` when you correct an update, or removing one when you say
-"forget that". Tried in Cowork on December 4, 2026: the server ran on the Mac.
+Cowork can't read. It writes only in `~/.claude/standup/`: `style.md`, a dated line under
+`## Learned from feedback` when you correct an update, or removing that one line when you
+say "forget that"; `config.json`, when you answer the setup questions; and an empty
+`.lock` file, so two agents saving at once can't lose each other's change. Each file is
+written whole or not at all. Tried in Cowork on December 4, 2026: the server ran on the Mac.
+
+## The app
 
 The same server makes Standup easy to find in apps with menus. It offers two
 prompts: **Standup update**, which suggests the period, your units and the
@@ -217,8 +223,11 @@ period, the update in six voices, an hour-by-hour map of agent work, your asks
 and commits, and a receipt of tokens and cost. Pick a day, week, month or all of
 it in the view's header (where the app doesn't let the view run the tool
 itself, the card shows the prompt for your agent, with keys to send or copy it), and
-save the card on top as a PNG with the key beside the sun: the app saves it as a
-file where it can, or it goes to the clipboard. **Write the update** asks your agent, and the text it
+save the card on top as a PNG with the key at the bottom right: the app saves it as a
+file where it can, or it goes to the clipboard. The first report asks four questions on
+a card of its own, before the report: where you post the update, who reads it, the voice,
+and which of your projects are personal. The sliders key beside save asks them again.
+**Write the update** asks your agent, and the text it
 writes appears in the update card, in the voice you asked for. **Copy for Slack** copies it with the title and projects in bold the way that app reads them; the key beside it picks another app (Teams, Google Chat, Email, WhatsApp, Discord or plain text) and remembers it. Only an app that says
 it shows MCP Apps gets the cards' data; the others get the report as text, and the
 agent is never sent the report twice to fill the cards. The
