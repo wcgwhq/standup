@@ -17,6 +17,7 @@ import WrappedRoom from '@/components/WrappedRoom.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { copy, localePath, localeStaticPaths } from '@/i18n';
 import install from '@/data/install.json';
+import wcgw from '@/data/wcgw.json';
 import wrapped from '@/data/wrapped.json';
 
 export const getStaticPaths = () => (wrapped.released || import.meta.env.DEV ? localeStaticPaths() : []);
@@ -41,8 +42,9 @@ const galleryBody = ui.wrappedGalleryBody
   .replace('{conversations}', number(wrapped.conversations))
   .replace('{from}', day(wrapped.from))
   .replace('{to}', day(wrapped.to, true))
-  .replace('{shown}', number(wrapped.gallery.length))
-  .replace('{posters}', number(wrapped.posters));
+  // The token quiz and its answer (49 and 49b) are one poster.
+  .replace('{shown}', number(new Set(wrapped.gallery.map((poster) => poster.file.replace(/b$/, ''))).size))
+  .replace('{deck}', number(wrapped.posters));
 
 const kinds: Record<string, string> = {
   commits: ui.wrappedReadsCommits,
@@ -352,6 +354,23 @@ const installs = install.agents.map((agent) => ({
       poster={ui.wrappedViewerPoster}
     />
   </main>
+  {/* The publisher's footer, drawn on the sheet as one more band of the grid. */}
+  <footer slot="footer" class="wr-foot dial-clearance">
+    <div class="wr-sheet wr-grid">
+      <p class="wr-foot-credit">
+        <bdi>{wcgw.name}</bdi>. {wcgw.line} © {wcgw.year}
+      </p>
+      <ul class="wr-foot-links">
+        {wcgw.links.map((link) => (
+          <li>
+            <a href={link.href} rel="noopener">
+              {link.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </footer>
   {/* Where the page ends: the room one of these ends up in, with this page on its display. */}
   <WrappedRoom slot="end" label={ui.wrappedRoomAlt} hint={ui.wrappedRoomHint} poster={wrapped.room.poster} />
 </BaseLayout>
@@ -359,11 +378,18 @@ const installs = install.agents.map((agent) => ({
 <style>
   /* One ink: everything on the sheet is drawn in the accent, rules included. It is the accent's
      text cut, which holds 4.5:1 on paper at every hour of the dial. */
+  /* The page and its footer are one sheet: the footer's band sits on the last band's rule. */
+  .wr,
+  .wr-foot {
+    width: 100%;
+    padding: 1.25rem 1rem 0;
+    color: var(--color-accent-text);
+  }
   .wr {
     flex: 1;
-    width: 100%;
-    padding: 1.25rem 1rem 4rem;
-    color: var(--color-accent-text);
+  }
+  .wr-foot {
+    padding: 0 1rem 4rem;
   }
   .wr-sheet {
     --rule: 1.5px;
@@ -376,7 +402,7 @@ const installs = install.agents.map((agent) => ({
     --color-ink: var(--color-accent-text);
     --color-muted: var(--color-accent-text);
     --color-rule: var(--color-accent-text);
-    padding-bottom: 0.55rem;
+    padding-bottom: 1rem;
   }
 
   /* Seven columns, as on the posters. A band's cells carry their own right and bottom rule;
@@ -401,11 +427,11 @@ const installs = install.agents.map((agent) => ({
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
-    /* Sized so both display rows and the two install steps sit above the sun dial on a laptop. */
-    font-size: min(13.2cqw, 10.2dvh);
+    /* As large as the cells allow, and never taller than a fifth of the screen (Radu, 2026-12-08: the smaller size was too crowded). */
+    font-size: min(17cqw, 21dvh);
     font-stretch: 75%;
     font-weight: 700;
-    line-height: 1.02;
+    line-height: 1.08;
     text-align: center;
     text-transform: uppercase;
   }
@@ -416,11 +442,11 @@ const installs = install.agents.map((agent) => ({
     display: flex;
     grid-column: span 5;
     align-items: center;
-    padding: 0.55rem clamp(0.8rem, 2.2cqw, 1.5rem);
-    font-size: clamp(1.05rem, 2.3cqw, 1.55rem);
+    padding: 1.1rem clamp(0.8rem, 2.4cqw, 1.75rem);
+    font-size: clamp(1.15rem, 3.3cqw, 2.3rem);
     font-weight: 500;
     letter-spacing: -0.02em;
-    line-height: 1.16;
+    line-height: 1.12;
     text-wrap: balance;
   }
   /* An empty cell is struck through corner to corner, as on the posters. */
@@ -762,6 +788,56 @@ const installs = install.agents.map((agent) => ({
     text-underline-offset: 0.25em;
   }
 
+  /* The footer band: the credit across four columns, a link to each of the other three. On a
+     narrower sheet the credit takes the row and the links share the next one. */
+  .wr-foot-credit {
+    grid-column: 1 / -1;
+    padding: 0.8rem clamp(0.8rem, 2.4cqw, 1.75rem);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .wr-foot-links {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    padding: 0;
+    list-style: none;
+  }
+  .wr-foot-links li {
+    grid-column: span 2;
+    min-width: 0;
+  }
+  .wr-foot-links li:not(:last-child) {
+    border-inline-end: var(--rule) solid;
+  }
+  .wr-foot-links li:last-child {
+    grid-column: span 3;
+  }
+  .wr-foot-links a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    height: 100%;
+    padding: 0 clamp(0.5rem, 1.4cqw, 0.9rem);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.25em;
+  }
+  @media (min-width: 60rem) {
+    .wr-foot-credit {
+      grid-column: span 4;
+    }
+    .wr-foot-links {
+      grid-column: span 3;
+    }
+    .wr-foot-links li,
+    .wr-foot-links li:last-child {
+      grid-column: span 1;
+    }
+  }
+
   /* What it reads: a ruled list, the kind of thing each source gives set right in mono. */
   .wr-reads {
     max-width: 34rem;
@@ -799,7 +875,10 @@ const installs = install.agents.map((agent) => ({
 
   @media (min-width: 44rem) {
     .wr {
-      padding: 1.25rem 1.5rem 5rem;
+      padding: 1.25rem 1.5rem 0;
+    }
+    .wr-foot {
+      padding: 0 1.5rem 5rem;
     }
     .wr-wall {
       grid-template-columns: repeat(4, minmax(0, 1fr));
