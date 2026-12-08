@@ -2049,5 +2049,6 @@
     return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('No picture'))), 'image/png'));
   }
 
-  window.StandupView = { render, paint };
+  // Wrapped (wrapped/template.html) builds its frame from the same parts.
+  window.StandupView = { render, paint, STARS, COPY_ICON, SAVE_ICON };
 })();

@@ -4,6 +4,7 @@
     python3 standup_wrapped.py                      # 1 January to today
     python3 standup_wrapped.py --since 2026-03-01 --until 2026-11-30
     python3 standup_wrapped.py --unit work --no-open
+    python3 standup_wrapped.py --json               # the posters' numbers, for the MCP view
 
 Reads the same files as the week report (standup_week.py), for the whole window,
 and writes one HTML page with everything inside it: the posters' template
@@ -276,12 +277,42 @@ def _data_url(path: str, mime: str) -> str:
         return f"data:{mime};base64," + base64.b64encode(fh.read()).decode("ascii")
 
 
-def pictures(folder: str) -> dict:
-    """Every picture in a folder of wrapped/, as {name: data URL}. They go inside
-    the page, so it stays one file and the PNG export can draw them."""
-    path = os.path.join(ASSETS, folder)
-    return {os.path.splitext(n)[0]: _data_url(os.path.join(path, n), MIME[os.path.splitext(n)[1]])
-            for n in sorted(os.listdir(path)) if os.path.splitext(n)[1] in MIME}
+FOLDERS = ("plates", "textures", "scenes", "cutouts")
+
+
+def picture_files() -> dict:
+    """Every picture in wrapped/, as {"folder/name": path}."""
+    out = {}
+    for folder in FOLDERS:
+        path = os.path.join(ASSETS, folder)
+        for n in sorted(os.listdir(path)):
+            stem, ext = os.path.splitext(n)
+            if ext in MIME:
+                out[f"{folder}/{stem}"] = os.path.join(path, n)
+    return out
+
+
+def picture_url(key: str) -> str | None:
+    """One picture as a data URL, by its "folder/name" key; None for any other key."""
+    path = picture_files().get(key)
+    return _data_url(path, MIME[os.path.splitext(path)[1]]) if path else None
+
+
+def cutout_sizes() -> dict:
+    with open(os.path.join(ASSETS, "cutouts", "sizes.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def pictures() -> dict:
+    """Every picture by folder, as the template's wrapped() takes them: {folder: {name: data URL}},
+    the cutouts with their sizes. They go inside the page, so the PNG export can draw them."""
+    out: dict = {folder: {} for folder in FOLDERS}
+    sizes = cutout_sizes()
+    for key in picture_files():
+        folder, name = key.split("/", 1)
+        url = picture_url(key)
+        out[folder][name] = {"src": url, **sizes.get(name, {})} if folder == "cutouts" else url
+    return out
 
 
 # Each row: family, weight range, style, file, and the unicode-range for a latin-ext half.
@@ -321,21 +352,37 @@ def font_css() -> str:
     return "\n".join(out)
 
 
-def page(data: dict) -> str:
-    """The template with its fonts, the data and the pictures put in."""
-    with open(os.path.join(ASSETS, "template.html"), encoding="utf-8") as fh:
-        html = fh.read()
-    with open(os.path.join(ASSETS, "cutouts", "sizes.json"), encoding="utf-8") as fh:
-        sizes = json.load(fh)
-    cutouts = {k: {"src": v, **sizes.get(k, {})} for k, v in pictures("cutouts").items()}
-    for slot, text in (("/*__FONTS__*/", font_css()),
-                       ("__DATA_JSON__", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")),
-                       ("__PLATES_JSON__", json.dumps(pictures("plates"))),
-                       ("__TEXTURES_JSON__", json.dumps(pictures("textures"))),
-                       ("__SCENES_JSON__", json.dumps(pictures("scenes"))),
-                       ("__CUTOUTS_JSON__", json.dumps(cutouts))):
-        html = html.replace(slot, text, 1)
+def _read(*parts: str) -> str:
+    with open(os.path.join(HERE, *parts), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def _fill(start: str) -> str:
+    """The template with its fonts, GSAP, the report view's styles and parts (app/view.css and
+    app/view.js, the same files, so the frame round the posters is the daily report's) and the
+    script that starts it put in."""
+    html = _read("wrapped", "template.html")
+    for slot, text in (("/*__FONTS__*/", font_css()), ("/*__VIEW_CSS__*/", _read("app", "view.css")),
+                       ("/*__VIEW_JS__*/", _read("app", "view.js")), ("/*__GSAP__*/", _read("app", "gsap.min.js")),
+                       ("/*__START__*/", start)):
+        html = html.replace(slot, text.replace("</script", "<\\/script"), 1)
     return html
+
+
+def _script_json(value) -> str:
+    # It goes inside a <script>: no character in it may close the tag.
+    return json.dumps(value, ensure_ascii=False).replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
+def page(data: dict) -> str:
+    """The posters as one file: the template with the data and every picture inside it."""
+    return _fill(f"wrapped({_script_json(data)}, {_script_json(pictures())});")
+
+
+def app_page() -> str:
+    """The posters as an MCP App (ui://standup/wrapped.html): the template without data or
+    pictures. wrapped/bridge.js asks the app for them, then starts the player."""
+    return _fill(_read("wrapped", "bridge.js"))
 
 
 def write(html: str, name: str) -> str:
@@ -374,9 +421,12 @@ def main() -> None:
             roots = standup.load_config().get("dev_roots") or standup.DEV_ROOTS_DEFAULT
             args.path = os.path.expanduser(roots[0])
             args.all_branches = True
-    args.json = False
+    json_out, args.json = args.json, False
     report = standup_week.build_report(args, wrapped=True)
     data = summarize(report)
+    if json_out:
+        print(json.dumps(data, ensure_ascii=False))
+        return
     if not data["asks"]["total"]:
         sys.exit(f"standup wrapped: no prompts to your agents from {data['start']} to {data['end']} in "
                  f"{report['unit']['path']}, so there is nothing to print. Try a longer window (--since).")

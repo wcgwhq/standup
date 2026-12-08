@@ -37,8 +37,9 @@ import standup_mcp as mcp  # noqa: E402
 UNIT = "work"
 FIRST = "2026-11-01"
 TODAY = "2026-12-08"
-OPEN = "2026-11-26"  # the day the view opens on
-PERSONAL = ["vibe-check"]
+OPEN = "2026-12-08"  # the day the view opens on
+PERSONAL = ["vibe-check", "vibecheck-site"]
+CLIENTS = ("mx-vibestudio",)  # client repositories, left out of the sample by name prefix
 NAMES = {
     "cartile-pe-fata": "jungle-cards",
     "cat-vine-pensia": "my-pension",
@@ -94,7 +95,8 @@ def scrub(rep: dict) -> dict:
         "personal_tokens": {"cost_usd_estimate": (rep.get("personal_tokens") or {}).get("cost_usd_estimate", 0)},
         "tokens": rep["tokens"],
         "activity": [{"repo": name(a["repo"]), "turns": a.get("turns", 0), "commits": a.get("commits", 0),
-                      "uncommitted_files": a.get("uncommitted_files", 0)} for a in rep.get("activity", [])],
+                      "uncommitted_files": a.get("uncommitted_files", 0)} for a in rep.get("activity", [])
+                     if not a["repo"].startswith(CLIENTS)],
         "worked_on": [{"repo": name(w["repo"]), "turns": [{"at": t["at"]} for t in w.get("turns", [])]}
                       for w in rep.get("worked_on", [])],
         "hours": {"cells": cells},

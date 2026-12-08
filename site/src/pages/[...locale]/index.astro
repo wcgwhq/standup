@@ -410,17 +410,21 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
                     ))}
                   </dl>
 
-                  <p class="rc-head">{ui.receiptUncommitted}</p>
-                  <dl>
-                    {period.uncommitted.map((repo) => (
-                      <div>
-                        <dt>
-                          <span>{repo.name}</span>
-                        </dt>
-                        <dd>{repo.count}</dd>
-                      </div>
-                    ))}
-                  </dl>
+                  {period.uncommitted.length > 0 && (
+                    <>
+                      <p class="rc-head">{ui.receiptUncommitted}</p>
+                      <dl>
+                        {period.uncommitted.map((repo) => (
+                          <div>
+                            <dt>
+                              <span>{repo.name}</span>
+                            </dt>
+                            <dd>{repo.count}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </>
+                  )}
 
                   <p class="rc-head">{ui.receiptTokens}</p>
                   <dl>
