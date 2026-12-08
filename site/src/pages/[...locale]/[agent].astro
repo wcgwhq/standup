@@ -31,7 +31,13 @@ const agent = agents.find((entry) => entry.id === id)!;
 const title = ui[`${id}Title`];
 const command = agent.command.replace('{repo}', install.repo);
 const note =
-  id === 'cursor' ? ui.installCursor : command.startsWith('git clone') ? ui.installCopy : ui.installOther;
+  id === 'cowork'
+    ? ui.installCowork
+    : id === 'cursor'
+      ? ui.installCursor
+      : command.startsWith('git clone')
+        ? ui.installCopy
+        : ui.installOther;
 
 const site = Astro.site!;
 const home = new URL(localePath(locale), site).href;
@@ -64,7 +70,7 @@ const breadcrumb = {
           copy={ui.copyCommand}
           copied={ui.copied}
           send={ui.sendLater}
-          shell
+          shell={id !== 'cowork'}
           mark="standup"
         />
       </div>

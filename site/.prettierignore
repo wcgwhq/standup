@@ -12,3 +12,4 @@ wcgw.json
 src/data/wrapped-room.json
 # Baked by scripts/view-sample.py, kept compact.
 src/data/view-sample.json
+.wrangler

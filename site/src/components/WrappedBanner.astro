@@ -7,7 +7,6 @@
  * (src/lib/wrapped-deck.ts), standing up out of the strip; only the strip's bottom edge cuts them.
  * Shown while `released` is true in src/data/wrapped.json.
  */
-import '@fontsource-variable/bricolage-grotesque/wdth.css';
 import wrapped from '@/data/wrapped.json';
 
 interface Props {
@@ -135,8 +134,7 @@ const dealt = ['08', '37', '01', deck[2]];
     grid-template-columns: repeat(7, minmax(0, 1fr));
     grid-template-rows: repeat(2, minmax(2.7rem, 1fr));
     font-size: 1.45rem;
-    font-stretch: 75%;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1;
     text-align: center;
   }
@@ -154,7 +152,6 @@ const dealt = ['08', '37', '01', deck[2]];
     padding: 0.4rem 0.45rem;
     color: rgb(244 245 242 / 0.78);
     font-size: 0.7rem;
-    font-stretch: 100%;
     font-weight: 500;
     line-height: 1.15;
     text-align: start;
@@ -174,7 +171,7 @@ const dealt = ['08', '37', '01', deck[2]];
     color: var(--wb-ink);
     font-size: clamp(0.95rem, 2.5cqw, 1.12rem);
     font-weight: 600;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
     line-height: 1.22;
     text-wrap: balance;
   }

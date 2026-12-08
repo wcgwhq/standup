@@ -4,7 +4,13 @@
   <head>
     <meta charset="utf-8" />
     <title data-slot="name"></title>
-    <link rel="stylesheet" href="../node_modules/@fontsource-variable/bricolage-grotesque/opsz.css" />
+    <style>
+      @font-face {
+        font-family: 'Allo';
+        src: url('../src/fonts/allo.woff2') format('woff2');
+        font-weight: 300 800;
+      }
+    </style>
     <style>
       :root {
         --paper: #f1f3f2;
@@ -26,10 +32,11 @@
         align-items: flex-start;
         background: var(--paper);
         color: var(--ink);
-        font-family: 'Bricolage Grotesque Variable', sans-serif;
+        font-family: 'Allo', sans-serif;
+        letter-spacing: -0.01em;
       }
 
-      /* Same reason as global.css: no Arabic, Hebrew, Devanagari or CJK in Bricolage Grotesque. */
+      /* Same reason as global.css: no Arabic, Hebrew, Devanagari or CJK in Allo. */
       [data-font='system'] body {
         font-family: system-ui, sans-serif;
       }
@@ -44,8 +51,9 @@
       h1 {
         margin-top: auto;
         font-size: 96px;
+        font-weight: 600;
         line-height: 1;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.01em;
       }
 
       h1 span {

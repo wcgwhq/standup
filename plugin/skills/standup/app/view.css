@@ -3,7 +3,7 @@
    raised surface, the key, the receipt paper, the voices' moulded characters. paint() sets
    the colours from the hour. */
 .su {
-  --sans: 'Bricolage Grotesque', ui-sans-serif, sans-serif;
+  --sans: 'Allo', ui-sans-serif, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   --well-shade: color-mix(in srgb, var(--ink), var(--sun) 35%);
   --surface-well: color-mix(in srgb, var(--well-shade) 9%, transparent);
@@ -22,12 +22,15 @@
   color: var(--ink);
   font-family: var(--sans);
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
   -webkit-font-smoothing: antialiased;
 }
 .su * { box-sizing: border-box; }
 .su-in { position: relative; max-width: 54rem; margin: 0 auto; padding: 24px 28px 22px; }
 .su button { font: inherit; color: inherit; }
+.su b, .su strong { font-weight: 600; }
+.su :where(code, kbd, pre, samp) { letter-spacing: 0; }
 .su-muted { color: var(--muted); font-weight: 400; }
 .su-small { font-size: 0.875rem; }
 
@@ -55,7 +58,7 @@
 /* One height for the whole header row: the logo square grows to the controls' height. */
 /* The header: the logo and name alone on the left, with room; the controls together on the right. */
 .su-bar { --bar-h: 2.5rem; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 0.5rem; }
-.su-name { display: inline-flex; align-items: baseline; gap: 0.3em; margin-right: 1rem; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+.su-name { display: inline-flex; align-items: baseline; gap: 0.3em; margin-right: 1rem; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1; }
 /* The mark is a letter of the name: 1.2 times the height of its s, centred on the s. */
 .su-logo { display: block; width: 0.68em; height: 0.68em; flex: none; translate: 0 0.07em; }
 /* While the questions are asked, the header is the logo alone: nothing else on it applies yet. */
@@ -90,7 +93,7 @@
 .su-save .k-tick, .su-save[data-state='saved'] .k-sheets, .su-save[data-state='copied'] .k-sheets { display: none; }
 .su-save[data-state='saved'] .k-tick, .su-save[data-state='copied'] .k-tick { display: inline; }
 .su-save[data-state='busy'] { opacity: 0.55; cursor: progress; }
-.sv-say { font-family: var(--mono); font-size: 0.8125rem; line-height: 1; }
+.sv-say { font-family: var(--mono); letter-spacing: 0; font-size: 0.8125rem; line-height: 1; }
 /* Make it yours: sliders, the same key as save. */
 .su-skybtn.su-mine { padding: 0; color: var(--ink); }
 .su-skybtn.su-mine svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
@@ -116,7 +119,7 @@
 .su-skybtn[data-sky='night'] .sd-sun, .su-skybtn:not([data-sky='night']) .sd-moon { display: none; }
 .su-skybtn:hover svg { rotate: -8deg; }
 .su-skybtn svg { transition: rotate 0.2s ease-out; }
-.sk-time { font-family: var(--mono); font-size: 0.8125rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.sk-time { font-family: var(--mono); letter-spacing: 0; font-size: 0.8125rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .su-pop.su-skypop { top: auto; left: 0; right: auto; width: min(36rem, 100%); max-width: none; margin: 0; padding: 0; overflow: hidden; transform-origin: 10% 100%; }
 .su-skypop[hidden] { display: none; }
 /* In the popover the whole day shows, midnight to midnight, the arc drawn rounder to fit. */
@@ -138,7 +141,7 @@
   font-weight: 500; color: var(--muted); white-space: nowrap; transition: color 0.15s ease-out;
 }
 .seg-k:hover, .seg-k[aria-pressed='true'] { color: var(--ink); }
-.seg-k[aria-pressed='true'] { font-weight: 700; cursor: default; }
+.seg-k[aria-pressed='true'] { font-weight: 600; cursor: default; }
 .seg-cal { gap: 0.4rem; min-width: 0; padding: 0 0.6rem; }
 .seg-cal[aria-pressed='true'] { cursor: pointer; }
 .seg-cal span { overflow: hidden; text-overflow: ellipsis; }
@@ -199,7 +202,7 @@
 .ps-head > span:last-child, .u-tail > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Measured as laid out, not as an entrance has them moved. */
 .is-fitting .ps * { transform: none !important; translate: none !important; }
-.slip-title { margin: 14px 0 0; font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.slip-title { margin: 14px 0 0; font-size: 1.25rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
 .slip-body {
   flex: 1; min-height: 0; margin-top: 14px; overflow-y: auto; scrollbar-width: thin;
   mask: linear-gradient(#000 calc(100% - 18px), transparent);
@@ -223,18 +226,18 @@
 /* The update, as it will paste. */
 .u-text { font-size: 1.0625rem; line-height: 1.5; text-wrap: pretty; overflow-wrap: anywhere; }
 .u-text p { margin: 0; }
-.u-title { font-family: var(--mono); font-size: 0.875rem; font-weight: 700; margin-bottom: 0.4rem !important; }
+.u-title { font-family: var(--mono); letter-spacing: 0; font-size: 0.875rem; font-weight: 700; margin-bottom: 0.4rem !important; }
 .u-item { padding-left: 1em; text-indent: -1em; margin-top: 0.7rem !important; }
-.u-item b { font-weight: 700; }
+.u-item b { font-weight: 600; }
 .u-sub { padding-left: 2.1em; text-indent: -0.9em; margin-top: 0.15rem !important; color: var(--muted); }
-.u-proj { font-weight: 700; margin-top: 1.1rem !important; }
+.u-proj { font-weight: 600; margin-top: 1.1rem !important; }
 .u-proj + .u-item { margin-top: 0.3rem !important; }
 .u-note { margin-top: 1.1rem !important; color: var(--muted); }
 /* Where the app won't let the card copy, the text is selected for the keyboard instead. */
 .u-text.is-sel { user-select: text; -webkit-user-select: text; cursor: text; }
 .slip-empty { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.35rem; mask: none; }
 .slip-empty p { margin: 0; }
-.slip-empty p:first-child { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
+.slip-empty p:first-child { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.01em; }
 .slip-empty .su-key { margin-top: 0.9rem; }
 .slip-empty p.su-muted { font-size: 1.0625rem; max-width: 34ch; }
 
@@ -249,7 +252,7 @@
 .ps-head { align-items: center; }
 .slip-poster .ps-lock { --ink: var(--pk); --paper: var(--sheet); }
 .ps-lock { display: inline-flex; align-items: baseline; gap: 0.28rem; font-size: 0.9375rem; text-transform: none; letter-spacing: 0; }
-.ps-lock b { color: var(--ink); font-family: var(--sans); font-size: 0.9375rem; font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+.ps-lock b { color: var(--ink); font-family: var(--sans); font-size: 0.9375rem; font-weight: 600; letter-spacing: -0.025em; line-height: 1; }
 .ps {
   flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) auto auto;
   gap: 1.5px; background: var(--pk); border: 1.5px solid var(--pk);
@@ -262,10 +265,10 @@
 .ps .su-num { font-size: min(100cqh, calc(170cqw / var(--len))); font-weight: var(--w-big); line-height: 0.74; letter-spacing: -0.055em; font-variant-numeric: tabular-nums; margin-bottom: 0.04em; }
 .ps-what { justify-content: safe flex-end; font-family: var(--mono); font-size: 0.75rem; line-height: 1.3; letter-spacing: 0.04em; text-transform: uppercase; text-wrap: balance; }
 .ps-hook { justify-content: safe flex-end; }
-.ps-hook p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; margin: 0; font-size: clamp(1.05rem, 2.7cqi, 1.5rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.025em; text-wrap: balance; overflow-wrap: anywhere; }
+.ps-hook p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; margin: 0; font-size: clamp(1.05rem, 2.7cqi, 1.5rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
 .ps-stat { justify-content: space-between; gap: 0.6rem; min-height: 4.6rem; }
-.ps-stat b { overflow-clip-margin: 0.15em; font-size: clamp(1.35rem, 4.4cqi, 2.1rem); font-weight: 500; line-height: 0.95; letter-spacing: -0.035em; white-space: nowrap; overflow: clip; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.ps-stat span, .ps-cap, .ps-rail p { font-family: var(--mono); font-size: 0.75rem; line-height: 1.25; }
+.ps-stat b { overflow-clip-margin: 0.15em; font-size: clamp(1.35rem, 4.4cqi, 2.1rem); font-weight: 500; line-height: 0.95; letter-spacing: -0.01em; white-space: nowrap; overflow: clip; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.ps-stat span, .ps-cap, .ps-rail p { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; line-height: 1.25; }
 .ps-rail { grid-column: span 2; gap: 6px; }
 .ps-rail svg { display: block; width: 100%; height: 40px; margin-top: auto; overflow: visible; }
 .ps-rail rect { fill: none; stroke: var(--pk); stroke-width: 1; vector-effect: non-scaling-stroke; }
@@ -275,7 +278,7 @@
 .ps-x { background: linear-gradient(to top right, transparent calc(50% - 0.75px), var(--pk) calc(50% - 0.75px) calc(50% + 0.75px), transparent calc(50% + 0.75px)), var(--sheet); }
 .hi {
   padding: 0.04em 0.34em; border-radius: 0.4em; background: color-mix(in srgb, var(--sun) 26%, transparent);
-  color: var(--ink); font-family: var(--mono); font-size: 0.86em; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: var(--ink); font-family: var(--mono); letter-spacing: 0; font-size: 0.86em; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 
 /* The map. */
@@ -299,17 +302,17 @@
 .su .map-ahead { fill: none; stroke: var(--rule); stroke-width: 0.75; stroke-dasharray: 2 2; }
 .su .map-bar { fill: var(--agent); }
 .su .map-grid { stroke: var(--rule); stroke-width: 0.75; stroke-dasharray: 2 3; }
-.su .map-scale { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+.su .map-scale { font-family: var(--mono); letter-spacing: 0; font-size: 11px; fill: var(--muted); }
 .su .cross { fill: color-mix(in srgb, var(--ink) 7%, transparent); opacity: 0; pointer-events: none; transition: opacity 0.1s; }
 .su .is-pointing .cross { opacity: 1; }
 .su .map-peak { fill: none; stroke: var(--ink); stroke-width: 1.25; }
 .su .map-pin { fill: var(--ink); }
-.su .map-call { font-family: var(--sans); font-size: 14px; font-weight: 700; fill: var(--ink); letter-spacing: -0.01em; }
-.su .map-label { font-family: var(--mono); fill: var(--muted); }
-.su .map-label.now { fill: var(--ink); font-weight: 700; }
+.su .map-call { font-family: var(--sans); font-size: 14px; font-weight: 600; fill: var(--ink); letter-spacing: -0.01em; }
+.su .map-label { font-family: var(--mono); letter-spacing: 0; fill: var(--muted); }
+.su .map-label.now { fill: var(--ink); font-weight: 600; }
 .su .map-label.weekend { opacity: 0.7; }
-.su .map-tot { font-family: var(--mono); fill: var(--ink); font-variant-numeric: tabular-nums; }
-.su .hour { font-family: var(--mono); font-size: 12px; fill: var(--muted); }
+.su .map-tot { font-family: var(--mono); letter-spacing: 0; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.su .hour { font-family: var(--mono); letter-spacing: 0; font-size: 12px; fill: var(--muted); }
 .su .hit { fill: transparent; }
 
 /* The map on the summary's sheet: the same flat colour and ruled cells, its ink the sheet's ink.
@@ -323,12 +326,12 @@
 .ps-map { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: 'title legend' 'map map'; }
 .ps-map.no-legend { grid-template-areas: 'title title' 'map map'; }
 .ps-mt { justify-content: center; }
-.ps-mt h3 { margin: 0; font-size: clamp(1.15rem, 2.9cqi, 1.6rem); font-weight: 500; line-height: 1; letter-spacing: -0.03em; }
+.ps-mt h3 { margin: 0; font-size: clamp(1.15rem, 2.9cqi, 1.6rem); font-weight: 500; line-height: 1; letter-spacing: -0.01em; }
 .ps-lg { justify-content: center; }
-.ps-lg .su-legend { margin: 0; gap: 0.3rem 1rem; font-family: var(--mono); font-size: 0.75rem; color: var(--pk); }
+.ps-lg .su-legend { margin: 0; gap: 0.3rem 1rem; font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; color: var(--pk); }
 .ps-mapcell { padding: 10px 12px 6px; }
 .ps-mapcell .su-mapbox { flex: 1; display: flex; align-items: center; }
-.slip-map .map-call { font-weight: 500; letter-spacing: -0.02em; }
+.slip-map .map-call { font-weight: 500; letter-spacing: -0.01em; }
 .slip-map .map-clock { fill: color-mix(in srgb, var(--pk) 12%, var(--sheet)); stroke: var(--pk); stroke-width: 0.75; }
 .mm-poster.mm-map { align-items: center; justify-content: center; padding: 0; }
 .mm-map .mm-tiles i { background: color-mix(in srgb, var(--pk) calc(var(--a) * 100%), color-mix(in srgb, var(--pk) 10%, var(--sheet))); }
@@ -336,17 +339,17 @@
 /* Fallbacks without hours: the barcode and the month of plates. */
 .su .rail { stroke: var(--rule); stroke-width: 1; }
 .su .future { stroke-dasharray: 2 4; }
-.su .day-name { font-family: var(--mono); font-size: 11.5px; fill: var(--muted); }
-.su .day-num { font-family: var(--sans); font-weight: 800; letter-spacing: -0.04em; fill: var(--ink); }
+.su .day-name { font-family: var(--mono); letter-spacing: 0; font-size: 11.5px; fill: var(--muted); }
+.su .day-num { font-family: var(--sans); font-weight: 600; letter-spacing: -0.01em; fill: var(--ink); }
 .su-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.su-cal .wd { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 0 0 2px 2px; }
+.su-cal .wd { font-family: var(--mono); letter-spacing: 0; font-size: 11px; color: var(--muted); padding: 0 0 2px 2px; }
 .su-cal .d { aspect-ratio: 1 / 0.62; border-radius: 0.45rem; padding: 4px 6px; display: flex; flex-direction: column; justify-content: space-between; background: var(--surface-well); }
 .su-cal .d.on { background: color-mix(in srgb, var(--ink) var(--k), var(--slip)); }
 .su-cal .d.deep { color: var(--slip); }
 .su-cal .d.ahead { background: none; box-shadow: inset 0 0 0 1px var(--rule); }
 .su-cal .d.out { visibility: hidden; }
-.su-cal .n { font-family: var(--mono); font-size: 10px; opacity: 0.7; }
-.su-cal .c { font-weight: 800; font-size: clamp(0.9rem, 3.6cqi, 1.5rem); line-height: 0.9; letter-spacing: -0.045em; }
+.su-cal .n { font-family: var(--mono); letter-spacing: 0; font-size: 10px; opacity: 0.7; }
+.su-cal .c { font-weight: 600; font-size: clamp(0.9rem, 3.6cqi, 1.5rem); line-height: 0.9; letter-spacing: -0.01em; }
 
 /* The receipt is not a card: it is a strip of thermal paper, narrower than the others, torn top
    and bottom, with the grain of the paper in it. It stays paper-coloured at night, a little dimmer,
@@ -379,7 +382,7 @@
 .rc-paper {
   --solid: linear-gradient(#000, #000);
   position: relative; padding: 24px 24px 26px; will-change: transform;
-  font-family: var(--mono); font-size: 0.8125rem; line-height: 1.55; font-variant-numeric: tabular-nums;
+  font-family: var(--mono); letter-spacing: 0; font-size: 0.8125rem; line-height: 1.55; font-variant-numeric: tabular-nums;
   /* Thermal print: the ink is never quite black and bleeds a hair into the paper. */
   text-shadow: 0 0 0.4px rgb(43 41 37 / 0.55);
   background:
@@ -475,7 +478,7 @@
 .su-mini button:hover { color: var(--ink); }
 .su-mini button:hover .mm { opacity: 1; translate: 0 -2px; }
 .su-mini button:focus-visible .mm { outline: 2px solid var(--accent); outline-offset: 2px; }
-.su-mini button[aria-current='true'] { color: var(--ink); font-weight: 700; }
+.su-mini button[aria-current='true'] { color: var(--ink); font-weight: 600; }
 .su-mini button[aria-current='true'] .mm {
   opacity: 1; translate: 0 -5px;
   box-shadow: 0 1px 1px rgb(0 0 0 / 0.06), 0 3px 5px -2px rgb(0 0 0 / 0.14), 0 10px 16px -6px rgb(0 0 0 / 0.32);
@@ -621,7 +624,7 @@
   padding: 0.12rem 0.5rem; border: 1px solid var(--rule); border-radius: 0.5rem; background: var(--paper);
   font-size: 0.75rem; white-space: nowrap; translate: calc(-50% + var(--shift, 0px)) 0; pointer-events: none;
 }
-.sd-time { font-family: var(--mono); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.sd-time { font-family: var(--mono); letter-spacing: 0; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .sd-hint { color: var(--muted); }
 .su-dial[data-used] .sd-hint { display: none; }
 .sd-now {
@@ -649,14 +652,14 @@
 }
 .sd-tick {
   position: absolute; top: 3px; left: calc(var(--fx) + var(--at) * var(--w)); translate: -50% 0; padding-top: 0.45rem;
-  color: var(--muted); font-family: var(--mono); font-size: 0.75rem; line-height: 1;
+  color: var(--muted); font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; line-height: 1;
 }
 .sd-tick::before { content: ''; position: absolute; top: 0; left: 50%; width: 1px; height: 0.3rem; background: var(--muted); }
 
 .su-tip {
   position: absolute; left: 0; top: 0; pointer-events: none; z-index: 3; max-width: 260px; padding: 0.5rem 0.65rem; border-radius: 0.55rem;
   background: var(--slip); color: var(--ink); box-shadow: 0 0 0 1px var(--rule), 0 6px 16px -6px rgb(0 0 0 / 0.35);
-  font-family: var(--mono); font-size: 0.8125rem; line-height: 1.45; opacity: 0; transition: opacity 0.12s ease-out;
+  font-family: var(--mono); letter-spacing: 0; font-size: 0.8125rem; line-height: 1.45; opacity: 0; transition: opacity 0.12s ease-out;
 }
 .su-tip b { display: block; font-family: var(--sans); font-size: 0.9375rem; font-weight: 600; }
 .su-tip .dim { color: var(--muted); }
@@ -675,18 +678,18 @@
 .cal-all { all: unset; box-sizing: border-box; display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; width: 100%; margin-top: 0.6rem; padding: 0.6rem 0.65rem;
   border-radius: 0.5rem; background: var(--surface-well); cursor: pointer; font-size: 0.9375rem; }
 .cal-all b { font-weight: 600; }
-.cal-all span { font-family: var(--mono); font-size: 0.75rem; color: var(--muted); }
+.cal-all span { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; color: var(--muted); }
 .cal-all:hover { background: color-mix(in srgb, var(--ink) 10%, var(--surface-well)); }
 .cal-all[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
 .cal-all[aria-pressed='true'] span { color: inherit; opacity: 0.75; }
 .cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.4rem; }
-.cal-head b { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; }
+.cal-head b { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; }
 .cal-nav { all: unset; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; color: var(--muted); cursor: pointer; }
 .cal-nav svg { width: 1rem; height: 1rem; }
 .cal-nav:hover:not([disabled]) { color: var(--ink); background: var(--surface-well); }
 .cal-nav[disabled] { opacity: 0.3; cursor: default; }
 .cal-dow, .cal-row { display: grid; grid-template-columns: repeat(7, 1fr); }
-.cal-dow span { text-align: center; font-family: var(--mono); font-size: 0.75rem; color: var(--muted); padding-bottom: 0.25rem; }
+.cal-dow span { text-align: center; font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; color: var(--muted); padding-bottom: 0.25rem; }
 .cal-grid { display: grid; gap: 2px; }
 .cal-b, .cal-row:is(button), .cal-m { all: unset; cursor: pointer; border-radius: 0.5rem; box-sizing: border-box; }
 .cal-row:is(button) { display: grid; grid-template-columns: repeat(7, 1fr); }
@@ -708,8 +711,8 @@
 .cal-m { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 3.4rem; font-weight: 500; }
 .cal-m:hover:not([disabled]) { background: var(--surface-well); }
 
-/* The four sheets. Condensed caps are Bricolage at 75% width and 800, as on the Wrapped posters. */
-.ps .cx { font-stretch: 75%; font-weight: var(--w-big); letter-spacing: -0.02em; text-transform: uppercase; }
+/* The four sheets. Big caps in the brand face. */
+.ps .cx { font-weight: var(--w-big); letter-spacing: -0.01em; text-transform: uppercase; }
 .ps .su-num { font-variant-numeric: tabular-nums; }
 .ps-stat b { font-variant-numeric: tabular-nums; }
 
@@ -718,7 +721,7 @@
 .ps .ps-prog { padding: 0; }
 .ps-prog .ps-cap { padding: 10px 12px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pr { flex: 1; display: grid; grid-template-rows: repeat(8, minmax(0, 1fr)); gap: 1.5px; background: var(--pk); border-top: 1.5px solid var(--pk); }
-.pr-row, .wk-row { display: grid; align-items: center; gap: 0 10px; padding: 0 12px; background: var(--sheet); font-family: var(--mono); font-size: 0.75rem; line-height: 1; min-height: 0; min-width: 0; overflow: clip; }
+.pr-row, .wk-row { display: grid; align-items: center; gap: 0 10px; padding: 0 12px; background: var(--sheet); font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; line-height: 1; min-height: 0; min-width: 0; overflow: clip; }
 /* The hours: as the row narrows the name gives way first (to an ellipsis), then the bar; the time and
    the value keep their width, the same in every row so the bars line up. */
 .pr-row { grid-template-columns: 3.7rem minmax(0, 6.9rem) minmax(1.5rem, 1fr) 3.5rem; }
@@ -739,17 +742,17 @@
   gap: 1.5px 0; padding: 0; background: var(--pk); }
 .wb { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; column-gap: 18px; min-height: 0; padding: 0 14px; overflow: hidden; background: var(--sheet); font-size: clamp(1.1rem, 3.3cqi, 2.3rem); }
 .wb-n, .wb-v { line-height: 0.8; font-size: 1em; white-space: nowrap; }
-.wb-n { font-stretch: 75%; font-weight: var(--w-big); text-transform: uppercase; letter-spacing: 0; }
+.wb-n { font-weight: var(--w-big); text-transform: uppercase; letter-spacing: 0; }
 .wb-abbr { display: none; }
-.wb-v { justify-self: end; font-weight: 300; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.wb-v { justify-self: end; font-weight: 300; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .wb-h { display: block; width: 100%; height: 0.8em; fill: currentColor; overflow: visible; }
 .wb-base { stroke: currentColor; stroke-width: 0.3; opacity: 0.35; vector-effect: non-scaling-stroke; }
 .wb.is-pk { background: var(--pk); color: var(--sheet); }
 .wb.is-none .wb-n { text-decoration: line-through; text-decoration-thickness: 0.06em; }
 .wb.is-none, .wb.is-ahead { color: color-mix(in srgb, var(--pk) 55%, var(--sheet)); }
-.wb.is-ahead .wb-v { font-family: var(--mono); font-weight: 400; font-size: 0.75rem; }
+.wb.is-ahead .wb-v { font-family: var(--mono); letter-spacing: 0; font-weight: 400; font-size: 0.75rem; }
 .wb-axis { padding-block: 6px 7px; font-size: 1rem; }
-.wb-ax { container-type: inline-size; display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.6875rem; line-height: 1; }
+.wb-ax { container-type: inline-size; display: flex; justify-content: space-between; font-family: var(--mono); letter-spacing: 0; font-size: 0.6875rem; line-height: 1; }
 .wb-ax i { font-style: normal; width: 0; display: flex; justify-content: center; white-space: nowrap; }
 .wb-ax i:first-child { justify-content: flex-start; }
 .wb-ax i:last-child { justify-content: flex-end; }
@@ -758,7 +761,7 @@
 .wk-num { justify-content: safe flex-end; gap: 6px; }
 .wk-num .su-num { font-size: clamp(3rem, 11cqi, 6.4rem); font-weight: var(--w-big); line-height: 0.78; letter-spacing: -0.055em; }
 .wk-num span { font-family: var(--mono); font-size: 0.75rem; line-height: 1.3; text-transform: uppercase; letter-spacing: 0.04em; text-wrap: balance; }
-.wk-hook p { margin: 0; font-size: clamp(1rem, 2.4cqi, 1.3rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.02em; }
+.wk-hook p { margin: 0; font-size: clamp(1rem, 2.4cqi, 1.3rem); font-weight: 500; line-height: 1.1; letter-spacing: -0.01em; }
 .wk-hook b { font-weight: var(--w-big); }
 .ps-week .ps-stat { flex-direction: row-reverse; align-items: center; justify-content: space-between; min-height: 0; padding: 7px 12px; }
 .ps-week .ps-stat b { font-size: 1.15rem; }
@@ -768,13 +771,13 @@
   grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: minmax(2.5rem, 0.8fr) auto minmax(0, 3fr) auto;
   grid-template-areas: 'num num hook hook' 'what what key key' 'cal cal cal cal' 's1 s2 s3 s4'; }
 .ps .mo-key { flex-direction: row; align-items: center; justify-content: flex-end; gap: 3px; padding: 8px 12px; }
-.mo-k { font-family: var(--mono); font-size: 0.75rem; margin: 0 4px; }
+.mo-k { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; margin: 0 4px; }
 .mc-sw { width: 14px; height: 14px; flex: none; }
 .ps .mo-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1.5px; padding: 0; background: var(--pk); }
 .mc-h { padding: 5px 8px; background: var(--sheet); font-family: var(--mono); font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.04em; }
 .mc { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-height: 0; padding: 6px 8px; background: var(--sheet); overflow: hidden; container-type: size; }
-.mc-d { font-family: var(--mono); font-size: 0.75rem; font-weight: 400; line-height: 1; }
-.mc-v { align-self: flex-end; font-style: normal; font-size: clamp(0.8rem, 16cqi, 1.3rem); font-weight: 300; line-height: 0.9; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.mc-d { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; font-weight: 400; line-height: 1; }
+.mc-v { align-self: flex-end; font-style: normal; font-size: clamp(0.8rem, 16cqi, 1.3rem); font-weight: 300; line-height: 0.9; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .s1 { background: var(--s1); } .s2 { background: var(--s2); } .s3 { background: var(--s3); color: var(--sheet); } .s4 { background: var(--pk); color: var(--sheet); }
 .mc-sw.s3, .mc-sw.s4 { color: inherit; }
 .mc.is-pk { box-shadow: inset 0 0 0 3px var(--pk), inset 0 0 0 4.5px var(--sheet); }
@@ -788,16 +791,16 @@
 /* All of it: ALL · OF · IT in cells, the numbers under them, the hours as digits, the weeks. */
 .ps-all { grid-template-columns: repeat(9, minmax(0, 1fr)); grid-template-rows: minmax(2.5rem, 1.15fr) auto auto minmax(2.5rem, 0.9fr) auto; grid-template-areas: none; }
 .ps .al-l, .ps .al-d { align-items: center; justify-content: center; padding: 0; container-type: size; }
-.al-l span, .al-d span { font-stretch: 75%; font-weight: var(--w-big); line-height: 0.8; font-size: min(78cqh, 120cqw); }
-.al-d span { font-stretch: 100%; letter-spacing: -0.05em; font-size: min(84cqh, 105cqw); }
+.al-l span, .al-d span { font-weight: var(--w-big); line-height: 0.8; font-size: min(78cqh, 120cqw); }
+.al-d span { letter-spacing: -0.05em; font-size: min(84cqh, 105cqw); }
 .al-s { grid-column: span var(--span, 1); justify-content: space-between; gap: 8px; min-height: 0; padding: 7px 10px 9px; }
-.al-s span { font-family: var(--mono); font-size: 0.75rem; line-height: 1.2; }
-.al-s b { overflow: clip; overflow-clip-margin: 0.15em; text-overflow: ellipsis; font-size: clamp(1.15rem, 3.4cqi, 2rem); font-weight: 500; line-height: 1; letter-spacing: -0.035em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.al-s span { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; line-height: 1.2; }
+.al-s b { overflow: clip; overflow-clip-margin: 0.15em; text-overflow: ellipsis; font-size: clamp(1.15rem, 3.4cqi, 2rem); font-weight: 500; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .al-what { justify-content: safe flex-end; gap: 4px; }
-.al-what b { font-stretch: 75%; font-weight: var(--w-big); text-transform: uppercase; font-size: clamp(1.8rem, 6cqi, 3.4rem); line-height: 0.82; }
-.al-what span { font-family: var(--mono); font-size: 0.75rem; }
+.al-what b { font-weight: var(--w-big); text-transform: uppercase; font-size: clamp(1.8rem, 6cqi, 3.4rem); line-height: 0.82; }
+.al-what span { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; }
 .al-strip { grid-column: 1 / -1; gap: 6px; }
-.al-strip span { font-family: var(--mono); font-size: 0.75rem; }
+.al-strip span { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; }
 .al-strip svg { display: block; width: 100%; height: 40px; fill: var(--pk); }
 
 /* Nothing to show: the message big, one key that inverts the sheet, the rest struck. */
@@ -805,15 +808,15 @@
 .ps-blank.no-alt { grid-template-areas: 'msg msg msg x1' 'msg msg msg x2' 'go go go alt'; }
 /* Safe: when the words outgrow the cell, the title stays and the end is cut, not the other way round. */
 .ps-msg { justify-content: safe flex-end; gap: 0.6rem; padding: 14px 16px 16px; }
-.ps-title { margin: 0; font-size: clamp(1.9rem, 6.2cqi, 3.4rem); font-weight: 500; line-height: 0.95; letter-spacing: -0.045em; text-wrap: balance; }
-.ps-line { margin: 0; max-width: 40ch; font-family: var(--mono); font-size: 0.8125rem; line-height: 1.4; }
+.ps-title { margin: 0; font-size: clamp(1.9rem, 6.2cqi, 3.4rem); font-weight: 500; line-height: 0.95; letter-spacing: -0.01em; text-wrap: balance; }
+.ps-line { margin: 0; max-width: 40ch; font-family: var(--mono); letter-spacing: 0; font-size: 0.8125rem; line-height: 1.4; }
 .su .ps-go, .su .ps-alt { all: unset; box-sizing: border-box; display: flex; cursor: pointer; min-height: 4.4rem; padding: 12px 14px; }
-.su .ps-go { align-items: center; justify-content: space-between; gap: 1rem; background: var(--pk); color: var(--sheet); font-size: clamp(1.15rem, 3cqi, 1.6rem); font-weight: 500; letter-spacing: -0.025em; transition: background-color 0.4s ease-out; }
+.su .ps-go { align-items: center; justify-content: space-between; gap: 1rem; background: var(--pk); color: var(--sheet); font-size: clamp(1.15rem, 3cqi, 1.6rem); font-weight: 500; letter-spacing: -0.01em; transition: background-color 0.4s ease-out; }
 .ps-go svg { width: 1.6rem; height: 1.6rem; flex: none; transition: translate 0.15s ease-out; }
 .ps-go:hover svg { translate: 4px 0; }
 .su .ps-alt { flex-direction: column; justify-content: space-between; gap: 0.4rem; background: var(--sheet); color: var(--pk); }
-.ps-alt span { font-family: var(--mono); font-size: 0.75rem; }
-.ps-alt b { font-size: 1.05rem; font-weight: 500; letter-spacing: -0.02em; }
+.ps-alt span { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; }
+.ps-alt b { font-size: 1.05rem; font-weight: 500; letter-spacing: -0.01em; }
 .ps-alt:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .ps-go:focus-visible, .ps-alt:focus-visible { outline: 2px solid var(--pk); outline-offset: -5px; }
 .ps-go:focus-visible { outline-color: var(--sheet); }
@@ -829,8 +832,8 @@
 .ps-su-learned .ps-opts { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; align-content: start; }
 .su .ps-opt { all: unset; position: relative; box-sizing: border-box; min-height: 4.4rem; display: flex; flex-direction: column; justify-content: flex-end; gap: 0.3rem; padding: 12px 14px; background: var(--sheet); color: var(--pk); cursor: pointer;
   transition: background-color 0.18s ease-out, color 0.18s ease-out; }
-.ps-opt b { font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.1; }
-.ps-opt span { font-family: var(--mono); font-size: 0.75rem; line-height: 1.35; }
+.ps-opt b { font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.01em; line-height: 1.1; }
+.ps-opt span { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; line-height: 1.35; }
 .su .ps-opt:hover { background: color-mix(in srgb, var(--pk) 10%, var(--sheet)); }
 .su .ps-opt[aria-pressed='true'] { background: var(--pk); color: var(--sheet); }
 .ps-opt:focus-visible { outline: 2px solid var(--pk); outline-offset: -5px; }
@@ -841,8 +844,8 @@
 .su .ps-opt[aria-pressed='true'] .ps-mark { opacity: 1; background: radial-gradient(circle, currentColor 0 30%, transparent 36%); }
 /* The welcome names the four questions; they read as the sheet's cells, not as keys. */
 .ps-intro { justify-content: space-between; gap: 0.5rem; padding: 12px 14px; }
-.ps-intro span { font-family: var(--mono); font-size: 0.75rem; }
-.ps-intro b { font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.025em; line-height: 1.1; }
+.ps-intro span { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; }
+.ps-intro b { font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.01em; line-height: 1.1; }
 /* The learned list sits on the sheet, ruled under each row, so a short list leaves paper, not a dark block. */
 .ps-su-learned .ps-opts { gap: 0; background: var(--sheet); }
 .ps-su-learned .ps-proj { border-bottom: 1.5px solid var(--pk); }
@@ -876,7 +879,7 @@
 .ps-tile.is-on .ps-switch::after { translate: calc(1.9rem - 1.05rem) 0; opacity: 1; }
 .ps-name { position: relative; z-index: 1; min-width: 0; display: flex; align-items: center; gap: 0.3rem; cursor: text; }
 .ps-name input { all: unset; flex: 1; min-width: 0; box-sizing: border-box; height: 2.25rem; padding: 0 0.4rem; margin-left: -0.4rem; border-radius: 0.4rem;
-  font-family: var(--sans); font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.025em; color: inherit; cursor: text; text-overflow: ellipsis; }
+  font-family: var(--sans); font-size: clamp(1.05rem, 2.6cqi, 1.35rem); font-weight: 500; letter-spacing: -0.01em; color: inherit; cursor: text; text-overflow: ellipsis; }
 .ps-name input:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
 .ps-name input:focus { background: color-mix(in srgb, currentColor 10%, transparent); outline: none; box-shadow: inset 0 -1.5px 0 currentColor; }
 .ps-pencil { order: 2; flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; opacity: 0.55; }
@@ -908,8 +911,8 @@
 .ps-ask .ps-title { font-size: clamp(1.7rem, 5.2cqi, 2.9rem); }
 .ps-ask .ps-line { max-width: 52ch; font-size: 0.875rem; overflow-wrap: anywhere; }
 .ps-prc { gap: 0.35rem; }
-.ps-prc > span { font-family: var(--mono); font-size: 0.75rem; }
-.ps-pr { margin: 0; font-family: var(--mono); font-size: 0.9375rem; line-height: 1.45; user-select: all; -webkit-user-select: all; cursor: text; overflow-wrap: anywhere; }
+.ps-prc > span { font-family: var(--mono); letter-spacing: 0; font-size: 0.75rem; }
+.ps-pr { margin: 0; font-family: var(--mono); letter-spacing: 0; font-size: 0.9375rem; line-height: 1.45; user-select: all; -webkit-user-select: all; cursor: text; overflow-wrap: anywhere; }
 .ps-ask [data-state='busy'] { opacity: 0.6; cursor: progress; }
 .ps-ask .ps-go[data-state='done'] svg { translate: none; }
 .su-pile.is-blank + .su-mini { display: none; }

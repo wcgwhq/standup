@@ -1,11 +1,11 @@
 {
-  "_note": "What the /wrapped/ page shows. The numbers and the pictures are one real year: Radu's own report, 2026-02-04 to 2026-12-06, built with launch/variants/e-grid/build.py (not in this repository yet) and saved through the page's own Save button (1080 x 1920, stored at 720 x 1280 in public/wrapped/ for the wall and at full size in public/wrapped/large/ for the viewer). The gallery is the build's `?site&all`: the whole deck but the eight pictured posters its `SITE_SKIP` leaves out (four of the agents' phrases, Do this, Every day, Why? and the busiest hour), 53 posters, and the token quiz's answer as `49b`, exported by `launch/variants/e-grid/export.mjs --all` on 2026-12-08: repo names show as Repo 1, Repo 2 and no conversation title shows; his repeated prompts stay. `perRun` and `posters` are what that build deals: 17 a run, 61 with every one shown (`?all`). `reads` says what each source gives Wrapped, from the collectors in plugin/skills/standup/standup.py: prompts and replies come from the three readers that keep turns (Claude Code and Cowork, Codex, opencode). `released` says whether a production build includes /wrapped/. It has been true since 2026-12-07, at Radu's call to ship the page, listed, before the launch; false leaves the page out of production builds (`npm run dev` still shows it). Since 0.9.0 the plugin prints these posters (plugin/skills/standup/standup_wrapped.py, its template and pictures in wrapped/). Checked on 2026-12-08 against that plugin: 17 a run, 61 with `?all`, a 1080 x 1920 PNG, one HTML file on disk, no network and no model. Change `perRun`, `posters`, the PNG size and the privacy copy when the plugin's posters change. `room` feeds the scene the page ends on: the poster that hangs on the wall (its light on the room is baked by scripts/room/room.py, so run that again after changing it). The display on its desk shows this page itself, drawn there by the page. `credits` is what the posters owe: the reference posters each grid poster follows (named as in launch/variants/e-grid/README.md, from Radu's scans, which carry no source links), the skill whose layouts the film posters follow, the tool the pictures were made with, where the room's furniture and floor come from (Poly Haven, all CC0; the list is in scripts/room/room.py), and the typefaces (all SIL Open Font License). A name with a `url` is a link. To refresh: rebuild the posters, export the same names in the same order, update the numbers and the alt text together.",
+  "_note": "What the /wrapped/ page shows. The numbers and the pictures are one real year: Radu's own report, 2026-01-05 to 2026-12-08, printed by the plugin's `standup wrapped` (plugin/skills/standup/standup_wrapped.py) with its seed pinned to the earlier 21,187-prompt build so each poster keeps the colourway and picture Radu approved, and saved with the page's own `raster` (1080 x 1920, stored at 720 x 1280 in public/wrapped/ for the wall and at full size in public/wrapped/large/ for the viewer). The gallery is the build's `?site&all`: the whole deck but the eight pictured posters its `SITE_SKIP` leaves out (four of the agents' phrases, Do this, Every day, Why? and the busiest hour), 53 posters, and the token quiz's answer as `47b`, exported on 2026-12-08 in Allo: repo names show as Repo 1, Repo 2 and no conversation title shows; his repeated prompts stay. `perRun` and `posters` are what that build deals: 17 a run, 61 with every one shown (`?all`). `reads` says what each source gives Wrapped, from the collectors in plugin/skills/standup/standup.py: prompts and replies come from the three readers that keep turns (Claude Code and Cowork, Codex, opencode). `released` says whether a production build includes /wrapped/. It has been true since 2026-12-07, at Radu's call to ship the page, listed, before the launch; false leaves the page out of production builds (`npm run dev` still shows it). Since 0.9.0 the plugin prints these posters (plugin/skills/standup/standup_wrapped.py, its template and pictures in wrapped/). Checked on 2026-12-08 against that plugin: 17 a run, 61 with `?all`, a 1080 x 1920 PNG, one HTML file on disk, no network and no model. Change `perRun`, `posters`, the PNG size and the privacy copy when the plugin's posters change. `room` feeds the scene the page ends on: the poster that hangs on the wall (its light on the room is baked by scripts/room/room.py, so run that again after changing it). The display on its desk shows this page itself, drawn there by the page. `credits` is what the posters owe: the reference posters each grid poster follows (named as in launch/variants/e-grid/README.md, from Radu's scans, which carry no source links), the skill whose layouts the film posters follow, the tool the pictures were made with, where the room's furniture and floor come from (Poly Haven, all CC0; the list is in scripts/room/room.py), and the typefaces (all SIL Open Font License). A name with a `url` is a link. To refresh: rebuild the posters, export the same names in the same order, update the numbers and the alt text together.",
   "released": true,
   "asOf": "2026-12-08",
   "from": "2026-01-05",
   "to": "2026-12-08",
-  "prompts": 21187,
-  "conversations": 1438,
+  "prompts": 21242,
+  "conversations": 1443,
   "perRun": 17,
   "posters": 61,
   "reads": [
@@ -182,7 +182,7 @@
       "kind": "type",
       "names": [
         {
-          "name": "Bricolage Grotesque"
+          "name": "Allo"
         },
         {
           "name": "JetBrains Mono"
@@ -217,7 +217,7 @@
   "gallery": [
     {
       "file": "01",
-      "alt": "Grid poster in blue ink: 21,187 prompts in 2026, a letter to a cell, above a field of 21,187 slashes, one for each prompt."
+      "alt": "Grid poster in blue ink: 21,242 prompts in 2026, a letter to a cell, above a field of 21,242 slashes, one for each prompt."
     },
     {
       "file": "02",
@@ -225,27 +225,27 @@
     },
     {
       "file": "03",
-      "alt": "The cast: a book for each agent on an apricot shelf, as tall as its prompts. Claude Code 19,422, Cowork 1,126, Antigravity 335, Grok 173, Cursor 70, Gemini CLI 40."
+      "alt": "The cast: a book for each agent on an apricot shelf, as tall as its prompts. Claude Code 19,461, Cowork 1,126, Antigravity 350, Grok 173, Cursor 70, Gemini CLI 40."
     },
     {
       "file": "04",
-      "alt": "Year recap, huge and white on red: 21,187 prompts in, 4,898 commits out, and 221 times an agent owned up, with stills of a cat, a dog, a clock, a phone and a megaphone set between its words."
+      "alt": "Year recap, huge and white on red: 21,242 prompts in, 4,907 commits out, and 223 times an agent owned up, with stills of a cat, a dog, a clock, a phone and a megaphone set between its words."
     },
     {
       "file": "05",
-      "alt": "Film poster, The Agents: a tall strip for each of the top agents, a stone head, three cats and a dog, each with its prompts. 8 agents took 21,187 prompts."
+      "alt": "Film poster, The Agents: a tall strip for each of the top agents, a stone head, three cats and a dog, each with its prompts. 8 agents took 21,242 prompts."
     },
     {
       "file": "06",
-      "alt": "March over a misty lake at dawn with a paper boat: 3,728 prompts, the busiest month."
+      "alt": "March, under a pale fern on slate blue: 3,728 prompts, the busiest month."
     },
     {
       "file": "07",
-      "alt": "A typewritten receipt: one prompt sets off 27 model calls, 7.1M tokens read and 26K written, .97 at API list price."
+      "alt": "A typewritten receipt: one prompt sets off 27 model calls, 7.0M tokens read and 26K written, $4.92 at API list price."
     },
     {
       "file": "08",
-      "alt": "THE TAB in yellow on black: approximately ,309 estimated at public API list prices, .97 per prompt,  per active day, .50 per commit, 44x a /mo plan, and ,521 on the costliest day."
+      "alt": "THE TAB in yellow on black: approximately $104,468 estimated at public API list prices, $4.92 per prompt, $399 per active day, $21.29 per commit, 44x a $200/mo plan, and $1,505 on the costliest day."
     },
     {
       "file": "09",
@@ -261,7 +261,7 @@
     },
     {
       "file": "12",
-      "alt": "COMMITS on a spec sheet in a typewriter face: the busiest day, the longest run, commits by hour, and 4,898 commits across 57 repos."
+      "alt": "COMMITS on a spec sheet in a typewriter face: the busiest day, the longest run, commits by hour, and 4,907 commits across 57 repos."
     },
     {
       "file": "13",
@@ -273,7 +273,7 @@
     },
     {
       "file": "15",
-      "alt": "Do it, under a paper boat: 52 times you typed exactly this."
+      "alt": "Do it, under an old telephone seen through a circle: 53 times you typed exactly this."
     },
     {
       "file": "16",
@@ -281,15 +281,15 @@
     },
     {
       "file": "17",
-      "alt": "Yellow grid poster. Your most repeated prompt, do it, 52 times, then commit all changes, commit all, ship it, go for it, and watch mode."
+      "alt": "Yellow grid poster. Your most repeated prompt, do it, 53 times, then commit all changes, ship it, commit all, go for it, and watch mode."
     },
     {
       "file": "18",
-      "alt": "A typed letter to your agents, please and no once for each prompt that said them, marked up in blue pen: 862 said please or thanks, 2,108 said no, fix or revert."
+      "alt": "A typed letter to your agents, please and no once for each prompt that said them, marked up in blue pen: 862 said please or thanks, 2,116 said no, fix or revert."
     },
     {
       "file": "19",
-      "alt": "Any questions? A letter to a cell, then a question mark for each of 3,453 prompts that ended in one."
+      "alt": "Any questions? A letter to a cell, then a question mark for each of 3,460 prompts that ended in one."
     },
     {
       "file": "20",
@@ -297,7 +297,7 @@
     },
     {
       "file": "21",
-      "alt": "Your week in tiles: a wall of flat-colour squares with each weekday and its prompts, the busiest hour, 90 days in a row, 3,470 after midnight, 4,898 commits and 74 repos, between targets and arrows."
+      "alt": "Your week in tiles: a wall of flat-colour squares with each weekday and its prompts, the busiest hour, 90 days in a row, 3,470 after midnight, 4,907 commits and 74 repos, between targets and arrows."
     },
     {
       "file": "22",
@@ -305,19 +305,19 @@
     },
     {
       "file": "23",
-      "alt": "NO., FIX and REVERT in blue, run over with a green highlighter, NO. ringed and REVERT struck out: 2,108 times you pushed back."
+      "alt": "NO., FIX and REVERT in blue, run over with a green highlighter, NO. ringed and REVERT struck out: 2,116 times you pushed back."
     },
     {
       "file": "24",
-      "alt": "NO. at the end of a long dark corridor: 2,108 times you said no, fix or revert."
+      "alt": "NO. over a cat at a dark window above the city lights: 2,116 times you said no, fix or revert."
     },
     {
       "file": "25",
-      "alt": "Please, over a dog asleep in the sun, seen through the outline of a dachshund: 862 times you said please or thanks."
+      "alt": "Please, over a dog on a hillside at dawn, seen through the outline of a fox: 862 times you said please or thanks."
     },
     {
       "file": "26",
-      "alt": "Oops, in orange on black: 221 admissions in 173 replies, then what your agents owned up to, in big numerals. I did not check, 73. I missed that, 28. My mistake, 21."
+      "alt": "Oops, in orange on black: 223 admissions in 175 replies, then what your agents owned up to, in big numerals. I did not check, 75. I missed that, 28. My mistake, 21."
     },
     {
       "file": "27",
@@ -325,7 +325,7 @@
     },
     {
       "file": "28",
-      "alt": "You are right, in yellow italic in a speech bubble on blue: 163 times your agents said it."
+      "alt": "You are right, in black italic in a speech bubble on orange: 165 times your agents said it."
     },
     {
       "file": "29",
@@ -337,7 +337,7 @@
     },
     {
       "file": "31",
-      "alt": "Your agents said Let me 2,713 times: a pile of yellow Let me stickers thrown every which way."
+      "alt": "Your agents said Let me 2,717 times: a pile of yellow Let me stickers thrown every which way."
     },
     {
       "file": "32",
@@ -345,23 +345,23 @@
     },
     {
       "file": "33",
-      "alt": "Film poster of a dog tilting its head. You are right: 163 times your agents told you so."
+      "alt": "Film poster: the outline of a cat, filled with a stone statue by the sea. You are right: 165 times your agents told you so."
     },
     {
       "file": "34",
-      "alt": "All tests pass, beside a megaphone with a clock in its mouth: 64 times your agents said so."
+      "alt": "All tests pass, over an alarm clock on a bedside table in striped light: 64 times your agents said so."
     },
     {
       "file": "35",
-      "alt": "My mistake, beside a tabby cat lying down: 221 times your agents admitted a mistake."
+      "alt": "My mistake, beside a tabby cat lying down: 223 times your agents admitted a mistake."
     },
     {
       "file": "36",
-      "alt": "Peak 2 PM in orange: 2,115 prompts at the peak hour, a bar for each hour of the day, and the day in eight three-hour bands."
+      "alt": "Peak 2 PM in orange: 2,131 prompts at the peak hour, a bar for each hour of the day, and the day in eight three-hour bands."
     },
     {
       "file": "37",
-      "alt": "BURN RATE in Swiss blue and orange on paper: estimated monthly API list value from January to December peaking at .5K in March, plus top models by logged cost and ,309 estimated year total."
+      "alt": "BURN RATE in Swiss blue and orange on paper: estimated monthly API list value from January to December peaking at $18.3K in March, plus top models by logged cost and $104,468 estimated year total."
     },
     {
       "file": "38",
@@ -393,7 +393,7 @@
     },
     {
       "file": "45",
-      "alt": "Up late: a cat at a window over the city at night. 3,470 prompts between midnight and six."
+      "alt": "Up late: a cat walking the rooftops at night above lit windows. 3,470 prompts between midnight and six."
     },
     {
       "file": "46",
@@ -401,15 +401,15 @@
     },
     {
       "file": "47",
-      "alt": "A quiz: how many tokens did your prompts set off? Three answers on yellow plates, 26.05B, 71.65B and 7.29B."
+      "alt": "A quiz: how many tokens did your prompts set off? Three answers on yellow plates, 26.21B, 72.08B and 7.34B."
     },
     {
       "file": "47b",
-      "alt": "The answer, after a wrong guess: 26.05B tokens, 7.1M a prompt, 97.3% of it re-reading, and a square for each thousandth. Everything the agents wrote is 4 squares."
+      "alt": "The answer, after a wrong guess: 26.21B tokens, 7.0M a prompt, 97.3% of it re-reading, and a square for each thousandth. Everything the agents wrote is 4 squares."
     },
     {
       "file": "48",
-      "alt": "What approximately ,309 at API list price puts in perspective: 44x a /mo AI plan, Heist., 42 MacBook Pros, 21,062 specialty coffees, ,521 costliest day, .23 per conversation, .50 per git commit, and 97.3% cache re-reads."
+      "alt": "What approximately $104,468 at API list price puts in perspective: 44x a $200/mo AI plan, Heist., 41 MacBook Pros, 20,894 specialty coffees, $1,505 costliest day, $72.40 per conversation, $21.29 per git commit, and 97.3% cache re-reads."
     },
     {
       "file": "49",
@@ -421,7 +421,7 @@
     },
     {
       "file": "51",
-      "alt": "One and done: a rounded block for each of 1,438 conversations, as wide as its prompts. 364 were a single prompt."
+      "alt": "One and done: a rounded block for each of 1,443 conversations, as wide as its prompts. 364 were a single prompt."
     },
     {
       "file": "52",
@@ -429,7 +429,7 @@
     },
     {
       "file": "53",
-      "alt": "The last sheet: Standup Wrapped 2026 in letter cells, the year numbers including ~K API list estimate, and the install command."
+      "alt": "The last sheet: Standup Wrapped 2026 in letter cells, the year numbers including ~$104K API list estimate, and the install command."
     }
   ]
 }

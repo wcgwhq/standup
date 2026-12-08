@@ -98,6 +98,7 @@ const stanzas = epilogue.split('\n\n').map((stanza, stanzaIndex) => {
     background: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-mono);
+    letter-spacing: 0;
     font-size: 0.75rem;
     pointer-events: none;
   }
@@ -116,7 +117,7 @@ const stanzas = epilogue.split('\n\n').map((stanza, stanzaIndex) => {
     font-family: var(--font-sans);
     font-size: calc(13.5px + 1pt);
     font-weight: 360;
-    line-height: 1.68;
+    line-height: 1.5;
     letter-spacing: 0.012em;
     pointer-events: none;
     user-select: none;
@@ -216,7 +217,7 @@ const stanzas = epilogue.split('\n\n').map((stanza, stanzaIndex) => {
       inset-inline-start: 1.15rem;
       max-width: min(46ch, calc(100vw - 2.3rem));
       font-size: calc(13px + 1pt);
-      line-height: 1.6;
+      line-height: 1.45;
     }
     .room-epilogue::before {
       width: 100vw;

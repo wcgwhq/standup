@@ -1,6 +1,6 @@
 # Display faces
 
-The faces the Wrapped posters use. Bricolage Grotesque and JetBrains Mono's latin half are the app's own files (`../../app/fonts/`, licences there). A face not in `FACES` (`../../standup_wrapped.py`) cannot reach a poster; it puts each inside the page, so the page stays one file and a saved PNG carries them.
+The faces the Wrapped posters use. Allo and JetBrains Mono's latin half are the app's own files (`../../app/fonts/`, licences there). A face not in `FACES` (`../../standup_wrapped.py`) cannot reach a poster; it puts each inside the page, so the page stays one file and a saved PNG carries them.
 
 | Family | Files | Subset |
 | --- | --- | --- |
@@ -16,4 +16,4 @@ The faces the Wrapped posters use. Bricolage Grotesque and JetBrains Mono's lati
 
 All are under the SIL Open Font License 1.1; each family's copyright line and licence text is in `licences/`. The files are the Fontsource builds (`@fontsource/<family>` and `@fontsource-variable/<family>` on npm), unchanged.
 
-The two faces that set a person's own words (Instrument Serif, Abril Fatface) also have their latin-ext half. A character a face lacks falls back to Bricolage Grotesque.
+The two faces that set a person's own words (Instrument Serif, Abril Fatface) also have their latin-ext half. A character a face lacks falls back to Allo.

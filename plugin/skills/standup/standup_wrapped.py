@@ -285,12 +285,12 @@ def pictures(folder: str) -> dict:
 
 
 # Each row: family, weight range, style, file, and the unicode-range for a latin-ext half.
-# Bricolage Grotesque and the latin JetBrains Mono are the app's own files (app/fonts/);
+# Allo and the latin JetBrains Mono are the app's own files (app/fonts/);
 # every other face is in wrapped/fonts/. All are under the SIL Open Font License.
 LATIN_EXT = ("U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,"
              "U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF")
 FACES = [
-    ("Bricolage Grotesque", "200 800;font-stretch:75% 100%", "normal", APP_FONTS, "bricolage-grotesque-latin-standard-normal"),
+    ("Allo", "300 800", "normal", APP_FONTS, "allo"),
     ("JetBrains Mono", "400", "normal", APP_FONTS, "jetbrains-mono-latin-400-normal"),
     ("JetBrains Mono", "700", "normal", APP_FONTS, "jetbrains-mono-latin-700-normal"),
     ("JetBrains Mono", "400", "normal", ASSETS, "jetbrains-mono-latin-ext-400-normal"),
