@@ -29,6 +29,8 @@
   const minuteNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
   // "All of it" asks from here; the view then starts at the first day with work.
   const ALL_SINCE = '2020-01-01';
+  // How long a period may take before the view offers the prompt as well.
+  const SLOW_MS = 12000;
 
   // ---------- State ----------
   const state = { caps: {}, input: null, report: null, scope: 'day', anchor: today(), error: '', seq: 0,
@@ -138,21 +140,27 @@
     if (state.cache.has(key)) { ++state.seq; el.classList.remove('is-busy'); state.ask = null; state.report = state.cache.get(key); state.scope = scope; state.anchor = anchor; state.error = ''; draw(); return; }
     const c = call(scope, anchor), args = [...scopeArgs(), ...c.args];
     // A host that can't call tools: the agent has to fetch it, so the view hands over the prompt.
-    if (!state.caps.serverTools) { open('period', `Show my standup report for ${phrase(scope, anchor)}${forWhom()}.`, scope, anchor); return; }
+    const prompt = `Show my standup report for ${phrase(scope, anchor)}${forWhom()}.`;
+    if (!state.caps.serverTools) { open('period', prompt, scope, anchor); return; }
     state.ask = null;
-    const seq = ++state.seq, was = [state.scope, state.anchor];
+    const seq = ++state.seq, from = { scope: state.scope, anchor: state.anchor };
     state.scope = scope; state.anchor = anchor;
     el.classList.add('is-busy');
+    // Some apps say they can call the server and then never answer, or hold the call for an
+    // approval in the chat. Past a few seconds the view offers the prompt instead; a report that
+    // still comes replaces it.
+    const handOver = (kind) => { el.classList.remove('is-busy'); state.ask = { kind, text: prompt, scope, anchor, from }; draw(); };
+    const slow = setTimeout(() => { if (seq === state.seq) handOver('slow'); }, SLOW_MS);
     try {
       const result = await request('tools/call', { name: 'standup_report', arguments: { period: c.period, args } }, 300000);
+      clearTimeout(slow);
       if (seq !== state.seq) return;
       el.classList.remove('is-busy');
       take(result, scope, anchor);
     } catch (e) {
-      if (seq !== state.seq) return;
-      el.classList.remove('is-busy');
-      [state.scope, state.anchor] = was;
-      state.error = e.message; draw();
+      clearTimeout(slow);
+      // The app refused or never answered: the agent can still fetch it.
+      if (seq === state.seq) handOver('period');
     }
   }
 
@@ -192,7 +200,8 @@
   async function answer(act) {
     const ask = state.ask;
     if (!ask) return '';
-    if (act === 'back') { state.ask = null; draw(); return ''; }
+    // Back to the period that was on show; a report still on its way for this one is dropped.
+    if (act === 'back') { ++state.seq; el.classList.remove('is-busy'); if (ask.from && ask.from.scope) { state.scope = ask.from.scope; state.anchor = ask.from.anchor; } state.ask = null; draw(); return ''; }
     if (act === 'send') {
       const r = await request('ui/message', { role: 'user', content: [{ type: 'text', text: ask.text }] }).catch(() => null);
       if (!r || r.isError) return 'refused';
@@ -266,6 +275,9 @@
     });
   }
 
+  // The app's own light or dark, where it says, over the system's: the frame then matches the page.
+  const theme = (ctx) => { const t = ctx && ctx.theme; if (t === 'light' || t === 'dark') document.documentElement.style.colorScheme = t; };
+
   // ---------- Messages from the host ----------
   window.addEventListener('message', (event) => {
     if (event.source !== window.parent) return;
@@ -286,6 +298,7 @@
     const p = m.params || {};
     if (m.method === 'ui/notifications/tool-input') state.input = p.arguments || {};
     else if (m.method === 'ui/notifications/tool-result') { ++state.seq; el.classList.remove('is-busy'); take(p); }
+    else if (m.method === 'ui/notifications/host-context-changed') theme(p);
     else if (m.method === 'ui/notifications/tool-cancelled' && !state.report) { state.error = 'The report was cancelled.'; draw(); }
   });
 
@@ -309,7 +322,7 @@
       protocolVersion: PROTOCOL,
       appInfo: { name: 'standup-report', version: '2.0.0' },
       appCapabilities: { availableDisplayModes: ['inline'] },
-    }, 60000).then((r) => { state.caps = (r && r.hostCapabilities) || {}; state.local = !!(r && r.hostInfo && r.hostInfo.name === 'standup'); notify('ui/notifications/initialized'); if (state.report || state.error) draw(); })
+    }, 60000).then((r) => { theme(r && r.hostContext); state.caps = (r && r.hostCapabilities) || {}; state.local = !!(r && r.hostInfo && r.hostInfo.name === 'standup'); notify('ui/notifications/initialized'); if (state.report || state.error) draw(); })
       .catch(() => notify('ui/notifications/initialized'));
   }
 })();
