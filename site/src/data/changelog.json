@@ -2,6 +2,25 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.8.9",
+      "date": "2026-12-08",
+      "added": [],
+      "changed": [
+        "The header is one line at every width, phones included: the logo on the left, the period picker and the setup key on the right.",
+        "The period picker is three keys, Today, Yesterday and the calendar, with a raised pill under the one on show that slides when it changes.",
+        "The calendar picks a day, a week or a month, from tabs at its top, or all of it, from its foot. Its key then carries that period's name.",
+        "The sun moved under the cards, to the left of the four card thumbnails, and opens the time of day upward. Save moved to their right.",
+        "The logo's square is smaller, about 1.2 times the height of the s in standup and centred on it, in the header and on the cards."
+      ],
+      "fixed": [
+        "Since 0.8.8 the period picker took a second line below about 820 pixels wide.",
+        "Switching the period no longer looks frozen in apps that take the call and never answer, as reported in Codex and the Claude app. The key moves at once and the cards dim while the report loads; after 12 seconds, or at once if the app refuses, the view shows the prompt to send your agent instead. A report that still comes replaces it.",
+        "Back from that prompt returns to the period that was on show.",
+        "In an app with a dark theme, the card no longer has white corners.",
+        "The cards hold their grid at every width: text that doesn’t fit loses whole lines and ends in an ellipsis, and big numbers shrink, instead of spilling past a cell."
+      ]
+    },
+    {
       "version": "0.8.8",
       "date": "2026-12-08",
       "added": [],

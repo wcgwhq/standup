@@ -823,7 +823,7 @@
         ${cell('what', 'ps-what', `<span>${unit} of ${agentMode ? 'agent work' : 'work'} in ${name}</span>`)}
         ${cell('hook', 'ps-hook', `<p>${worked} of ${n} days with work.${pk >= 0 ? ` The ${ordinal(pk + 1)} was the biggest, ${short(top)}.` : ''}</p>`)}
         ${cell('key', 'mo-key', top ? `<span class="mo-k">${short(lo)}</span>${[1, 2, 3, 4].map(sw).join('')}<span class="mo-k">${short(top)}</span>` : '')}
-        <div class="ps-cell mo-cal" style="grid-area:cal;grid-template-rows:auto repeat(${weeks}, minmax(0, 1fr))">${head}${cells.join('')}</div>
+        <div class="ps-cell mo-cal" style="grid-area:cal;grid-template-rows:auto repeat(${weeks}, minmax(var(--mc-min, 0px), 1fr))">${head}${cells.join('')}</div>
         ${stat('s1', nAsks, asks === 1 ? 'ask' : 'asks')}${stat('s2', nCommits, d.commits.length === 1 ? 'commit' : 'commits')}${stat('s3', tokens, 'tokens out')}${stat('s4', price, 'list price')}
       </div>`;
     }
@@ -891,11 +891,9 @@
     </div>`;
   }
 
-  // ---- When: a scope (day, week, month, all of it), then which one ----
-  // Each scope has the two everyone wants, this one and the last one, and a third key that picks
-  // any other from a calendar. All of it has nothing to pick. Moving between scopes keeps the date,
-  // so the week of a day, or the month of a week, is one press away.
-  const SCOPES = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['all', 'All of it']];
+  // ---- When: a day, a week, a month or all of it ----
+  // A period has a scope and the date it is anchored on. Today and yesterday are a press away;
+  // the calendar picks any other day, week or month.
   const CAL_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>`;
   const yearOf = (k) => +k.slice(0, 4);
   const dayName = (k, today) => { const x = date(k); return `${DOW[x.getDay()]} ${x.getDate()} ${MON[x.getMonth()]}${yearOf(k) !== yearOf(today) ? ` ${yearOf(k)}` : ''}`; };
@@ -917,54 +915,44 @@
     if (q) return q[0];
     return scope === 'day' ? (short ? dayName(a, o.today).replace(/^(\w{3})\w*/, '$1') : dayName(a, o.today)) : scope === 'week' ? spanName(r, o.today) : monthName(r.start);
   }
-  // One control for both: the four scopes sit in a well, and the chosen one opens out into its own
-  // choices, this one, the last one, or any from the calendar. A raised pill sits under the open
-  // scope and its choices, and slides and stretches when the scope changes. Where the row would
-  // not fit, the choices drop into a tray that hangs from the open scope.
-  const SHORT = { week: ['This', 'Last'], month: ['This', 'Last'] };
+  // The period: a segmented control of three keys, Today, Yesterday and the calendar, with a raised
+  // pill under the one on show that slides when it changes. The calendar picks any day, week or
+  // month, or all of it, and its key then carries that period's name.
   function whenHTML(scope, a, o) {
-    const r = range(scope, a, o), qs = quick(scope, o.today), picked = !qs.some(([, k]) => range(scope, k).start === r.start);
-    const f = date(o.first || r.start);
-    const choices = scope === 'all'
-      ? `<span class="seg-since">since ${f.getDate()} ${MON[f.getMonth()]} ${f.getFullYear()}</span>`
-      : qs.map(([name, k], i) => `<button type="button" class="seg-c" data-a="${k}" aria-pressed="${range(scope, k).start === r.start}" aria-label="${name}">${SHORT[scope] ? SHORT[scope][i] : name}</button>`).join('')
-        + `<button type="button" class="seg-c seg-cal" data-pick aria-haspopup="dialog" aria-expanded="false" aria-pressed="${picked}" aria-label="${picked ? esc(periodName(scope, a, o)) : `Pick a ${scope}`}">${CAL_ICON}${picked ? `<span>${esc(periodName(scope, a, o, true))}</span>` : ''}</button>`;
-    return `<div class="su-when"><div class="su-seg" role="group" aria-label="Period"><span class="seg-pill" aria-hidden="true"></span>${SCOPES.map(([k, name]) => `<button type="button" class="seg-k" data-scope="${k}" aria-pressed="${k === scope}">${name}</button>${k === scope ? `<span class="seg-opts" role="group" aria-label="Which ${name === 'All of it' ? 'period' : name.toLowerCase()}">${choices}</span>` : ''}`).join('')}</div></div>`;
+    const y = addDays(o.today, -1), r = range(scope, a, o);
+    const on = (k) => scope === 'day' && r.start === k, picked = !on(o.today) && !on(y);
+    const key = (k, name, cls) => `<button type="button" class="seg-k ${cls}" data-a="${k}" aria-pressed="${on(k)}">${name}</button>`;
+    return `<div class="su-when"><div class="su-seg" role="group" aria-label="Period"><span class="seg-pill" aria-hidden="true"></span>${key(o.today, 'Today', 'seg-t')}${key(y, 'Yesterday', 'seg-y')}<button type="button" class="seg-k seg-cal" data-pick aria-haspopup="dialog" aria-expanded="false" aria-pressed="${picked}" aria-label="${picked ? esc(periodName(scope, a, o)) : 'Pick a day, a week or a month'}" title="Pick a day, a week or a month">${CAL_ICON}${picked ? `<span>${esc(periodName(scope, a, o, true))}</span>` : ''}</button></div></div>`;
   }
-  // The pill: under the open scope and its choices when they share a row, under the scope alone
-  // when the choices have dropped into the tray. From where it was, if the scope just changed.
-  // The bar keeps the picker on one line as long as it can: first the sun drops its time, then the
-  // picker takes a line of its own (the logo and name always stay); only when even that line is too
-  // short (a phone) do the choices drop into the tray.
-  const FITS = ['', 'no-time', 'stacked'];
+  // The header is always one line. Where the picker doesn't fit whole, the quick keys that aren't
+  // on show step out, Yesterday first; then a long period name ends in an ellipsis.
+  const FITS = ['', 'no-y', 'no-quick'];
   function seg(el, reduce) {
     const track = el.querySelector('.su-seg'); if (!track) return;
-    const bar = track.closest('.su-bar');
-    const pill = track.querySelector('.seg-pill'), k = track.querySelector('.seg-k[aria-pressed="true"]'), opts = track.querySelector('.seg-opts');
+    const bar = track.closest('.su-bar'), pill = track.querySelector('.seg-pill');
     const g = window.gsap;
+    const box = (b) => (b ? { x: b.offsetLeft, y: b.offsetTop, width: b.offsetWidth, height: b.offsetHeight } : { x: 0, y: 0, width: 0, height: 0 });
     const rect = () => {
-      // Measure the picker as one line at each fit in turn; if it still wraps, the choices go to the tray.
-      track.classList.remove('is-tray');
-      const keys = track.querySelectorAll('.seg-k, .seg-opts');
-      const wraps = () => [...keys].some((x) => x.offsetTop > keys[0].offsetTop + 20);
-      for (const fit of FITS) { if (bar) bar.dataset.fit = fit; if (!wraps()) break; }
-      track.classList.toggle('is-tray', wraps());
-      const tray = track.classList.contains('is-tray');
-      const right = tray ? k.offsetLeft + k.offsetWidth : opts.offsetLeft + opts.offsetWidth;
-      return { x: k.offsetLeft, y: k.offsetTop, width: right - k.offsetLeft, height: tray ? opts.offsetTop - k.offsetTop : k.offsetHeight };
+      if (bar) for (const fit of FITS) { bar.dataset.fit = fit; if (bar.scrollWidth <= bar.clientWidth + 1) break; }
+      return box(track.querySelector('.seg-k[aria-pressed="true"]'));
+    };
+    const place = (r) => (g ? g.set(pill, r) : Object.assign(pill.style, { transform: `translate(${r.x}px,${r.y}px)`, width: r.width + 'px', height: r.height + 'px' }));
+    // A key pressed: it shows pressed and the pill goes to it at once, while its report loads.
+    el._segTo = (b) => {
+      track.querySelectorAll('.seg-k').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      const r = box(b);
+      if (g && !reduce) g.to(pill, { ...r, duration: 0.42, ease: 'power3.inOut', overwrite: true }); else place(r);
+      el._segFrom = null;
     };
     const to = rect(), from = el._segFrom;
     el._segFrom = null;
-    if (g && !reduce && from) {
-      g.fromTo(pill, from, { ...to, duration: 0.42, ease: 'power3.inOut' });
-      g.from(opts.children, { autoAlpha: 0, x: -8, duration: 0.3, ease: 'power2.out', stagger: 0.04, delay: 0.14 });
-    } else if (g) g.set(pill, to); else Object.assign(pill.style, { transform: `translate(${to.x}px,${to.y}px)`, width: to.width + 'px', height: to.height + 'px' });
-    const keep = () => { const r = rect(); g ? g.set(pill, r) : Object.assign(pill.style, { transform: `translate(${r.x}px,${r.y}px)`, width: r.width + 'px', height: r.height + 'px' }); };
-    if (window.ResizeObserver) { el._segRO && el._segRO.disconnect(); (el._segRO = new ResizeObserver(keep)).observe(bar || track); }
+    if (g && !reduce && from && from.width) g.fromTo(pill, from, { ...to, duration: 0.42, ease: 'power3.inOut' });
+    else place(to);
+    if (window.ResizeObserver) { el._segRO && el._segRO.disconnect(); (el._segRO = new ResizeObserver(() => place(rect()))).observe(bar || track); }
     // Remember where the pill is, so the next render can slide it from here.
-    track.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('pointerdown', () => {
+    track.addEventListener('pointerdown', () => {
       el._segFrom = g ? { x: g.getProperty(pill, 'x'), y: g.getProperty(pill, 'y'), width: pill.offsetWidth, height: pill.offsetHeight } : null;
-    }));
+    }, true);
   }
 
   // The calendar under "Pick a ...": a month of days for a day or a week, a year of months for a
@@ -976,9 +964,9 @@
     const top = o.daysTop || 1;
     return Math.min(3, 1 + Math.floor((2.999 * Math.log1p(v / keys.length)) / Math.log1p(top)));
   }
-  function calHTML(scope, a, view, o) {
+  function calHTML(scope, a, view, o, mark = true) {
     const ok = (k) => k <= o.today && (!o.first || k >= (scope === 'day' ? o.first : scope === 'week' ? monday(o.first) : monthStart(o.first)));
-    const cur = range(scope, a, o).start;
+    const cur = mark ? range(scope, a, o).start : null;
     if (scope === 'month') {
       const y = yearOf(view);
       const cells = MON.map((m, i) => {
@@ -1007,7 +995,10 @@
     const key = el.querySelector('[data-pick]');
     if (!key) return;
     const g = window.gsap;
-    let pop = null, view = range(scope, a, o).start;
+    // The tab the calendar shows: the period's own scope, a day's for all of it.
+    let pop = null, view = range(scope, a, o).start, sc = scope === 'all' ? 'day' : scope;
+    const f0 = date(o.first || view);
+    const SCS = [['day', 'Day'], ['week', 'Week'], ['month', 'Month']];
     const close = (back) => {
       if (!pop) return;
       const p = pop; pop = null; key.setAttribute('aria-expanded', 'false');
@@ -1017,17 +1008,15 @@
     };
     const outside = (e) => { if (pop && !pop.contains(e.target) && !key.contains(e.target)) close(false); };
     const fill = (focusKey) => {
-      pop.innerHTML = calHTML(scope, a, view, o);
+      pop.innerHTML = `<div class="su-picker cal-tabs" role="group" aria-label="Pick by">${SCS.map(([k, n]) => `<button type="button" data-sc="${k}" aria-pressed="${k === sc}">${n}</button>`).join('')}</div>${calHTML(sc, a, view, o, sc === scope)}<button type="button" class="cal-all" data-all aria-pressed="${scope === 'all'}"><b>All of it</b><span>since ${f0.getDate()} ${MON[f0.getMonth()]} ${f0.getFullYear()}</span></button>`;
       const t = (focusKey && pop.querySelector(`[data-k="${focusKey}"]:not([disabled])`)) || pop.querySelector('[aria-pressed="true"]:not([disabled])') || pop.querySelector('[data-k]:not([disabled])');
       t && t.focus({ preventScroll: true });
     };
     const open = () => {
       pop = document.createElement('div');
-      pop.className = 'su-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', key.textContent.trim());
+      pop.className = 'su-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', key.getAttribute('aria-label'));
       const when = el.querySelector('.su-when');
       when.appendChild(pop);
-      const kr = key.getBoundingClientRect(), wr = when.getBoundingClientRect();
-      pop.style.left = Math.max(0, Math.min(kr.left - wr.left - 8, wr.width - pop.offsetWidth)) + 'px';
       key.setAttribute('aria-expanded', 'true');
       fill();
       if (g && !reduce) g.fromTo(pop, { autoAlpha: 0, y: -6, scale: 0.98 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.2, ease: 'power3.out' });
@@ -1035,19 +1024,21 @@
       // Tabbing out of the calendar closes it.
       pop.addEventListener('focusout', (e) => { if (e.relatedTarget && !pop?.contains(e.relatedTarget) && e.relatedTarget !== key) close(false); });
       pop.addEventListener('click', (e) => {
-        const nav = e.target.closest('[data-nav]'), pickd = e.target.closest('[data-k]');
-        if (nav) { const n = +nav.dataset.nav; view = scope === 'month' ? addMonths(view, n) : addMonths(view, n); fill(); pop.querySelector(`[data-nav="${n}"]:not([disabled])`)?.focus(); }
-        else if (pickd && !pickd.disabled) { close(false); o.onPick && o.onPick(scope, pickd.dataset.k); }
+        const nav = e.target.closest('[data-nav]'), pickd = e.target.closest('[data-k]'), tab = e.target.closest('[data-sc]');
+        if (tab) { sc = tab.dataset.sc; fill(); pop.querySelector(`[data-sc="${sc}"]`).focus(); }
+        else if (e.target.closest('[data-all]')) { close(false); o.onPick && o.onPick('all', a); }
+        else if (nav) { const n = +nav.dataset.nav; view = addMonths(view, n); fill(); pop.querySelector(`[data-nav="${n}"]:not([disabled])`)?.focus(); }
+        else if (pickd && !pickd.disabled) { close(false); o.onPick && o.onPick(sc, pickd.dataset.k); }
       });
       // Arrow keys walk the calendar: a day at a time, a week up or down, a month at a time in the year.
       pop.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') { e.preventDefault(); close(true); return; }
         const at = document.activeElement?.dataset?.k;
-        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: scope === 'month' ? -3 : -7, ArrowDown: scope === 'month' ? 3 : 7 }[e.key];
+        const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: sc === 'month' ? -3 : -7, ArrowDown: sc === 'month' ? 3 : 7 }[e.key];
         if (!at || !step) return;
         e.preventDefault();
-        const next = scope === 'month' ? addMonths(at, step) : scope === 'week' ? addDays(at, step > 0 ? 7 : -7) : addDays(at, step);
-        if (next.slice(0, scope === 'month' ? 4 : 7) !== view.slice(0, scope === 'month' ? 4 : 7)) view = next;
+        const next = sc === 'month' ? addMonths(at, step) : sc === 'week' ? addDays(at, step > 0 ? 7 : -7) : addDays(at, step);
+        if (next.slice(0, sc === 'month' ? 4 : 7) !== view.slice(0, sc === 'month' ? 4 : 7)) view = next;
         fill(next);
       });
     };
@@ -1068,6 +1059,7 @@
   // it, and keeps saying what happened: in the message box, sent, copied, or what to try instead.
   const TICK = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const ASK_SAY = {
+    slow: 'This app hasn’t sent the report yet, and it may still come. Or send your agent this prompt: the report opens as new cards in the chat.',
     period: 'These cards can’t load another period in this app. Your agent can: send it this prompt and the report opens as new cards in the chat.',
     write: 'Your agent writes the update. Send it this prompt and the update shows in the new cards in the chat.',
     check: 'Your agent runs the check. Send it this prompt and it answers in the chat.',
@@ -1092,7 +1084,7 @@
   function askHTML(ask, o) {
     const name = ask.scope ? periodName(ask.scope, ask.anchor, o) : '';
     const lower = name.charAt(0).toLowerCase() + name.slice(1);
-    const title = ask.kind === 'period' ? `Ask your agent for ${/^(Today|Yesterday|This|Last|All)\b/.test(name) ? lower : name}.`
+    const title = ask.kind === 'period' || ask.kind === 'slow' ? `Ask your agent for ${/^(Today|Yesterday|This|Last|All)\b/.test(name) ? lower : name}.`
       : { write: 'Ask your agent to write the update.', setup: 'Ask your agent to save your setup.', forget: 'Ask your agent to forget it.' }[ask.kind] || 'Ask your agent to run the check.';
     const from = ask.from && ask.from.scope ? periodName(ask.from.scope, ask.from.anchor, o) : 'the report';
     return `<header class="slip-head ps-head"><span class="ps-lock">${LOGO}<b>standup</b></span><span>${esc(name || 'Your agent')}</span></header>
@@ -1373,14 +1365,65 @@
     </div>`;
   }
 
-  // A big number shrinks to fit its cell rather than being cut short.
+  // A card never breaks its grid. Text that runs past its cell's foot loses whole lines from its end,
+  // which ends in an ellipsis, the last text in the cell first. While the card or a cell still
+  // overflows, the longest text on the card gives a line, handing its row's room to the rest; then
+  // the lines that turn out to fit come back. A big number shrinks to its cell's width; a headline
+  // that shares its cell with words gives some size before the words do, and any other number
+  // shrinks to its cell's height only when the text has nothing left to give.
+  const SHRINK = '.ps-stat b, .al-s b, .wk-num .su-num, .al-what b', HEAD = '.wk-num .su-num, .al-what b';
+  const CLAMP = '.ps-what > span, .ps-hook p, .wk-num > span, .wk-hook p, .ps-stat > span, .al-s > span, .al-what > span, .al-strip > span, .ps-ask .ps-title, .ps-blank .ps-title, .ps-msg .ps-line';
   function fit(root) {
-    root.querySelectorAll('.ps-stat b, .al-s b, .wk-num .su-num').forEach((b) => {
-      b.style.fontSize = '';
+    const over = (x) => x.scrollHeight > x.clientHeight + 1;
+    // A cell spills when what is in it passes its padding at the foot.
+    const spill = (cell) => {
+      const cs = getComputedStyle(cell), foot = cell.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth) + 0.5;
+      return [...cell.children].some((c) => c.getBoundingClientRect().bottom > foot);
+    };
+    const lineH = (t) => { const cs = getComputedStyle(t); return parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.2; };
+    const lines = (t) => Math.round(t.getBoundingClientRect().height / lineH(t));
+    // Rigid down its cell, so what doesn't fit shows as a spill instead of being sliced by a squeeze.
+    const rigid = (x) => { x.style.flexShrink = getComputedStyle(x.parentElement).flexDirection.startsWith('column') ? '0' : ''; };
+    const clamp = (t, n) => Object.assign(t.style, n
+      ? { display: '-webkit-box', webkitBoxOrient: 'vertical', overflow: 'hidden', webkitLineClamp: String(n) }
+      : { display: '', webkitBoxOrient: '', overflow: '', webkitLineClamp: '' });
+    const shrink = (b, until, floor) => {
       let size = parseFloat(getComputedStyle(b).fontSize);
-      const min = size * 0.45;
-      while (b.scrollWidth > b.clientWidth + 1 && size > min) { size *= 0.92; b.style.fontSize = `${size.toFixed(1)}px`; }
+      const min = parseFloat(b.dataset.size) * floor;
+      while (until() && size > min) { size *= 0.92; b.style.fontSize = `${size.toFixed(1)}px`; }
+    };
+    root.classList.add('is-fitting');
+    root.querySelectorAll('.ps').forEach((ps) => {
+      const texts = [...ps.querySelectorAll(CLAMP)], nums = [...ps.querySelectorAll(SHRINK)];
+      // The big letters and numbers are drawn to their cell's size, so they never spill.
+      const cells = [...ps.querySelectorAll('.ps-cell:not(.ps-big, .al-l, .al-d)')];
+      const bad = () => over(ps) || cells.some(spill);
+      texts.forEach((t) => { clamp(t, 0); rigid(t); });
+      nums.forEach((b) => {
+        b.style.fontSize = ''; rigid(b);
+        b.dataset.size = parseFloat(getComputedStyle(b).fontSize);
+        shrink(b, () => b.scrollWidth > b.clientWidth + 1, 0.45);
+      });
+      ps.querySelectorAll(HEAD).forEach((b) => { const cell = b.closest('.ps-cell'); shrink(b, () => spill(cell), 0.6); });
+      const cut = new Map(), give = (t) => { const n = lines(t); if (n < 2) return false; if (!cut.has(t)) cut.set(t, n); clamp(t, n - 1); return true; };
+      cells.forEach((cell) => texts.filter((t) => cell.contains(t)).reverse().forEach((t) => { while (spill(cell) && give(t)); }));
+      for (let i = 0; i < 60 && bad(); i++) {
+        const t = texts.filter((x) => lines(x) > 1).sort((x, y) => lines(y) - lines(x))[0];
+        if (!t || !give(t)) break;
+      }
+      for (let back = true, i = 0; back && i < 60; i++) {
+        back = false;
+        [...cut].reverse().forEach(([t, full]) => {
+          const n = +t.style.webkitLineClamp, whole = n + 1 >= full;
+          clamp(t, whole ? 0 : n + 1);
+          if (bad()) clamp(t, n);
+          else if (whole) cut.delete(t);
+          else back = true;
+        });
+      }
+      nums.forEach((b) => { const cell = b.closest('.ps-cell'); shrink(b, () => spill(cell), 0.45); });
     });
+    root.classList.remove('is-fitting');
   }
 
   // Every render starts clean: what the last one left running (observers, tweens, listeners on the
@@ -1435,11 +1478,9 @@
     el.innerHTML = `<div class="su-sky" aria-hidden="true"><div class="su-glow"></div><div class="su-rays"></div><div class="su-stars">${STARS}</div></div>${DEFS_SKY}<div class="su-in">
       <div class="su-bar${setup ? ' is-setup' : ''}">
         <span class="su-name">${LOGO}<bdi>standup</bdi></span>
-        <div class="su-skyk"><button class="su-skybtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Time of day, for the colours"><svg viewBox="0 0 48 48" aria-hidden="true">${SUN}${MOON}</svg><span class="sk-time"></span></button>
-          <div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div>${opts.onSave && !blank ? `<button class="su-skybtn su-save" type="button" data-act="save" aria-label="Save this card as a picture" title="Save this card as a picture">${SAVE_ICON}<span class="sv-say" aria-live="polite"></span></button>` : ''}${opts.onSetup && !blank ? `<button class="su-skybtn su-mine" type="button" data-act="mine" aria-label="Make it yours" title="Make it yours">${SLIDERS_ICON}</button>` : ''}</div>
-        ${whenHTML(scope, anchor, o)}
+        ${whenHTML(scope, anchor, o)}${opts.onSetup && !blank ? `<button class="su-skybtn su-mine" type="button" data-act="mine" aria-label="Make it yours" title="Make it yours">${SLIDERS_ICON}</button>` : ''}
       </div>
-      ${blank ? `<div class="su-stage"><div class="su-pile is-blank"><article class="slip slip-poster slip-blank" style="--sheet:${sheet(d, st.minute)[0]};--pk:${sheet(d, st.minute)[1]}" aria-label="${esc(ask ? 'Ask your agent' : setup ? 'Make it yours' : periodName(scope, anchor, o))}">${ask ? askHTML(ask, o) : setup ? setupHTML(setup, texts, o) : `${lockup}${blankHTML(d, o, scope, anchor)}`}</article></div></div>` : `<div class="su-stage">
+      ${blank ? `<div class="su-stage"><div class="su-pile is-blank"><article class="slip slip-poster slip-blank" style="--sheet:${sheet(d, st.minute)[0]};--pk:${sheet(d, st.minute)[1]}" aria-label="${esc(ask ? 'Ask your agent' : setup ? 'Make it yours' : periodName(scope, anchor, o))}">${ask ? askHTML(ask, o) : setup ? setupHTML(setup, texts, o) : `${lockup}${blankHTML(d, o, scope, anchor)}`}</article></div></div><div class="su-foot${setup ? ' is-setup' : ''}"><div class="su-skyk"><button class="su-skybtn su-sun" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Time of day, for the colours"><svg viewBox="0 0 48 48" aria-hidden="true">${SUN}${MOON}</svg><span class="sk-time"></span></button><div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div></div></div>` : `<div class="su-stage">
       <button class="su-key su-arrow" data-dir="-1" type="button" aria-label="Previous card">${CHEVRON(-1)}</button>
       <button class="su-key su-arrow" data-dir="1" type="button" aria-label="Next card">${CHEVRON(1)}</button>
       <div class="su-pile" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Report cards. Swipe, or use the arrow keys.">
@@ -1451,7 +1492,7 @@
         <article class="slip slip-receipt" aria-roledescription="slide" aria-label="Receipt"><div class="rc">${receipt(d, rep, opts.unitName)}</div><p class="rc-more" aria-hidden="true">${PULL_ICON}<span></span></p></article>
       </div>
       </div>
-      <nav class="su-mini" aria-label="Cards">${minis(d, v, sheet(d, st.minute))}</nav>`}
+      <div class="su-foot"><div class="su-skyk"><button class="su-skybtn su-sun" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Time of day, for the colours"><svg viewBox="0 0 48 48" aria-hidden="true">${SUN}${MOON}</svg><span class="sk-time"></span></button><div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div></div><nav class="su-mini" aria-label="Cards">${minis(d, v, sheet(d, st.minute))}</nav>${opts.onSave ? `<button class="su-skybtn su-save" type="button" data-act="save" aria-label="Save this card as a picture" title="Save this card as a picture">${SAVE_ICON}<span class="sv-say" aria-live="polite"></span></button>` : ''}</div>`}
     </div>
     <div class="su-tip" role="tooltip"></div>`;
 
@@ -1472,22 +1513,28 @@
     const still = opts.still || !window.gsap || matchMedia('(prefers-reduced-motion: reduce)').matches;
     // The nav: a scope keeps the date; a quick key or the calendar moves it.
     // While another period loads, the one on show can be picked again to go back to it.
-    el.querySelectorAll('[data-scope]').forEach((b) => b.addEventListener('click', () => {
-      if (b.dataset.scope === scope && !el.classList.contains('is-busy')) return;
-      el.querySelectorAll('[data-scope]').forEach((x) => x.setAttribute('aria-pressed', x === b));
-      opts.onPick && opts.onPick(b.dataset.scope, anchor);
+    el.querySelectorAll('.su-seg [data-a]').forEach((b) => b.addEventListener('click', () => {
+      if (b.getAttribute('aria-pressed') === 'true' && !el.classList.contains('is-busy')) return;
+      el._segTo && el._segTo(b);
+      opts.onPick && opts.onPick('day', b.dataset.a);
     }));
-    el.querySelectorAll('.seg-opts [data-a]').forEach((b) => b.addEventListener('click', () => opts.onPick && opts.onPick(scope, b.dataset.a)));
     seg(el, still);
     picker(el, scope, anchor, o, still);
     const recolour = (m) => {
       const [a, b] = sheet(d, m);
       el.querySelectorAll('.slip-poster, .mm-poster').forEach((x) => { x.style.setProperty('--sheet', a); x.style.setProperty('--pk', b); });
     };
+    // Fitted now and again when the cards change width.
+    fit(el);
+    if (document.fonts) document.fonts.ready.then(() => fit(el));
+    let fitW = pile.clientWidth;
+    const refit = new ResizeObserver(() => { if (pile.clientWidth !== fitW) { fitW = pile.clientWidth; fit(el); } });
+    refit.observe(pile);
+    el._bin.push(() => refit.disconnect());
     // Back from the questions: the controls they hid come in.
     if (st.navIn && !setup) {
       st.navIn = false;
-      if (!still) window.gsap.from(el.querySelectorAll('.su-skyk > button, .su-when'), { autoAlpha: 0, y: -8, duration: 0.5, ease: 'power3.out', stagger: 0.06, delay: 0.1 });
+      if (!still) window.gsap.from(el.querySelectorAll('.su-bar > :not(.su-name), .su-foot > *'), { autoAlpha: 0, y: -8, duration: 0.5, ease: 'power3.out', stagger: 0.06, delay: 0.1 });
     }
     if (blank) {
       el.querySelectorAll('.ps-blank [data-act]').forEach((b) => b.addEventListener('click', () => {
@@ -1515,8 +1562,6 @@
       if (title) title.textContent = 'Every week';
     }
 
-    fit(el);
-    if (document.fonts) document.fonts.ready.then(() => fit(el));
     const motion = deck(el, pile, slips, st, opts);
     // Moving the hour repaints the poster too: its colours are the time of day's.
     horizon(el, st, recolour);
@@ -1837,7 +1882,7 @@
     const dial = el.querySelector('.su-dial'), field = dial.querySelector('.sd-field');
     const time = dial.querySelector('.sd-time'), past = dial.querySelector('.sd-past'), tagEl = dial.querySelector('.sd-tag');
     const now = dial.querySelector('.sd-now'), range = dial.querySelector('.sd-range');
-    const btn = el.querySelector('.su-skybtn'), pop = el.querySelector('.su-skypop'), btnTime = btn.querySelector('.sk-time');
+    const btn = el.querySelector('.su-sun'), pop = el.querySelector('.su-skypop'), btnTime = btn.querySelector('.sk-time');
     let shown = '';
     const place = (m) => {
       st.minute = m;
@@ -1913,7 +1958,7 @@
     now.addEventListener('click', () => to(st.real, 1, 'power3.inOut'));
     const ro = new ResizeObserver(() => place(st.minute));
     ro.observe(el);
-    // The sun in the header opens the dial; a click outside, Esc or the sun again closes it.
+    // The sun under the cards opens the dial; a click outside, Esc or the sun again closes it.
     const outside = (e) => { if (!pop.contains(e.target) && !btn.contains(e.target)) close(); };
     const close = () => {
       if (pop.hidden) return;
@@ -1925,12 +1970,12 @@
     btn.addEventListener('click', () => {
       if (!pop.hidden) return close();
       pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
-      // Open just under the sun, kept inside the bar.
-      const bar = btn.closest('.su-bar').getBoundingClientRect(), br = btn.getBoundingClientRect();
-      pop.style.top = `${(br.bottom - bar.top + 8).toFixed(0)}px`;
-      pop.style.left = `${Math.max(0, Math.min(br.left - bar.left - 8, bar.width - pop.offsetWidth)).toFixed(0)}px`;
+      // Open just above the sun, kept inside the row.
+      const row = btn.closest('.su-foot').getBoundingClientRect(), br = btn.getBoundingClientRect();
+      pop.style.bottom = `${(row.bottom - br.top + 8).toFixed(0)}px`;
+      pop.style.left = `${Math.max(0, Math.min(br.left - row.left - 8, row.width - pop.offsetWidth)).toFixed(0)}px`;
       place(st.minute);
-      if (g && !matchMedia('(prefers-reduced-motion: reduce)').matches) g.fromTo(pop, { autoAlpha: 0, y: -6, scale: 0.98 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.2, ease: 'power3.out' });
+      if (g && !matchMedia('(prefers-reduced-motion: reduce)').matches) g.fromTo(pop, { autoAlpha: 0, y: 6, scale: 0.98 }, { autoAlpha: 1, y: 0, scale: 1, duration: 0.2, ease: 'power3.out' });
       document.addEventListener('pointerdown', outside, true);
       document.addEventListener('keydown', esc);
       range.focus({ preventScroll: true });
