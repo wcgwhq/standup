@@ -2,6 +2,17 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.9.2",
+      "date": "2026-12-08",
+      "added": [
+        "Three cost posters in every Wrapped run: what the year would have cost at API prices, the month it cost most, and what that sum buys."
+      ],
+      "changed": [],
+      "fixed": [
+        "Wrapped counts the whole year. Claude Code deletes transcripts after 30 days, so prompts now also come from its `history.jsonl`, and full sessions are read from Antigravity, Grok, Gemini CLI, Cursor and T3 Code, each prompt counted once."
+      ]
+    },
+    {
       "version": "0.9.1",
       "date": "2026-12-08",
       "added": [],
