@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { copy, localePath, localeStaticPaths } from '@/i18n';
+import { copy, localePath, localeStaticPaths, whenCopy } from '@/i18n';
 import { organizationId } from '@/lib/seo';
 import CodeBlock from '@/components/CodeBlock.astro';
 import AgentIcon from '@/components/AgentIcon.astro';
@@ -45,18 +45,7 @@ const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day, d) => {
 const ledes = {
   days,
   text: Object.fromEntries([...new Set(days.flat())].map((key) => [key, lines[key]])),
-  when: {
-    words: ui.ledeWhen,
-    weather: ui.ledeWhenWeather,
-    // One word for each sky the dial draws: "on a rainy Sunday".
-    sky: Object.fromEntries(
-      Object.keys(lines)
-        .filter((key) => key.startsWith('ledeSky'))
-        .map((key) => [key.slice(7).toLowerCase(), lines[key]]),
-    ),
-    nowhere: ui.ledeHere,
-    ask: ui.ledePlace,
-  },
+  when: whenCopy(ui),
 };
 // Without JavaScript the page shows the 6pm one.
 const [ledeBefore, ledeAfter] = lines.lede18.split('{time}');
@@ -120,26 +109,6 @@ const installs = install.agents.map((agent) => ({
           : ui.installOther,
 }));
 
-// The week this page was built, as bars. A day that has not happened has no bar.
-const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
-const busiest = Math.max(...report.week_days.map((day) => day.commits ?? 0));
-const week = report.week_days.map((day) => ({
-  label: weekday.format(new Date(day.date)),
-  commits: day.commits,
-  height: day.commits ? Math.max(4, Math.round((day.commits / busiest) * 100)) : 0,
-}));
-
-// Where a day's tokens went, as shares of one bar.
-const split = report.token_split;
-const allTokens = split.output + split.fresh + split.cache;
-const share = (count: number) => (count / allTokens) * 100;
-const parts = [
-  { key: 'cache', label: ui.receiptCache, share: share(split.cache) },
-  { key: 'fresh', label: ui.receiptFresh, share: share(split.fresh) },
-  { key: 'output', label: ui.receiptOutput, share: share(split.output) },
-];
-const percent = (value: number) => (value >= 10 ? Math.round(value) : value.toFixed(1)) + '%';
-
 // The receipt's header: what kind of slip it is, then the dates from the update's own title.
 const receiptKind: Record<string, string> = {
   day: ui.receiptDay,
@@ -200,10 +169,18 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
 ---
 
 <BaseLayout locale={locale} title={ui.homeTitle} description={ui.description} graph={[software]}>
-  <main id="main" class="mx-auto w-full max-w-xl flex-1 px-6 py-16 sm:py-24">
-    <header class="motion-rise space-y-5">
-      <div class="pb-6">
-        <BrandBar facts={ui.brandFacts} />
+  <main id="main" class="mx-auto w-full max-w-xl flex-1 px-6 pt-8 pb-16 sm:pt-10 sm:pb-24">
+    <header class="motion-rise space-y-4">
+      <BrandBar facts={ui.brandFacts} />
+      <div class="pt-1 pb-1">
+        <WrappedBanner
+          href={localePath(locale, '/wrapped/')}
+          title={ui.wrappedBannerTitle}
+          go={ui.wrappedBannerGo}
+          left={ui.wrappedBannerLeft}
+          leftOne={ui.wrappedBannerLeftOne}
+          leftNone={ui.wrappedBannerLeftNone}
+        />
       </div>
       <h1 class="text-2xl text-balance sm:text-3xl">
         {/* From 768px the first sentence stays on one line, even where it runs past the column. */}
@@ -220,7 +197,7 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
       </p>
     </header>
 
-    <section class="install motion-rise mt-10" style="animation-delay: 80ms" aria-labelledby="install-label">
+    <section class="install motion-rise mt-7" style="animation-delay: 80ms" aria-labelledby="install-label">
       <h2 id="install-label" class="text-sm font-medium">
         {ui.installLabel}
       </h2>
@@ -542,17 +519,6 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
       </figure>
     </section>
 
-    <section class="mt-20" aria-label={ui.wrappedName}>
-      <WrappedBanner
-        href={localePath(locale, '/wrapped/')}
-        title={ui.wrappedBannerTitle}
-        go={ui.wrappedBannerGo}
-        left={ui.wrappedBannerLeft}
-        leftOne={ui.wrappedBannerLeftOne}
-        leftNone={ui.wrappedBannerLeftNone}
-      />
-    </section>
-
     <section class="motion-enter mt-24">
       <h2 class="text-2xl text-balance sm:text-3xl">{ui.askTitle}</h2>
       <p class="mt-4 max-w-prose text-pretty text-[var(--color-muted)]">{ui.askBody}</p>
@@ -581,68 +547,6 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
         </Fragment>
       ))}
       <p class="mt-6 max-w-prose text-sm text-pretty text-[var(--color-muted)]">{ui.sourcesNote}</p>
-    </section>
-
-    <section class="motion-enter mt-20" aria-labelledby="prompts-title">
-      <h2 id="prompts-title" class="text-lg text-balance">
-        {ui.promptsTitle}
-      </h2>
-      <p class="mt-4 max-w-prose text-pretty text-[var(--color-muted)]">{ui.promptsBody}</p>
-    </section>
-
-    <section class="motion-enter mt-24" aria-labelledby="week-title">
-      <h2 id="week-title" class="text-lg text-balance">
-        {ui.weekTitle}
-      </h2>
-      {/* A pile of paper per day: the taller the pile, the more commits. */}
-      <ol
-        class="week mt-8 grid grid-cols-7 gap-3 font-mono text-xs tabular-nums"
-        aria-label={ui.weekCommits}
-        data-reveal
-      >
-        {week.map((day, index) => (
-          <li
-            class="flex flex-col items-center gap-1.5"
-            style={`--i: ${index}`}
-            data-md-text={`${day.label}: ${day.commits ?? '·'}`}
-          >
-            <span class="flex h-28 w-full items-end">
-              {day.height > 0 ? (
-                <span class="pile" style={`height: ${day.height}%`} />
-              ) : (
-                <span class="tray" />
-              )}
-            </span>
-            <span>{day.commits ?? '·'}</span>
-            <span class="text-[var(--color-muted)]">{day.label}</span>
-          </li>
-        ))}
-      </ol>
-      <p class="mt-5 max-w-prose text-pretty text-[var(--color-muted)]">{ui.weekBody}</p>
-    </section>
-
-    <section class="motion-enter mt-20" aria-labelledby="cost-title">
-      <h2 id="cost-title" class="text-lg text-balance">
-        {ui.numbersTitle}
-      </h2>
-      <figure class="mt-5">
-        <figcaption class="text-sm text-[var(--color-muted)]">{ui.splitLabel}</figcaption>
-        {/* One moulded slab, cut where the tokens went. */}
-        <div class="slab mt-5 flex h-7" aria-hidden="true" data-reveal>
-          {parts.map((part) => (
-            <span data-part={part.key} style={`flex: ${part.share} 0 4px`} />
-          ))}
-        </div>
-        <ul class="mt-4 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs tabular-nums">
-          {parts.map((part) => (
-            <li class="flex items-center gap-1.5">
-              <span class="slab-key" data-part={part.key} aria-hidden="true" />
-              {percent(part.share)} {part.label}
-            </li>
-          ))}
-        </ul>
-      </figure>
-      <p class="mt-4 max-w-prose text-pretty text-[var(--color-muted)]">{ui.numbersBody}</p>
     </section>
 
     <section class="motion-enter mt-24" aria-labelledby="close-title">
@@ -1077,16 +981,16 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
      receipt's colour. It keeps its own paper and ink at every hour the sun dial paints, a little
      dimmer at night, like a receipt under a lamp. The shadow follows the torn edges. */
   .receipt-strip {
-    max-width: 24rem;
+    max-width: 20rem;
     margin-inline: auto;
     filter: drop-shadow(0 0 0.5px rgb(0 0 0 / 0.3)) drop-shadow(0 6px 10px rgb(0 0 0 / 0.08));
   }
   .receipt-paper {
     --solid: linear-gradient(#000, #000);
-    padding: 1.75rem 1rem 1.75rem;
+    padding: 1.35rem 0.95rem 1.35rem;
     color: var(--color-receipt-ink);
-    font-size: 0.75rem;
-    line-height: 1.55;
+    font-size: 0.6875rem;
+    line-height: 1.48;
     /* Thermal print: the ink is never quite black and bleeds a hair into the paper. */
     text-shadow: 0 0 0.4px color-mix(in srgb, var(--color-receipt-ink) 55%, transparent);
     background: var(--color-receipt) url('/receipt-paper.webp') center / cover;
@@ -1097,8 +1001,83 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
   }
   @media (min-width: 400px) {
     .receipt-paper {
-      padding-inline: 1.5rem;
-      font-size: 0.8125rem;
+      padding-inline: 1.15rem;
+      font-size: 0.72rem;
+    }
+  }
+  /* On wide screens keep the update prose centred in the reading column and float the compact
+     receipt into the right margin beside it so it never interrupts the flow. */
+  @media (min-width: 72rem) {
+    .examples [data-period] {
+      position: relative;
+      min-height: 41rem;
+    }
+    .receipt {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: calc(100% + clamp(1.25rem, 2.5vw, 2.5rem));
+      width: min(15.25rem, calc((100vw - 36rem) / 2 - 2.5rem));
+      margin-top: 0;
+    }
+    .receipt-strip {
+      max-width: none;
+      margin-top: 0.45rem;
+      transform: rotate(1deg);
+      transform-origin: 50% 12%;
+      transition: transform 240ms ease-out;
+    }
+    .receipt-strip:hover {
+      transform: rotate(0deg) translateY(-2px);
+    }
+    .receipt-paper {
+      padding: 1.05rem 0.85rem 1.05rem;
+      font-size: 0.61rem;
+      line-height: 1.38;
+    }
+    .rc-top {
+      padding-block: 0.2rem;
+    }
+    .rc-brand {
+      margin-block: 0.3rem 0.5rem;
+      font-size: 0.78rem;
+    }
+    .rc-head {
+      margin: 0.58rem 0 0.14rem;
+    }
+    .rc-total {
+      margin-top: 0.72rem;
+      padding-bottom: 0.25rem;
+    }
+    .rc-total span {
+      font-size: 0.75rem;
+    }
+    .rc-total b {
+      font-size: 1.2rem;
+    }
+    .rc-code {
+      margin-top: 0.75rem;
+    }
+    .rc-code svg {
+      height: 1.85rem;
+    }
+    .rc-clock,
+    .rc-code figcaption,
+    .rc-notes {
+      font-size: 0.56rem;
+      line-height: 1.4;
+    }
+    .rc-notes {
+      margin-top: 0.65rem;
+    }
+    .rc-bye {
+      margin-top: 0.7rem;
+      font-size: 0.58rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .receipt-strip {
+      transform: none;
+      transition: none;
     }
   }
   :global([data-sky='night']) .receipt-paper {
@@ -1270,130 +1249,6 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
       animation: none;
     }
   }
-  /* A pile of paper: sheet edges on the front, a top face and a side face. */
-  .pile {
-    position: relative;
-    width: calc(100% - 8px);
-    border-inline: 1px solid var(--color-rule);
-    background: repeating-linear-gradient(var(--color-paper) 0 2px, var(--color-rule) 2px 3px);
-    filter: drop-shadow(0 6px 4px rgb(0 0 0 / 0.22));
-  }
-  .pile::before {
-    content: '';
-    position: absolute;
-    inset: auto -1px 100%;
-    height: 8px;
-    border: 1px solid var(--color-rule);
-    background: var(--color-paper);
-    transform: skewX(-45deg);
-    transform-origin: bottom left;
-  }
-  .pile::after {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 100%;
-    width: 8px;
-    background: repeating-linear-gradient(
-      color-mix(in srgb, var(--color-paper), var(--color-ink) 14%) 0 2px,
-      color-mix(in srgb, var(--color-rule), var(--color-ink) 22%) 2px 3px
-    );
-    transform: skewY(-45deg);
-    transform-origin: top left;
-  }
-  /* When the week scrolls into view the piles stack up sheet by sheet, Monday first. */
-  .will-reveal .pile {
-    clip-path: inset(100% -12px 0 -12px);
-  }
-  .is-in .pile {
-    animation: stack 0.9s steps(14, end) both;
-    animation-delay: calc(var(--i, 0) * 0.18s);
-  }
-  @keyframes stack {
-    from {
-      clip-path: inset(100% -12px 0 -12px);
-    }
-    to {
-      clip-path: inset(-12px);
-    }
-  }
-  /* The slab slides out from the left. */
-  .slab.will-reveal {
-    clip-path: inset(-14px 100% -20px 0);
-  }
-  .slab.is-in {
-    animation: extrude 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  }
-  @keyframes extrude {
-    from {
-      clip-path: inset(-14px 100% -20px 0);
-    }
-    to {
-      clip-path: inset(-14px -14px -20px 0);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .is-in .pile,
-    .slab.is-in {
-      animation: none;
-    }
-    .will-reveal .pile,
-    .slab.will-reveal {
-      clip-path: none;
-    }
-  }
-  .tray {
-    width: calc(100% - 8px);
-    height: 3px;
-    border-radius: 2px;
-    background: var(--color-rule);
-  }
-  /* The slab: three blocks with a top face each and one end face. Graphite for the cache, orange for the work. */
-  .slab {
-    padding-inline-end: 10px;
-    filter: drop-shadow(0 10px 6px rgb(0 0 0 / 0.25));
-  }
-  .slab span {
-    position: relative;
-    background: var(--front);
-  }
-  .slab span::before {
-    content: '';
-    position: absolute;
-    inset: auto 0 100%;
-    height: 10px;
-    background: var(--top);
-    transform: skewX(-45deg);
-    transform-origin: bottom left;
-  }
-  .slab span:last-child::after {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 100%;
-    width: 10px;
-    background: var(--side);
-    transform: skewY(-45deg);
-    transform-origin: top left;
-  }
-  [data-part='cache'] {
-    --front: var(--color-gear);
-    --top: var(--color-gear-light);
-    --side: var(--color-gear-dark);
-  }
-  [data-part='fresh'] {
-    --front: var(--color-printer-light);
-    --top: #ffb596;
-    --side: var(--color-printer);
-  }
-  [data-part='output'] {
-    --front: var(--color-printer);
-    --top: var(--color-printer-light);
-    --side: var(--color-printer-dark);
-  }
-  .slab-key {
-    width: 0.6rem;
-    height: 0.6rem;
-    background: var(--front);
-  }
   .notes {
     list-style: decimal;
     padding-inline-start: 1.5em;
@@ -1420,23 +1275,5 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
       { rootMargin: '0px 0px -25% 0px' },
     );
     for (const strip of examples.querySelectorAll('.receipt-strip')) seen.observe(strip);
-  }
-
-  // Piles and the slab build themselves when they scroll into view.
-  if ('IntersectionObserver' in window && !still) {
-    const reveal = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target.classList.add('is-in');
-          reveal.unobserve(entry.target);
-        }
-      },
-      { rootMargin: '0px 0px -15% 0px' },
-    );
-    for (const block of document.querySelectorAll('[data-reveal]')) {
-      block.classList.add('will-reveal');
-      reveal.observe(block);
-    }
   }
 </script>

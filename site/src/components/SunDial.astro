@@ -895,6 +895,17 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       return Math.sin((Math.PI * (dayMinute(m) - FIXED.rise)) / (FIXED.set - FIXED.rise));
     }
 
+    // How much each daytime weather darkens the WebGL sky behind the page (matches sky.js `dark`).
+    const WEATHER_DARK = {
+      overcast: 0.16,
+      snow: 0.15,
+      snowstorm: 0.3,
+      drizzle: 0.35,
+      rain: 0.6,
+      thunder: 0.85,
+      storm: 0.9,
+    };
+
     // The colours are drawn for a fixed day; dayMinute() fits today's sunrise and sunset to it.
     const paint = (m) => {
       const raw = sky(dayMinute(m));
@@ -905,20 +916,24 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
       // day or night until body text reaches 7:1, then set muted text at 4.5:1 or better.
       let paper = raw;
       for (let t = 0.05; ratio(ink, paper) < 7 && t <= 1; t += 0.05) paper = mix(raw, light ? DAY : NIGHT, t);
+      // Heavy daytime weather darkens the WebGL cloud deck toward mid-grey (#7c828a, sky.js uFloor).
+      // Size muted and accent text against that darkened sky so links and sheets keep contrast in a storm.
+      const wDark = light ? WEATHER_DARK[root.dataset.weather] || 0 : 0;
+      const ground = wDark > 0 ? mix(paper, [124, 130, 138], Math.min(1, wDark * 0.92)) : paper;
       let soft = 0.31;
-      while (soft > 0 && ratio(mix(ink, paper, soft), paper) < 4.5) soft -= 0.02;
-      // Underlines and the focus ring need 3:1; near dusk the blue leans toward the ink to keep it.
+      while (soft > 0 && ratio(mix(ink, paper, soft), ground) < 4.5) soft -= 0.02;
+      // Underlines and the focus ring need 3:1; near dusk or in a storm the blue leans toward the ink.
       const blue = light ? [21, 93, 252] : [81, 162, 255];
       let accent = blue;
-      for (let t = 0.1; ratio(accent, paper) < 3 && t <= 1; t += 0.1) accent = mix(blue, ink, t);
+      for (let t = 0.05; ratio(accent, ground) < 3 && t <= 1; t += 0.05) accent = mix(blue, ink, t);
       // Words set in the accent need 4.5:1, so that cut leans further.
       let accentText = accent;
-      for (let t = 0.05; ratio(accentText, paper) < 4.5 && t <= 1; t += 0.05) accentText = mix(blue, ink, t);
+      for (let t = 0.05; ratio(accentText, ground) < 4.5 && t <= 1; t += 0.05) accentText = mix(blue, ink, t);
       const set = (name, c) => root.style.setProperty(name, css(c));
       set('--color-paper', paper);
       set('--color-ink', ink);
       set('--color-muted', mix(ink, paper, Math.max(0, soft)));
-      set('--color-rule', mix(paper, ink, 0.15));
+      set('--color-rule', mix(paper, ink, wDark > 0.3 ? 0.3 : 0.15));
       set('--color-accent', accent);
       set('--color-accent-text', accentText);
       set('--color-accent-soft', mix(paper, accent, 0.18));
@@ -1215,6 +1230,7 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     ];
     const weather = (kind) => {
       if (kinds.includes(kind)) dial.dataset.weather = root.dataset.weather = kind;
+      if (showing !== null) paint(showing);
       if (slots) when();
     };
     let asked = new URLSearchParams(location.search).get('weather');
@@ -1292,6 +1308,7 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
         url.searchParams.delete('weather');
         delete dial.dataset.weather;
         delete root.dataset.weather;
+        if (showing !== null) paint(showing);
         live();
       } else {
         url.searchParams.set('weather', kind);

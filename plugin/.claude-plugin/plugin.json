@@ -1,6 +1,6 @@
 {
   "name": "standup",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Standup updates for a day, a week or a month, and your year as Standup Wrapped: what you and your agents committed, plus the tokens and estimated cost behind it, across Claude Code, Codex, Grok, Gemini CLI, opencode and Cowork.",
   "author": {
     "name": "What Could Go Wrong"

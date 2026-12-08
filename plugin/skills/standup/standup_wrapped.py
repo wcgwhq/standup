@@ -57,9 +57,20 @@ def _usd(amount: float) -> str:
     amount = float(amount or 0.0)
     if amount >= 100:
         return f"${amount:,.0f}"
-    if amount >= 10:
-        return f"${amount:,.1f}"
     return f"${amount:,.2f}"
+
+
+def _usd_short(amount: float) -> str:
+    amount = float(amount or 0.0)
+    if amount >= 1_000_000:
+        return f"${amount / 1e6:.2f}M"
+    if amount >= 100_000:
+        return f"${amount / 1e3:.0f}K"
+    if amount >= 10_000:
+        return f"${amount / 1e3:.1f}K"
+    if amount >= 1_000:
+        return f"${amount / 1e3:.1f}K"
+    return _usd(amount)
 
 
 def _longest_streak(dates: list) -> int:
@@ -156,10 +167,80 @@ def summarize(report: dict) -> dict:
         months[label] = months.get(label, 0) + n
     ghosts = [{"name": r["repo"], "turns": r.get("turns", 0)} for r in report.get("activity") or []
               if not r.get("commits") and not r.get("personal")]
+
+    # Full-year API list-price estimate: when Claude Code pruned older .jsonl transcripts
+    # (keeping prompts in history.jsonl), scale the pruned prompts at the user's own measured
+    # Claude $/prompt rate so the posters reflect the whole year rather than just the surviving
+    # retention window. When nothing was pruned, estimated_usd equals measured_usd exactly.
+    asks = report["asks"]
+    total_asks = max(1, int(asks.get("total") or 0))
+    logged_asks = max(1, int(asks.get("logged") or total_asks))
+    claude_logged = int(asks.get("claude_logged") or 0)
+    claude_pruned = int(asks.get("claude_pruned") or 0)
+    claude_cost = float((report.get("claude_tokens") or {}).get("cost_usd_estimate") or 0.0)
+    other_cost = max(0.0, cost - claude_cost)
+    if claude_logged >= 10 and claude_pruned > 0 and claude_cost > 0:
+        claude_rate = claude_cost / claude_logged
+        est_cost = other_cost + claude_cost * ((claude_logged + claude_pruned) / claude_logged)
+        scaled = True
+    else:
+        claude_rate = claude_cost / claude_logged if claude_logged > 0 and claude_cost > 0 else 0.0
+        est_cost = cost
+        scaled = False
+
+    per_prompt = est_cost / total_asks if est_cost > 0 else 0.0
+    ask_days_map = asks.get("days") or {}
+    active_days = max(1, len(ask_days_map))
+    per_day = est_cost / active_days if est_cost > 0 else 0.0
+    per_commit = est_cost / max(1, len(commits)) if est_cost > 0 else 0.0
+
+    # Monthly spend estimate from each month's share of prompts (sums to est_cost).
+    ask_months: dict = {}
+    for day_iso, cnt in sorted(ask_days_map.items()):
+        ym = day_iso[:7]
+        ask_months[ym] = ask_months.get(ym, 0) + int(cnt)
+    cost_by_month = []
+    for ym, cnt in sorted(ask_months.items()):
+        mo_label = dt.date.fromisoformat(ym + "-01").strftime("%b").upper()
+        cost_by_month.append({"month": ym, "label": mo_label, "asks": cnt,
+                              "usd": round(est_cost * cnt / total_asks, 2)})
+    peak_month = max(cost_by_month, key=lambda m: m["usd"]) if cost_by_month else None
+    peak_day_pair = max(ask_days_map.items(), key=lambda kv: (kv[1], kv[0])) if ask_days_map else None
+    peak_day = ({"iso": peak_day_pair[0],
+                 "label": dt.date.fromisoformat(peak_day_pair[0]).strftime("%b %d").replace(" 0", " "),
+                 "asks": int(peak_day_pair[1]),
+                 "usd": round(per_prompt * int(peak_day_pair[1]), 2)}
+                if peak_day_pair else None)
+
+    cost_info = {
+        "measured_usd": round(cost, 2),
+        "estimated_usd": round(est_cost, 2),
+        "estimated_label": f"≈ {_usd(est_cost)}" if est_cost > 0 else "$0",
+        "estimated_short": _usd_short(est_cost) if est_cost > 0 else "$0",
+        "measured_label": _usd(cost) if cost > 0 else "$0",
+        "scaled": scaled,
+        "logged_asks": logged_asks,
+        "total_asks": total_asks,
+        "claude_logged": claude_logged,
+        "claude_pruned": claude_pruned,
+        "claude_rate": round(claude_rate, 2),
+        "per_prompt": round(per_prompt, 2),
+        "per_day": round(per_day, 2),
+        "per_commit": round(per_commit, 2),
+        "active_days": active_days,
+        "calls_per_prompt": round(calls / logged_asks, 1),
+        "tokens_per_prompt": int(round(grand / logged_asks)),
+        "output_per_prompt": int(round(output / logged_asks)),
+        "by_month": cost_by_month,
+        "peak_month": peak_month,
+        "peak_day": peak_day,
+        "plan_200_x": round(est_cost / 2400.0, 1) if est_cost > 0 else 0.0,
+        "plan_20_x": round(est_cost / 240.0, 1) if est_cost > 0 else 0.0,
+    }
     return {
         "start": start.isoformat(),
         "end": end.isoformat(),
-        "asks": report["asks"],
+        "asks": asks,
         "calls": calls,
         "commits_total": len(commits),
         "repos_total": len(per_repo),
@@ -180,6 +261,7 @@ def summarize(report: dict) -> dict:
         "trivia": _quiz(grand, cost),
         "cost_usd": cost,
         "cost_label": f"≈ {_usd(cost)}" if cost > 0 else "$0",
+        "cost": cost_info,
         "models": models,
         "active_agents": active_agents,
         "active_agent_count": len(active_agents),

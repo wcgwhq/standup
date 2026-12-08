@@ -46,6 +46,7 @@ HOME = os.path.expanduser("~")
 # Claude Code's own folder; CLAUDE_CONFIG_DIR moves it.
 CLAUDE_DIR = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude")
 PROJECTS_DIR = os.path.join(CLAUDE_DIR, "projects")
+CLAUDE_HISTORY = os.path.join(CLAUDE_DIR, "history.jsonl")
 CODEX_DIR = os.path.join(HOME, ".codex")
 # Grok CLI (xAI): a folder per session, with its messages and per-turn tokens.
 GROK_DIR = os.path.join(HOME, ".grok")
@@ -1391,13 +1392,34 @@ WORKED_ON_LADDER = ((300, 500, 16), (220, 320, 10), (160, 200, 6), (120, 0, 4), 
 
 _DROPPED_BLOCKS = re.compile(
     r"<(system-reminder|local-command-stdout|local-command-caveat|command-message)\b[^>]*>.*?</\1>", re.S)
-_PASTED = re.compile(r"<pasted_content\b[^>]*>.*?</pasted_content>", re.S)
-_IMAGE = re.compile(r"\[Image[^\]]*\]")
+_PASTED = re.compile(r"<pasted_content\b[^>]*>.*?</pasted_content>|\[Pasted text #\d+[^\]]*\]", re.S)
+_IMAGE = re.compile(r"\[Image[^\]]*\]|\[Attached image[^\]]*\]")
+_USER_REQUEST_INNER = re.compile(r"<user_request>(.*?)</user_request>", re.S)
+_AG_WRAPPER = re.compile(
+    r"<(external_mcp_app_[^>]+|t3_code_instructions|ADDITIONAL_METADATA|runtime_info|t3_context|CONTEXT_SUMMARY)\b[^>]*>.*?</\1>",
+    re.S,
+)
 _COMMAND = re.compile(r"<command-name>\s*(.*?)\s*</command-name>", re.S)
 _COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>", re.S)
 # Claude Code's own commands change the session, not the work.
 _SETTINGS_COMMANDS = {"model", "clear", "compact", "config", "resume", "mcp", "plugin", "login",
-                      "logout", "effort", "fast", "permissions", "status", "cost", "context"}
+                      "logout", "effort", "fast", "permissions", "status", "cost", "context", "usage"}
+
+
+def _unwrap_agent_prompt(text) -> str | None:
+    """Strip Antigravity / T3 ACP XML framing around a person's prompt."""
+    if not isinstance(text, str):
+        return None
+    inner = _USER_REQUEST_INNER.search(text)
+    if inner:
+        text = inner.group(1)
+    else:
+        text = _AG_WRAPPER.sub(" ", text)
+        text = text.replace("<USER_REQUEST>", " ").replace("</USER_REQUEST>", " ")
+    trimmed = text.strip()
+    if trimmed.startswith(("Update on pull request #", "[Notice] All your subagents", "Task id \"")):
+        return None
+    return trimmed
 
 
 def clean_ask(text) -> str | None:
@@ -1413,8 +1435,13 @@ def clean_ask(text) -> str | None:
         text = command.group(1) + " " + (args.group(1) if args else "")
     text = _IMAGE.sub(" ", _PASTED.sub(" [pasted] ", _DROPPED_BLOCKS.sub(" ", text)))
     text = " ".join(text.split())
+    if text.startswith("/"):
+        head = text.lstrip("/").split(" ", 1)[0].lower()
+        if head in _SETTINGS_COMMANDS or " " not in text:
+            return None
     if (len(text.split()) < 2 or text.startswith(("<", "[Request interrupted", "Caveat:", "# AGENTS.md",
-                                                   "Context handoff (", "Delegated task node:"))):
+                                                   "Context handoff (", "Delegated task node:",
+                                                   "Update on pull request #"))):
         return None
     return text
 
@@ -1562,11 +1589,82 @@ def changed_since(path: str, start: dt.date) -> bool:
         return False
 
 
+def _claude_history_sessions(unit: dict, start: dt.date, end: dt.date,
+                             surviving_sids: set, seen_asks: set) -> list:
+    """Backfill Claude Code prompts from ~/.claude/history.jsonl for sessions whose
+    .jsonl transcript was pruned by Claude Code's cleanupPeriodDays retention.
+
+    Skipped when filtering to one branch (history.jsonl does not record gitBranch).
+    Deduplicated by sessionId against surviving transcripts, and by (minute, ask)
+    against every already-read turn so nothing is counted twice."""
+    if unit.get("branch") or not os.path.isfile(CLAUDE_HISTORY):
+        return []
+    grouped: dict = {}
+    no_sid_last: dict = {}  # ncwd -> (last_epoch, session)
+    no_sid_sessions: list = []
+    try:
+        fh = open(CLAUDE_HISTORY, encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    with fh:
+        for line in fh:
+            try:
+                o = json.loads(line)
+            except Exception:
+                continue
+            ts = o.get("timestamp")
+            if not isinstance(ts, (int, float)):
+                continue
+            stamp = local_stamp(ts)
+            if not in_window(stamp, start, end):
+                continue
+            disp = o.get("display")
+            if not isinstance(disp, str) or disp.lstrip().startswith("/"):
+                continue
+            ask = clean_ask(disp)
+            if ask is None or is_standup_ask(ask):
+                continue
+            ncwd = normalize_cwd(o.get("project"), unit["dev_roots"])
+            if not path_matches(ncwd, unit["path"]):
+                continue
+            sid = o.get("sessionId")
+            if sid and sid in surviving_sids:
+                continue
+            key = (stamp, ask)
+            if key in seen_asks:
+                continue
+            seen_asks.add(key)
+            turn = {"at": stamp, "ask": ask, "reply": ""}
+            if sid:
+                session = grouped.get(sid)
+                if session is None:
+                    session = grouped[sid] = new_session("Claude Code", ncwd)
+                    session["history_only"] = True
+                session["turns"].append(turn)
+            else:
+                epoch = ts / 1000.0
+                prev = no_sid_last.get(ncwd)
+                if prev is None or epoch - prev[0] > 45 * 60:
+                    session = new_session("Claude Code", ncwd)
+                    session["history_only"] = True
+                    no_sid_sessions.append(session)
+                else:
+                    session = prev[1]
+                no_sid_last[ncwd] = (epoch, session)
+                session["turns"].append(turn)
+    return list(grouped.values()) + no_sid_sessions
+
+
 def claude_code_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
     seen: set = set()
     files = claude_transcripts()
-    return [read_claude_session(f, unit, start, end, seen)
-            for f in files if "/subagents/" not in f and changed_since(f, start)]
+    top = [f for f in files if "/subagents/" not in f]
+    surviving_sids = {os.path.splitext(os.path.basename(f))[0] for f in top}
+    sessions = [read_claude_session(f, unit, start, end, seen)
+                for f in top if changed_since(f, start)]
+    seen_asks = {(t["at"], t["ask"]) for s in sessions for t in s["turns"]}
+    sessions.extend(_claude_history_sessions(unit, start, end, surviving_sids, seen_asks))
+    return sessions
 
 
 def cowork_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
@@ -1701,6 +1799,342 @@ def opencode_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
     for session in sessions.values():
         session["turns"] = [{k: v for k, v in t.items() if k != "raw"} for t in session["turns"] if t["ask"]]
     return list(sessions.values())
+
+
+def _is_delegated_start(starts: dict, agent: str, t0: dt.datetime | None) -> bool:
+    if t0 is None:
+        return False
+    times = starts.get(T3_PROVIDERS.get(agent), [])
+    if not times:
+        return False
+    i = bisect.bisect_left(times, t0.timestamp() - DELEGATION_WINDOW)
+    return i < len(times) and times[i] <= t0.timestamp() + DELEGATION_WINDOW
+
+
+def antigravity_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
+    """Asks and replies from Antigravity transcript.jsonl files, skipping T3-delegated
+    subagent runs so only a person's own prompts are counted."""
+    starts = delegation_starts()
+    index: dict = {}
+    newest: dict = {}
+    for store in antigravity_stores():
+        for cid, place in _antigravity_index(store).items():
+            if place[0] or cid not in index:
+                index[cid] = place
+        for f in files_like(store, "brain", "*", ".system_generated", "logs", "transcript.jsonl"):
+            if not changed_since(f, start):
+                continue
+            cid = f.split(os.sep)[-4]
+            try:
+                size = os.path.getsize(f)
+            except OSError:
+                continue
+            if size > newest.get(cid, (0, ""))[0]:
+                newest[cid] = (size, f)
+    named = _project_pattern(unit)
+    out = []
+    for cid, (_size, f) in newest.items():
+        folders, parent = index.get(cid, ([], None))
+        folders = folders + (index.get(parent, ([], None))[0] if parent else [])
+        cwd = next((p for p in folders if any(path_matches(p, r) for r in unit["dev_roots"])), None)
+        if not cwd and named:
+            try:
+                with open(f, encoding="utf-8", errors="replace") as fh:
+                    cwd = _most_named(named, [fh.read()])
+            except OSError:
+                pass
+        cwd = cwd or (folders[0] if folders else None)
+        ncwd = normalize_cwd(cwd, unit["dev_roots"])
+        if not path_matches(ncwd, unit["path"]):
+            continue
+        session = new_session("Antigravity", ncwd)
+        first_t = None
+        turn = None
+        for o in _jsonl(f):
+            t = _local_time(o.get("created_at"))
+            if not t:
+                continue
+            if first_t is None or t < first_t:
+                first_t = t
+            kind = o.get("type")
+            if kind == "USER_INPUT" and o.get("source") == "USER_EXPLICIT":
+                raw = _unwrap_agent_prompt(o.get("content"))
+                ask = clean_ask(raw)
+                if ask is None:
+                    continue
+                turn = None
+                stamp = t.strftime("%Y-%m-%d %H:%M")
+                if not in_window(stamp, start, end):
+                    continue
+                turn = {"at": stamp, "ask": ask, "reply": ""}
+                session["turns"].append(turn)
+            elif kind == "PLANNER_RESPONSE" and turn is not None:
+                text = o.get("content")
+                if one_line(text):
+                    turn["reply"] = one_line(text)
+                    note_said(turn, text)
+        if session["turns"] and not _is_delegated_start(starts, "Antigravity", first_t):
+            out.append(session)
+    return out
+
+
+def grok_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
+    """Asks and replies from Grok CLI updates.jsonl sessions, skipping T3-delegated runs."""
+    starts = delegation_starts()
+    out = []
+    for f in files_like(GROK_SESSIONS_DIR, "*", "*", "updates.jsonl"):
+        if not changed_since(f, start):
+            continue
+        info = load_json(os.path.join(os.path.dirname(f), "summary.json"))
+        cwd = (info.get("info") or {}).get("cwd")
+        ncwd = normalize_cwd(cwd, unit["dev_roots"])
+        if not path_matches(ncwd, unit["path"]):
+            continue
+        session = new_session("Grok", ncwd)
+        first_t = None
+        last_ask_t = None
+        raw_turns: list = []
+        for o in _jsonl(f):
+            ts = o.get("timestamp")
+            if not isinstance(ts, (int, float)):
+                continue
+            t = _local_time(ts * 1000)
+            if not t:
+                continue
+            if first_t is None or t < first_t:
+                first_t = t
+            update = ((o.get("params") or {}).get("update")) or {}
+            kind = update.get("sessionUpdate")
+            content = update.get("content")
+            text = content.get("text", "") if isinstance(content, dict) else (content if isinstance(content, str) else "")
+            if kind == "user_message_chunk":
+                if not raw_turns or last_ask_t is None or (t - last_ask_t).total_seconds() > 2:
+                    raw_turns.append({"at": t.strftime("%Y-%m-%d %H:%M"), "raw_ask": text, "raw_reply": ""})
+                else:
+                    raw_turns[-1]["raw_ask"] += text
+                last_ask_t = t
+            elif kind == "agent_message_chunk" and raw_turns and text:
+                raw_turns[-1]["raw_reply"] += text
+        if _is_delegated_start(starts, "Grok", first_t):
+            continue
+        for rt in raw_turns:
+            if not in_window(rt["at"], start, end):
+                continue
+            ask = clean_ask(rt["raw_ask"])
+            if ask is None:
+                continue
+            turn = {"at": rt["at"], "ask": ask, "reply": one_line(rt["raw_reply"])}
+            if rt["raw_reply"]:
+                note_said(turn, rt["raw_reply"])
+            session["turns"].append(turn)
+        if session["turns"]:
+            out.append(session)
+    return out
+
+
+def gemini_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
+    """Asks and replies from Gemini CLI chats under ~/.gemini/tmp/<project>/chats/."""
+    dirs = gemini_project_dirs(unit["dev_roots"])
+    out = []
+    for f in files_like(GEMINI_DIR, "tmp", "*", "chats", "session-*.json*"):
+        if not changed_since(f, start):
+            continue
+        cwd = dirs.get(os.path.basename(os.path.dirname(os.path.dirname(f))))
+        ncwd = normalize_cwd(cwd, unit["dev_roots"])
+        if not path_matches(ncwd, unit["path"]):
+            continue
+        if f.endswith(".jsonl"):
+            messages = [o for o in _jsonl(f) if isinstance(o, dict) and o.get("type")]
+        else:
+            messages = (load_json(f) or {}).get("messages") or []
+        session = new_session("Gemini CLI", ncwd)
+        turn = None
+        for m in messages:
+            t = _local_time(m.get("timestamp"))
+            if not t:
+                continue
+            content = m.get("content")
+            if isinstance(content, list):
+                content = " ".join(c.get("text", "") for c in content if isinstance(c, dict))
+            if m.get("type") == "user":
+                ask = clean_ask(content)
+                if ask is None:
+                    continue
+                turn = None
+                stamp = t.strftime("%Y-%m-%d %H:%M")
+                if not in_window(stamp, start, end):
+                    continue
+                turn = {"at": stamp, "ask": ask, "reply": ""}
+                session["turns"].append(turn)
+            elif m.get("type") == "gemini" and turn is not None and one_line(content):
+                turn["reply"] = one_line(content)
+                note_said(turn, content)
+        if session["turns"]:
+            out.append(session)
+    return out
+
+
+def cursor_sessions(unit: dict, start: dt.date, end: dt.date) -> list:
+    """Asks and replies from Cursor's editor SQLite store (state.vscdb)."""
+    db = _ro_db(CURSOR_DB) or _ro_db(CURSOR_DB_LINUX)
+    if db is None:
+        return []
+    bubbles = "select key, value from cursorDiskKV where key >= 'bubbleId:' and key < 'bubbleId;'"
+    oldest = (dt.datetime.combine(start - dt.timedelta(days=2), dt.time())).strftime("%Y-%m-%d")
+    try:
+        folders = {}
+        for cid, value in db.execute("select composerId, value from composerHeaders"):
+            try:
+                uri = (json.loads(value or "{}").get("workspaceIdentifier") or {}).get("uri") or {}
+            except ValueError:
+                uri = {}
+            folders[cid] = uri.get("fsPath") or uri.get("path")
+        try:
+            rows = db.execute(bubbles + " and json_extract(value, '$.createdAt') >= ?", (oldest,)).fetchall()
+        except sqlite3.Error:
+            rows = db.execute(bubbles).fetchall()
+        chats: dict = {}
+        for key, value in rows:
+            chats.setdefault(key.split(":")[1], []).append(value)
+    except sqlite3.Error:
+        return []
+    finally:
+        db.close()
+    named = _project_pattern(unit)
+    out = []
+    for cid, values in chats.items():
+        cwd = folders.get(cid) or _most_named(named, values)
+        ncwd = normalize_cwd(cwd, unit["dev_roots"])
+        if not path_matches(ncwd, unit["path"]):
+            continue
+        parsed = []
+        for value in values:
+            try:
+                b = json.loads(value)
+            except ValueError:
+                continue
+            t = _local_time(b.get("createdAt"))
+            if t:
+                parsed.append((t, b))
+        parsed.sort(key=lambda pair: pair[0])
+        session = new_session("Cursor", ncwd)
+        turn = None
+        for t, b in parsed:
+            text = b.get("text")
+            if b.get("type") == 1:
+                ask = clean_ask(text)
+                if ask is None:
+                    continue
+                turn = None
+                stamp = t.strftime("%Y-%m-%d %H:%M")
+                if not in_window(stamp, start, end):
+                    continue
+                turn = {"at": stamp, "ask": ask, "reply": ""}
+                session["turns"].append(turn)
+            elif turn is not None and one_line(text):
+                turn["reply"] = one_line(text)
+                note_said(turn, text)
+        if session["turns"]:
+            out.append(session)
+    return out
+
+
+_T3_AGENT_MAP = {
+    "claudeAgent": ("claude", "Claude Code"),
+    "codex": ("codex", "Codex"),
+    "cursor": ("cursor", "Cursor"),
+    "antigravity": ("antigravity", "Antigravity"),
+    "grok": ("grok", "Grok"),
+}
+
+
+def t3_sessions(unit: dict, start: dt.date, end: dt.date, agents: set, seen_keys: set) -> list:
+    """Backfill human prompts from T3 Code's SQLite store (statev2.sqlite) that were not
+    already captured by a native agent reader (e.g. Cursor SDK runs whose index.db keeps no
+    prompt text, or older pruned Claude/Codex transcripts).
+
+    Only human-authored messages (`createdBy = 'user'`) on non-subagent threads are kept,
+    deduplicated against `seen_keys` within ±1 minute on `(agent, minute, ask_key)`."""
+    if unit.get("branch"):
+        return []
+    db = _ro_db(T3_STATE)
+    if db is None:
+        return []
+    try:
+        subagent_threads = {
+            r[0] for r in db.execute(
+                "select distinct child_thread_id from orchestration_v2_projection_subagents "
+                "where child_thread_id is not null"
+            )
+        }
+        rows = db.execute(
+            "select m.thread_id, t.default_provider, t.title, p.workspace_root, "
+            "m.role, m.created_at, m.payload_json "
+            "from orchestration_v2_projection_messages m "
+            "join orchestration_v2_projection_threads t on t.thread_id = m.thread_id "
+            "left join projection_projects p on p.project_id = t.project_id "
+            "where m.role in ('user', 'assistant') "
+            "order by m.thread_id, m.created_at"
+        ).fetchall()
+    except Exception:
+        return []
+    finally:
+        db.close()
+
+    by_thread: dict = {}
+    for tid, provider, title, workspace_root, role, created_at, payload_json in rows:
+        if tid in subagent_threads:
+            continue
+        mapped = _T3_AGENT_MAP.get(provider)
+        if not mapped or mapped[0] not in agents:
+            continue
+        agent_name = mapped[1]
+        ncwd = normalize_cwd(workspace_root, unit["dev_roots"])
+        if not path_matches(ncwd, unit["path"]):
+            continue
+        t = _local_time(created_at)
+        if not t:
+            continue
+        try:
+            payload = json.loads(payload_json) if payload_json else {}
+        except ValueError:
+            continue
+        if not isinstance(payload, dict):
+            continue
+        text = payload.get("text")
+        if role == "user":
+            if payload.get("createdBy") != "user":
+                continue
+            ask = clean_ask(text)
+            if ask is None or is_standup_ask(ask):
+                continue
+            stamp = t.strftime("%Y-%m-%d %H:%M")
+            if not in_window(stamp, start, end):
+                continue
+            ask_key = ask[:80].lower()
+            # Deduplicate within ±1 minute against native agent transcripts.
+            dup = False
+            for delta in (0, -60, 60):
+                probe = (t + dt.timedelta(seconds=delta)).strftime("%Y-%m-%d %H:%M")
+                if (agent_name, probe, ask_key) in seen_keys:
+                    dup = True
+                    break
+            if dup:
+                continue
+            seen_keys.add((agent_name, stamp, ask_key))
+            session = by_thread.get(tid)
+            if session is None:
+                session = by_thread[tid] = new_session(agent_name, ncwd)
+                session["title"] = title
+                if agent_name == "Claude Code":
+                    session["history_only"] = True
+            session["turns"].append({"at": stamp, "ask": ask, "reply": ""})
+        elif role == "assistant" and tid in by_thread and by_thread[tid]["turns"] and one_line(text):
+            last_turn = by_thread[tid]["turns"][-1]
+            if not last_turn["reply"]:
+                last_turn["reply"] = one_line(text)
+                note_said(last_turn, text)
+    return list(by_thread.values())
 
 
 def fit_session(row: dict, ask_n: int, reply_n: int, keep: int) -> dict:
@@ -1916,11 +2350,23 @@ def count_asks(rows: list) -> dict:
     repeats = sorted(((n, ask) for ask, n in said.items() if n > 1 and ask), key=lambda x: (-x[0], x[1]))
     by_agent: dict = {}
     by_repo: dict = {}
+    logged = claude_logged = claude_pruned = 0
     for r in rows:
-        by_agent[r["agent"]] = by_agent.get(r["agent"], 0) + len(r["turns"])
-        by_repo[r["repo"]] = by_repo.get(r["repo"], 0) + len(r["turns"])
+        n = len(r["turns"])
+        by_agent[r["agent"]] = by_agent.get(r["agent"], 0) + n
+        by_repo[r["repo"]] = by_repo.get(r["repo"], 0) + n
+        if r.get("history_only"):
+            if r["agent"] == "Claude Code":
+                claude_pruned += n
+        else:
+            logged += n
+            if r["agent"] == "Claude Code":
+                claude_logged += n
     ranked = lambda counts: [{"name": k, "asks": v} for k, v in sorted(counts.items(), key=lambda x: (-x[1], x[0]))]
     out = {"total": len(turns),
+           "logged": logged,
+           "claude_logged": claude_logged,
+           "claude_pruned": claude_pruned,
            "conversations": len(rows),
            "typed": len(typed),
            "typed_words": TYPED_WORDS,
@@ -1952,33 +2398,46 @@ def collect_worked_on(unit: dict, start: dt.date, end: dt.date, agents: set) -> 
     trimmed to WORKED_ON_BUDGET. Returns (rows, trimmed, count_asks() of the
     untrimmed rows, with count_replies() under "replies")."""
     readers = (("claude", claude_code_sessions), ("cowork", cowork_sessions),
-               ("codex", codex_sessions), ("opencode", opencode_sessions))
-    rows = []
+               ("codex", codex_sessions), ("opencode", opencode_sessions),
+               ("antigravity", antigravity_sessions), ("grok", grok_sessions),
+               ("gemini", gemini_sessions), ("cursor", cursor_sessions))
+    raw_sessions = []
     for name, read in readers:
         if name not in agents:
             continue
-        for s in read(unit, start, end):
-            turns = [t for t in s["turns"] if not t.get("standup") and not is_standup_ask(t["ask"])]
-            if not turns:
-                continue
-            if s.get("scripted"):
-                # A script can start dozens of these; its first ask says what they were for.
-                turns = turns[:1]
-            repo = repo_of(s["ncwd"], unit["dev_roots"]) or s["ncwd"] or ""
-            row = {"repo": os.path.basename(repo.rstrip("/")) or "(no folder)", "agent": s["agent"],
-                   "title": one_line(s["title"]) or None,
-                   "days": sorted({t["at"][:10] for t in turns}), "turns": turns}
-            if s.get("scripted"):
-                row["scripted"] = True
-            if not unit["unit_is_personal"] and is_personal(s["ncwd"], unit["personal"], unit["dev_roots"]):
-                row["personal"] = True
-            group = group_of(s["ncwd"], unit)
-            if group:
-                row["group"] = group
-            rows.append(row)
+        raw_sessions.extend(read(unit, start, end))
+    seen_keys = {
+        (s["agent"], t["at"], t["ask"][:80].lower())
+        for s in raw_sessions for t in s["turns"]
+    }
+    raw_sessions.extend(t3_sessions(unit, start, end, agents, seen_keys))
+    rows = []
+    for s in raw_sessions:
+        turns = [t for t in s["turns"] if not t.get("standup") and not is_standup_ask(t["ask"])]
+        if not turns:
+            continue
+        if s.get("scripted"):
+            # A script can start dozens of these; its first ask says what they were for.
+            turns = turns[:1]
+        repo = repo_of(s["ncwd"], unit["dev_roots"]) or s["ncwd"] or ""
+        row = {"repo": os.path.basename(repo.rstrip("/")) or "(no folder)", "agent": s["agent"],
+               "title": one_line(s["title"]) or None,
+               "days": sorted({t["at"][:10] for t in turns}), "turns": turns}
+        if s.get("scripted"):
+            row["scripted"] = True
+        if s.get("history_only"):
+            row["history_only"] = True
+        if not unit["unit_is_personal"] and is_personal(s["ncwd"], unit["personal"], unit["dev_roots"]):
+            row["personal"] = True
+        group = group_of(s["ncwd"], unit)
+        if group:
+            row["group"] = group
+        rows.append(row)
     rows.sort(key=lambda r: r["turns"][0]["at"])
     asks = count_asks(rows)
     asks["replies"] = count_replies(rows)
+    for r in rows:
+        r.pop("history_only", None)
     rows = merge_scripted(rows)
     for rung, (ask_n, reply_n, keep) in enumerate(WORKED_ON_LADDER):
         fitted = [fit_session(r, ask_n, reply_n, keep) for r in rows]
@@ -1988,13 +2447,17 @@ def collect_worked_on(unit: dict, start: dt.date, end: dt.date, agents: set) -> 
 
 
 def worked_on_agents(args) -> set:
+    skip = parse_skip(args.skip)
     agents = {"claude"}
     if not args.no_codex:
         agents.add("codex")
     if not args.no_cowork:
         agents.add("cowork")
-    if "opencode" not in parse_skip(args.skip):
-        agents.add("opencode")
+    if not args.no_grok:
+        agents.add("grok")
+    for name in ("opencode", "gemini", "cursor", "antigravity"):
+        if name not in skip:
+            agents.add(name)
     return agents
 
 
@@ -2665,14 +3128,21 @@ T3_PROVIDERS = {"Cursor": "cursor", "Antigravity": "antigravity", "Grok": "grok"
 DELEGATION_WINDOW = 60  # seconds between T3 starting a task and the agent's session starting
 
 
+_DELEGATION_CACHE: dict = {}
+
+
 def delegation_starts() -> dict:
     """T3 provider -> sorted start times (epoch seconds) of tasks an agent delegated."""
+    if T3_STATE in _DELEGATION_CACHE:
+        return _DELEGATION_CACHE[T3_STATE]
     db = _ro_db(T3_STATE)
     if db is None:
+        _DELEGATION_CACHE[T3_STATE] = {}
         return {}
     try:
         rows = db.execute("select provider, started_at from orchestration_v2_projection_subagents").fetchall()
     except Exception:
+        _DELEGATION_CACHE[T3_STATE] = {}
         return {}
     finally:
         db.close()
@@ -2681,7 +3151,9 @@ def delegation_starts() -> dict:
         t = _local_time(started)
         if t:
             out.setdefault(provider, []).append(t.timestamp())
-    return {k: sorted(v) for k, v in out.items()}
+    result = {k: sorted(v) for k, v in out.items()}
+    _DELEGATION_CACHE[T3_STATE] = result
+    return result
 
 
 def mark_delegated(turns: list) -> None:
@@ -2772,7 +3244,8 @@ def collect_agents(unit: dict, start: dt.date, end: dt.date, args) -> dict:
     """Every agent's tokens for the window, as one (work, personal) split, and
     the other agents' turns for the hour map. The --no-* and --skip flags
     leave agents out."""
-    split = collect_tokens(unit, start, end)
+    claude_split = collect_tokens(unit, start, end)
+    split = claude_split
     contributed = []
     for wanted, label, collect in ((not args.no_codex, "Codex", collect_codex_tokens),
                                    (not args.no_cowork, "Cowork", collect_cowork_tokens)):
@@ -2785,9 +3258,9 @@ def collect_agents(unit: dict, start: dt.date, end: dt.date, args) -> dict:
     skip = parse_skip(args.skip) | ({"grok"} if args.no_grok else set())
     turns = read_other_agents(unit, start, end, skip)
     other_split, sessions, more, estimated = collect_other_agents(unit, start, end, turns)
-    return {"split": merge_split(split, other_split), "contributed": contributed + more,
-            "estimated": estimated, "sessions": sessions, "turns": turns,
-            "includes_other": [k for k in OTHER_AGENTS if k != "grok" and k not in skip]}
+    return {"split": merge_split(split, other_split), "claude_work_bm": claude_split[0],
+            "contributed": contributed + more, "estimated": estimated, "sessions": sessions,
+            "turns": turns, "includes_other": [k for k in OTHER_AGENTS if k != "grok" and k not in skip]}
 
 
 def cost_of(bucket_name: str, b: dict, pricing: dict) -> float | None:

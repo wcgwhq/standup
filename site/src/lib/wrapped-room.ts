@@ -79,6 +79,7 @@ const groundAt = (x: number, z: number) => {
 
 /** The eye, and how far left of square to the poster's wall it looks, in degrees. Level, so walls stay upright. */
 const EYE = baked.eye as Vec3;
+const STARS = new Float32Array(baked.starLights.flat());
 const TURN = (baked.turn * Math.PI) / 180;
 /**
  * What the eye may see, measured on a plane a metre ahead: `halfW` to each side, and from `top`
@@ -387,7 +388,8 @@ vec3 turf(vec2 at, out float lawn) {
   float past = max(max(uLawn.x - at.x, at.x - uLawn.y), max(uLawn.z - at.y, at.y - uLawn.w));
   meadow = mix(meadow, vec3(0.022, 0.027, 0.012) * (0.7 + 0.6 * mid), smoothstep(0.4, 4.5, past));
   vec3 garden = mix(vec3(0.036, 0.058, 0.013), vec3(0.058, 0.088, 0.020), big) * (0.76 + 0.46 * mid);
-  return mix(meadow, garden, lawn);
+  float cover = 0.28 + 0.66 * smoothstep(0.35, 0.62, mid);
+  return mix(mix(meadow, garden, lawn), vec3(0.67, 0.76, 0.83), cover);
 }
 
 // Grass in the light: the sky on it, darker toward the roots; the sun, which a low sun lays on
@@ -440,6 +442,7 @@ uniform vec4 uRing;          // where a click would walk to: x, z, how wide the 
 uniform vec2 uGlitch;        // how hard the display glitches, 0 to 1, and a clock for it
 uniform float uAlone;        // 1 while the display's picture fills the frame: nothing of the room shows on its glass
 uniform float uClock;        // seconds, for gently swaying komorebi dappled leaf shadows
+uniform vec3 uStars[3];      // the paper stars hung in the arches, each a warm light on what is near it
 out vec4 outCol;
 ${OUT}
 
@@ -548,6 +551,12 @@ void main() {
       float along = dot(from, uKey), inside = uCrown.w * uCrown.w - out_ * out_ + along * along;
       lets = exp(-0.25 * max(sqrt(max(inside, 0.0)) - along, 0.0));
     }
+    if (uCut) {
+      // Snow rests on the tops of foliage, broken up by gaps between branches.
+      float up = uCrown.w > 0.0 ? normalize(vP - uCrown.xyz).y : abs(normalize(vN).y);
+      float cover = smoothstep(0.14, 0.74, up + 0.6 * (noise(vP.xz * 4.0) - 0.5));
+      paint = mix(paint, vec3(0.64, 0.73, 0.80), 0.86 * cover);
+    }
     float facing = dot(n, uKey), open = uKeyCol == vec3(0.0) ? 0.0 : shadeOut(vP + own * 0.05, 0.002);
     // A leaf between the eye and the sun is brighter than its lit face: the light comes on through it.
     float through = uThin * pow(max(dot(-eye, uKey), 0.0), 3.0), wrap = uCut ? 0.3 : 0.0;
@@ -569,7 +578,9 @@ void main() {
     float faces = abs(dot(normalize(vN), normalize(uEye - vP)));
     float nearDesk = 1.0 - smoothstep(0.25, 0.70, length(vP - vec3(-0.60, 1.15, 3.77)));
     float isShelf = step(0.0, vP.x) * step(vP.z, 0.45) * step(0.85, vP.y);
-    float nightDim = mix(1.0, max(mix(0.14, 0.95, nearDesk), 0.38 * isShelf), uNight);
+    // The December lights at the arches stay lit: they are what the evening is for.
+    float isArch = step(vP.x, -1.70) * step(1.4, vP.y);
+    float nightDim = mix(1.0, max(max(mix(0.14, 0.95, nearDesk), 0.38 * isShelf), 0.9 * isArch), uNight);
     col = uColour * mix(0.55, 1.15, faces * faces) * nightDim;
   } else {
     vec3 paint = uColour;
@@ -646,6 +657,17 @@ void main() {
         col += paint * (1.0 - uMetal) * vec3(0.76, 0.86, 1.0) * (0.24 * uNight * mFall);
       }
     }
+    // The paper stars glow on the plaster, oak and fir around them; more once the day has gone.
+    if (vP.x >= uOutside) {
+      for (int i = 0; i < 3; i++) {
+        vec3 toS = uStars[i] - vP;
+        float d2 = dot(toS, toS);
+        if (d2 < 2.2) {
+          float fall = max(dot(n, toS * inversesqrt(d2)), 0.0) / (0.05 + d2 * 3.2) * (1.0 - smoothstep(0.5, 2.2, d2));
+          col += paint * (1.0 - uMetal) * vec3(1.0, 0.68, 0.38) * fall * mix(0.02, 0.16, uNight);
+        }
+      }
+    }
     // And a smooth surface gives a little of that light back as a direct window sheen.
     float smooth_ = (1.0 - rough) * (1.0 - rough);
     float sheen = pow(max(dot(refl, source), 0.0), 2.0 + 40.0 * smooth_) * smooth_;
@@ -695,6 +717,41 @@ void main() {
   }
   outCol = shown(col);
   outCol.a = 1.0 - uSpins;
+}`;
+
+// A shallow volume of snow beyond the window wall. The scene depth hides flakes behind
+// mullions, furniture and foliage. Each seed follows the room clock, which stops in reduced motion.
+const SNOW_VERT = `#version 300 es
+uniform mat4 uView;
+uniform float uTime, uHeight, uWindowX;
+out float vLight;
+float seed(uint value) {
+  value ^= value >> 16;
+  value *= 0x7feb352du;
+  value ^= value >> 15;
+  value *= 0x846ca68bu;
+  value ^= value >> 16;
+  return float(value & 65535u) / 65536.0;
+}
+void main() {
+  uint id = uint(gl_VertexID) * 5u;
+  float phase = seed(id + 1u), size = seed(id + 2u);
+  float x = uWindowX - 0.30 - 7.0 * seed(id + 3u);
+  float z = -4.0 + 17.0 * seed(id + 4u) + 0.20 * sin(uTime * 0.7 + phase * 25.0);
+  float y = mod(7.0 * phase - uTime * (0.32 + 0.35 * size), 7.0) - 0.15;
+  gl_Position = uView * vec4(x, y, z, 1.0);
+  gl_PointSize = clamp(uHeight * (0.012 + 0.024 * size) / max(gl_Position.w, 0.1), 1.0, 7.0);
+  vLight = 0.7 + 0.3 * size;
+}`;
+const SNOW_FRAG = `#version 300 es
+precision mediump float;
+in float vLight;
+uniform vec3 uColour;
+out vec4 outCol;
+void main() {
+  float r = length(gl_PointCoord * 2.0 - 1.0);
+  if (r > 1.0) discard;
+  outCol = vec4(uColour * vLight * (1.0 - 0.28 * r), 1.0);
 }`;
 
 // The sky, behind everything: one triangle over the whole frame, at the far end of the depth.
@@ -1281,6 +1338,7 @@ export const mountRoom = (
   const points = matchMedia('(pointer: coarse)').matches ? 8 : 10;
 
   let room: WebGLProgram, shade: WebGLProgram, heaven: WebGLProgram, grass: WebGLProgram;
+  let snow: WebGLProgram | null = null;
   let meshes: WebGLVertexArrayObject | null = null;
   let blades: WebGLVertexArrayObject | null = null;
   let bladeCount = 0;
@@ -1517,6 +1575,8 @@ export const mountRoom = (
     ];
     if (!a || !b || !sky_ || !grass_) return false;
     [room, shade, heaven, grass] = [a, b, sky_, grass_];
+
+    snow = program(SNOW_VERT, SNOW_FRAG);
 
     // The grass first: one blade of seven corners, and where every copy of it grows.
     blades = gl.createVertexArray();
@@ -2032,6 +2092,7 @@ export const mountRoom = (
     gl.uniformMatrix4fv(uniform(room, 'uKeyView'), false, key.view);
     gl.uniform4f(uniform(room, 'uKeySpan'), key.metres, SUN_HALF / key.across, 0.013, 0.004 / key.metres);
     gl.uniform1f(uniform(room, 'uClock'), clock);
+    gl.uniform3fv(uniform(room, 'uStars'), STARS);
     gl.uniform1f(uniform(room, 'uOutside'), baked.opening[0] - 0.001);
     gl.uniform3f(
       uniform(room, 'uWindow'),
@@ -2142,6 +2203,17 @@ export const mountRoom = (
         gl.uniform3fv(uniform(grass, 'uFrom'), from);
         gl.uniform1f(uniform(grass, 'uTime'), clock);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, bladeCount);
+        gl.bindVertexArray(meshes);
+      }
+      if (snow && garden) {
+        gl.useProgram(snow);
+        gl.bindVertexArray(null);
+        gl.uniformMatrix4fv(uniform(snow, 'uView'), false, lens);
+        gl.uniform1f(uniform(snow, 'uWindowX'), baked.opening[0]);
+        gl.uniform1f(uniform(snow, 'uTime'), clock);
+        gl.uniform1f(uniform(snow, 'uHeight'), h);
+        gl.uniform3fv(uniform(snow, 'uColour'), mix3([0.24, 0.31, 0.46], [1.4, 1.52, 1.62], light.day));
+        gl.drawArrays(gl.POINTS, 0, 3800);
         gl.bindVertexArray(meshes);
       }
       // And behind it all, the sky.
