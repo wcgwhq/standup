@@ -279,12 +279,14 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     height: calc(var(--arc) + var(--ball) / 2 + 1.25rem);
     pointer-events: none;
   }
-  /* Below the hairline the page is covered from edge to edge, so no text shows under it. */
+  /* Below the hairline the rail sits on a softly translucent veil so the page gently blends behind it. */
   .sun-dial-frost::after {
     position: absolute;
     inset: 100% 0 auto;
     height: var(--rail);
-    background: var(--color-paper);
+    background: color-mix(in srgb, var(--color-paper) 78%, transparent);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
     content: '';
   }
   /* The sky behind the page. --sun-x and --sun-y are where the sun is in the window, and
@@ -302,24 +304,27 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
      its own, and being fixed it is never repainted on scroll. The circle is the arc's own
      (radius 0.784 of the chord, centre 0.604 of it below the rail). */
   .sky-haze {
-    /* Solid to just under the arc, then an eased fall-off (cosine stops) over --fade, so the
-       edge can barely be seen and the haze reaches about the sun's height above the arc. */
+    /* Translucent atmospheric veil inside the arc: lets the live starry sky / clouds read clearly
+       inside the dome while softly blending what sits behind it in both light and dark modes. */
     --reach: calc(var(--w) * 0.7844 - var(--ball) * 0.25);
     --fade: calc(var(--w) * 0.1 + var(--ball) * 0.9);
     --haze: radial-gradient(
       circle at 50% calc(100% - var(--rail) + var(--w) * 0.6044),
-      rgb(0 0 0 / 1) calc(var(--reach) + var(--fade) * 0),
-      rgb(0 0 0 / 0.962) calc(var(--reach) + var(--fade) * 0.125),
-      rgb(0 0 0 / 0.854) calc(var(--reach) + var(--fade) * 0.25),
-      rgb(0 0 0 / 0.691) calc(var(--reach) + var(--fade) * 0.375),
-      rgb(0 0 0 / 0.5) calc(var(--reach) + var(--fade) * 0.5),
-      rgb(0 0 0 / 0.309) calc(var(--reach) + var(--fade) * 0.625),
-      rgb(0 0 0 / 0.146) calc(var(--reach) + var(--fade) * 0.75),
-      rgb(0 0 0 / 0.038) calc(var(--reach) + var(--fade) * 0.875),
+      rgb(0 0 0 / 0.68) calc(var(--reach) - var(--arc)),
+      rgb(0 0 0 / 0.52) calc(var(--reach) + var(--fade) * 0),
+      rgb(0 0 0 / 0.49) calc(var(--reach) + var(--fade) * 0.125),
+      rgb(0 0 0 / 0.43) calc(var(--reach) + var(--fade) * 0.25),
+      rgb(0 0 0 / 0.34) calc(var(--reach) + var(--fade) * 0.375),
+      rgb(0 0 0 / 0.24) calc(var(--reach) + var(--fade) * 0.5),
+      rgb(0 0 0 / 0.14) calc(var(--reach) + var(--fade) * 0.625),
+      rgb(0 0 0 / 0.065) calc(var(--reach) + var(--fade) * 0.75),
+      rgb(0 0 0 / 0.018) calc(var(--reach) + var(--fade) * 0.875),
       rgb(0 0 0 / 0) calc(var(--reach) + var(--fade) * 1)
     );
     z-index: 39;
-    background: var(--color-paper);
+    background: color-mix(in srgb, var(--color-paper) 74%, transparent);
+    -webkit-backdrop-filter: blur(2.5px);
+    backdrop-filter: blur(2.5px);
     -webkit-mask-image: var(--haze);
     mask-image: var(--haze);
   }

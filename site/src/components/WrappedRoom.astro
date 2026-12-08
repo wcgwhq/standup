@@ -95,6 +95,68 @@ const { label, hint, poster } = Astro.props;
   :root[data-room-under] .sky-haze {
     display: none;
   }
+
+  /* Quiet poster-sheet scroll cue below the footer so visitors know the page continues into the room. */
+  .wr-cue-wrap {
+    display: flex;
+    justify-content: center;
+    padding-top: 1.5rem;
+  }
+  .room-cue {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.9rem;
+    border: 1.5px solid currentColor;
+    background: transparent;
+    color: var(--color-accent-text);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      opacity 200ms ease,
+      background-color 160ms ease,
+      color 160ms ease;
+  }
+  .room-cue[hidden] {
+    display: none;
+  }
+  .room-cue[data-state='loading'] {
+    opacity: 0.65;
+    cursor: default;
+  }
+  .room-cue[data-state='loading'] .room-cue-arrow {
+    display: none;
+  }
+  .room-cue[data-state='ready']:hover,
+  .room-cue[data-state='ready']:focus-visible {
+    background: var(--color-accent-text);
+    color: light-dark(#f1f3f2, #171614);
+  }
+  .room-cue-arrow {
+    display: inline-block;
+    animation: room-cue-nudge 1.8s ease-in-out infinite;
+  }
+  @keyframes room-cue-nudge {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(3px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .room-cue-arrow {
+      animation: none;
+    }
+  }
+  :root[data-room-way='plain'] .room-cue {
+    display: none;
+  }
 </style>
 
 <script>
@@ -104,6 +166,8 @@ const { label, hint, poster } = Astro.props;
   const cell = document.querySelector<HTMLElement>('.room');
   const canvas = cell?.querySelector('canvas');
   const hint = cell?.querySelector<HTMLElement>('.room-hint');
+  const cue = document.querySelector<HTMLButtonElement>('.room-cue');
+  const cueText = cue?.querySelector<HTMLElement>('.room-cue-text');
   if (cell && canvas && hint) {
     const root = document.documentElement;
     const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -125,13 +189,28 @@ const { label, hint, poster } = Astro.props;
     let opening = false;
     let closing = 0;
 
+    const setCue = (state: 'hidden' | 'loading' | 'ready') => {
+      if (!cue || !cueText) return;
+      if (state === 'hidden' || still.matches) {
+        cue.hidden = true;
+        return;
+      }
+      cue.dataset.state = state;
+      cueText.textContent = (state === 'ready' ? cue.dataset.ready : cue.dataset.loading) ?? '';
+      cue.hidden = false;
+    };
+    cue?.addEventListener('click', () => {
+      if (cue.dataset.state !== 'ready') return;
+      window.scrollTo({ top: root.scrollHeight, behavior: still.matches ? 'auto' : 'smooth' });
+    });
+
     /** The page's last screenful, drawn on the display's glass at the size the window shows it. */
     const paint = () => {
       if (!room) return;
       const [w, h] = [root.clientWidth, innerHeight];
       const on = room.windowOn(w / h);
       const glass = room.glass;
-      glass.width = Math.min(4096, Math.ceil((w * Math.min(devicePixelRatio || 1, 2)) / on.w));
+      glass.width = Math.min(2048, Math.ceil((w * Math.min(devicePixelRatio || 1, 2)) / on.w));
       glass.height = Math.round(glass.width * room.glassTall);
       const pen = glass.getContext('2d');
       if (!pen) return;
@@ -156,13 +235,12 @@ const { label, hint, poster } = Astro.props;
       painting = window.setTimeout(paint, 120);
     };
 
-    /** The room in the page's place, or the page back in its own. The display glitches at the change. */
+    /** The room in the page's place, or the page back in its own. */
     const show = (next: boolean) => {
       open = next;
       opening = false;
       root.toggleAttribute('data-room-open', open);
       for (const page of pages) page.inert = open;
-      if (open) room?.glitch();
     };
 
     /** How far the scroll has come along the way in, and everything that follows from it. */
@@ -181,8 +259,12 @@ const { label, hint, poster } = Astro.props;
       if (!flown) {
         root.toggleAttribute('data-room-open', (open = wanted));
       } else if (wanted && !open) {
-        // The room takes the page's place with the first frame it draws from here.
-        opening = true;
+        // Trigger the display glitch BEFORE the first frame renders so the page-to-screen handoff
+        // is masked on frame 1 instead of a frame late.
+        if (!opening) {
+          opening = true;
+          room.glitch();
+        }
       } else if (!wanted && open && !closing) {
         // Back at the display: one flicker of it, three frames long, and the page is there. The
         // scroll that brought the reader here goes on, and must not find the page held still.
@@ -214,153 +296,168 @@ const { label, hint, poster } = Astro.props;
       hint.hidden = true;
     };
 
-    // Nothing is fetched, compiled or drawn until the reader is near the page's end.
-    const near = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        near.disconnect();
-        // The picture is named for screen readers, and can take the keyboard, only while it is there.
-        room = mountRoom(
-          canvas,
-          '/wrapped/',
-          cell.dataset.poster ?? '',
-          (drawn) => {
-            if (drawn) {
-              canvas.removeAttribute('aria-hidden');
-              canvas.setAttribute('role', 'img');
-              canvas.setAttribute('aria-label', canvas.dataset.label ?? '');
-              canvas.tabIndex = 0;
-              root.dataset.roomWay = still.matches ? 'plain' : 'flown';
-              paint();
-            } else {
-              canvas.setAttribute('aria-hidden', 'true');
-              canvas.removeAttribute('role');
-              canvas.removeAttribute('aria-label');
-              canvas.removeAttribute('tabindex');
-              delete root.dataset.roomWay;
-              for (const name of ['data-room-in', 'data-room-under']) root.removeAttribute(name);
-              show(false);
-            }
-            sync();
-          },
-          () => opening && show(true),
-        );
-        if (!room) return;
-        const live = room;
-
-        // The hour is the sun dial's: it writes the day as 0 to 1 in --t on its own element. The
-        // page changes colour with it, so the display's picture of the page is drawn again.
-        const dial = document.getElementById('sun-dial');
-        const hour = () => {
-          const t = dial?.style.getPropertyValue('--t');
-          const now = new Date();
-          live.setMinute(t ? Math.round(Number(t) * 1440) : now.getHours() * 60 + now.getMinutes());
-          repaint();
-        };
-        if (dial) new MutationObserver(hour).observe(dial, { attributes: true, attributeFilter: ['style'] });
-        hour();
-        new ResizeObserver(() => live.resize()).observe(canvas);
-        live.resize();
-
-        // The picture is drawn again whenever the page changes size, and the way in follows the scroll.
-        const settle = () => {
-          if (!root.dataset.roomWay) return;
-          repaint();
-          sync();
-        };
-        const sized = new ResizeObserver(settle);
-        for (const page of pages) sized.observe(page);
-        addEventListener('resize', settle);
-        addEventListener('scroll', sync, { passive: true });
-        document.fonts.ready.then(repaint, () => {});
-        still.addEventListener('change', () => {
-          if (!root.dataset.roomWay) return;
-          root.dataset.roomWay = still.matches ? 'plain' : 'flown';
-          show(false);
-          settle();
-        });
-        // As a plain picture, the room is drawn only while it is on the screen.
-        new IntersectionObserver((list) => {
-          within = list.some((entry) => entry.isIntersecting);
-          if (root.dataset.roomWay === 'plain') sync();
-        }).observe(cell);
-
-        // A drag turns the head by what it covers; a press let go where it began walks to the
-        // floor under it. A mouse that only moves is shown where a click would take it.
-        const at = (event: PointerEvent): [number, number] => {
-          const box = canvas.getBoundingClientRect();
-          return [
-            ((event.clientX - box.left) / box.width) * 2 - 1,
-            1 - ((event.clientY - box.top) / box.height) * 2,
-          ];
-        };
-        let from: { x: number; y: number; moved: boolean } | null = null;
-        canvas.addEventListener('pointerdown', (event) => {
-          if (event.button || travel < 1) return;
-          from = { x: event.clientX, y: event.clientY, moved: false };
-          canvas.setPointerCapture(event.pointerId);
-          canvas.toggleAttribute('data-held', true);
-        });
-        canvas.addEventListener('pointermove', (event) => {
-          if (!from) {
-            if (event.pointerType === 'mouse') canvas.toggleAttribute('data-floor', live.point(...at(event)));
-            return;
+    // Start loading early (once the page settles or the reader starts scrolling) so the 3D room
+    // is already downloaded, compiled, and painted onto the display before they reach the footer.
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      removeEventListener('scroll', onEarlyScroll);
+      room = mountRoom(
+        canvas,
+        '/wrapped/',
+        cell.dataset.poster ?? '',
+        (drawn) => {
+          if (drawn) {
+            canvas.removeAttribute('aria-hidden');
+            canvas.setAttribute('role', 'img');
+            canvas.setAttribute('aria-label', canvas.dataset.label ?? '');
+            canvas.tabIndex = 0;
+            root.dataset.roomWay = still.matches ? 'plain' : 'flown';
+            setCue(still.matches ? 'hidden' : 'ready');
+            paint();
+          } else {
+            canvas.setAttribute('aria-hidden', 'true');
+            canvas.removeAttribute('role');
+            canvas.removeAttribute('aria-label');
+            canvas.removeAttribute('tabindex');
+            delete root.dataset.roomWay;
+            setCue('hidden');
+            for (const name of ['data-room-in', 'data-room-under']) root.removeAttribute(name);
+            show(false);
           }
-          const [dx, dy] = [event.clientX - from.x, event.clientY - from.y];
-          if (!from.moved && Math.hypot(dx, dy) < 6) return;
-          const turn = live.wide() / canvas.clientWidth;
-          live.point(null);
-          live.look(-dx * turn, dy * turn);
-          from = { x: event.clientX, y: event.clientY, moved: true };
-          seenMoving();
-        });
-        const letGo = (event: PointerEvent) => {
-          if (from && !from.moved && event.type === 'pointerup' && live.go(...at(event))) seenMoving();
-          from = null;
-          canvas.removeAttribute('data-held');
-        };
-        canvas.addEventListener('pointerup', letGo);
-        canvas.addEventListener('pointercancel', letGo);
-        canvas.addEventListener('pointerleave', () => {
-          live.point(null);
-          canvas.removeAttribute('data-floor');
-        });
+          sync();
+        },
+        () => opening && show(true),
+      );
+      if (!room) {
+        setCue('hidden');
+        return;
+      }
+      setCue('loading');
+      const live = room;
 
-        // With the room in focus, the arrow keys (or W, A, S and D) walk, and Escape lets go of it.
-        const keys = new Set<string>();
-        const steps: Record<string, [number, number]> = {
-          ArrowUp: [1, 0],
-          ArrowDown: [-1, 0],
-          ArrowLeft: [0, -1],
-          ArrowRight: [0, 1],
-          w: [1, 0],
-          s: [-1, 0],
-          a: [0, -1],
-          d: [0, 1],
-        };
-        const stride = () => {
-          const sum = [...keys].reduce(([f, r], key) => [f + steps[key][0], r + steps[key][1]], [0, 0]);
-          live.walk(Math.sign(sum[0]), Math.sign(sum[1]));
-        };
-        canvas.addEventListener('keydown', (event) => {
-          if (event.key === 'Escape') return canvas.blur();
-          if (!(event.key in steps) || event.metaKey || event.ctrlKey || event.altKey || travel < 1) return;
-          event.preventDefault();
-          keys.add(event.key);
-          stride();
-          seenMoving();
-        });
-        canvas.addEventListener('keyup', (event) => {
-          keys.delete(event.key);
-          stride();
-        });
-        canvas.addEventListener('blur', () => {
-          keys.clear();
-          stride();
-        });
-      },
-      { rootMargin: '1200px' },
-    );
-    near.observe(cell);
+      // The hour is the sun dial's: it writes the day as 0 to 1 in --t on its own element. The
+      // page changes colour with it, so the display's picture of the page is drawn again.
+      const dial = document.getElementById('sun-dial');
+      const hour = () => {
+        const t = dial?.style.getPropertyValue('--t');
+        const now = new Date();
+        live.setMinute(t ? Math.round(Number(t) * 1440) : now.getHours() * 60 + now.getMinutes());
+        repaint();
+      };
+      if (dial) new MutationObserver(hour).observe(dial, { attributes: true, attributeFilter: ['style'] });
+      hour();
+      new ResizeObserver(() => live.resize()).observe(canvas);
+      live.resize();
+
+      // The picture is drawn again whenever the page changes size, and the way in follows the scroll.
+      const settle = () => {
+        if (!root.dataset.roomWay) return;
+        repaint();
+        sync();
+      };
+      const sized = new ResizeObserver(settle);
+      for (const page of pages) sized.observe(page);
+      addEventListener('resize', settle);
+      addEventListener('scroll', sync, { passive: true });
+      document.fonts.ready.then(repaint, () => {});
+      still.addEventListener('change', () => {
+        if (!root.dataset.roomWay) return;
+        root.dataset.roomWay = still.matches ? 'plain' : 'flown';
+        show(false);
+        settle();
+      });
+      // As a plain picture, the room is drawn only while it is on the screen.
+      new IntersectionObserver((list) => {
+        within = list.some((entry) => entry.isIntersecting);
+        if (root.dataset.roomWay === 'plain') sync();
+      }).observe(cell);
+
+      // A drag turns the head by what it covers; a press let go where it began walks to the
+      // floor under it. A mouse that only moves is shown where a click would take it.
+      const at = (event: PointerEvent): [number, number] => {
+        const box = canvas.getBoundingClientRect();
+        return [
+          ((event.clientX - box.left) / box.width) * 2 - 1,
+          1 - ((event.clientY - box.top) / box.height) * 2,
+        ];
+      };
+      let from: { x: number; y: number; moved: boolean } | null = null;
+      canvas.addEventListener('pointerdown', (event) => {
+        if (event.button || travel < 1) return;
+        from = { x: event.clientX, y: event.clientY, moved: false };
+        canvas.setPointerCapture(event.pointerId);
+        canvas.toggleAttribute('data-held', true);
+      });
+      canvas.addEventListener('pointermove', (event) => {
+        if (!from) {
+          if (event.pointerType === 'mouse') canvas.toggleAttribute('data-floor', live.point(...at(event)));
+          return;
+        }
+        const [dx, dy] = [event.clientX - from.x, event.clientY - from.y];
+        if (!from.moved && Math.hypot(dx, dy) < 6) return;
+        const turn = live.wide() / canvas.clientWidth;
+        live.point(null);
+        live.look(-dx * turn, dy * turn);
+        from = { x: event.clientX, y: event.clientY, moved: true };
+        seenMoving();
+      });
+      const letGo = (event: PointerEvent) => {
+        if (from && !from.moved && event.type === 'pointerup' && live.go(...at(event))) seenMoving();
+        from = null;
+        canvas.removeAttribute('data-held');
+      };
+      canvas.addEventListener('pointerup', letGo);
+      canvas.addEventListener('pointercancel', letGo);
+      canvas.addEventListener('pointerleave', () => {
+        live.point(null);
+        canvas.removeAttribute('data-floor');
+      });
+
+      // With the room in focus, the arrow keys (or W, A, S and D) walk, and Escape lets go of it.
+      const keys = new Set<string>();
+      const steps: Record<string, [number, number]> = {
+        ArrowUp: [1, 0],
+        ArrowDown: [-1, 0],
+        ArrowLeft: [0, -1],
+        ArrowRight: [0, 1],
+        w: [1, 0],
+        s: [-1, 0],
+        a: [0, -1],
+        d: [0, 1],
+      };
+      const stride = () => {
+        const sum = [...keys].reduce(([f, r], key) => [f + steps[key][0], r + steps[key][1]], [0, 0]);
+        live.walk(Math.sign(sum[0]), Math.sign(sum[1]));
+      };
+      canvas.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') return canvas.blur();
+        if (!(event.key in steps) || event.metaKey || event.ctrlKey || event.altKey || travel < 1) return;
+        event.preventDefault();
+        keys.add(event.key);
+        stride();
+        seenMoving();
+      });
+      canvas.addEventListener('keyup', (event) => {
+        keys.delete(event.key);
+        stride();
+      });
+      canvas.addEventListener('blur', () => {
+        keys.clear();
+        stride();
+      });
+    };
+    const onEarlyScroll = () => {
+      if (scrollY > 120) start();
+    };
+    addEventListener('scroll', onEarlyScroll, { passive: true });
+    if (scrollY > 120) {
+      start();
+    } else if (typeof requestIdleCallback === 'function') {
+      requestIdleCallback(start, { timeout: 600 });
+    } else {
+      setTimeout(start, 400);
+    }
   }
 </script>

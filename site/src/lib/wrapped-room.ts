@@ -120,8 +120,8 @@ const sunSide = (u: number) => {
   const long = Math.hypot(x, z);
   return [x / long, z / long];
 };
-/** Toward the moon, which stays put. */
-const MOON = toward(11, 30);
+/** Toward the moon, framed cleanly in the upper-left arch fanlight opening at night. */
+const MOON = toward(12.2, -7.8);
 const SUN_STOPS = baked.sunStops;
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -155,10 +155,10 @@ const lightAt = (minute: number) => {
     mix3([1, 0.93, 0.81], mix3([1, 0.68, 0.38], [1, 0.42, 0.12], eve), low),
     11.0 * up * (1 - 0.14 * gold),
   );
-  const moonCol = scale3([0.46, 0.62, 1], 0.18 * (1 - day));
+  const moonCol = scale3([0.56, 0.72, 1], 0.66 * (1 - day));
   // What comes in from the sky: a touch cool in the morning and warm after noon, peach while the
-  // sun is low, the blue of the hour either side of the day, and at night almost nothing.
-  const NIGHT: Vec3 = [0.012, 0.02, 0.05];
+  // sun is low, the blue of the hour either side of the day, and silvery-blue moonlight at night.
+  const NIGHT: Vec3 = [0.032, 0.054, 0.112];
   const dusk = day * (1 - day) * 4;
   const hour = mix3([0.93, 0.99, 1.08], [1.05, 0.99, 0.92], smooth(0.15, 0.85, u));
   const air = mix3(
@@ -167,22 +167,20 @@ const lightAt = (minute: number) => {
     dusk * 0.65,
   );
   const meadow = mix3(NIGHT, scale3(air, mix(1.85, 0.95, gold)), day);
-  // The display and the lamps share a picture that already holds their colours. After dark the eye
-  // opens to them: their pools are what the room is seen by. By day the sun leads with moody
-  // shadow contrast so komorebi shafts, cast shadows and contact shadows read cinematically.
-  const lampLit = mix(3.1, 0.72 + 1.05 * gold, day);
-  const glow = scale3(mix3([0.86, 1, 1.3], [1, 1, 1], day), lampLit);
-  const within = mix3(mix3([0.88, 0.96, 1.12], [0.98, 0.94, 0.92], gold), [0.4, 0.54, 1], dusk * 0.65);
-  const fill = mix3(NIGHT, scale3(within, mix(1.38, 0.88, gold)), day);
-  // The sky as the eye sees it: deep overhead, pale and bright at the horizon, peach there while
-  // the sun is low. And what it lays on the ground out of doors.
-  const skyHigh = mix3([0.003, 0.006, 0.016], mix3([0.045, 0.135, 0.46], [0.05, 0.1, 0.3], gold), day);
+  // At night the room stays hushed and restful: quiet architectural mood glow while a focused
+  // warm desk lamp pool illuminates the workspace and lets the moonlit garden read outside.
+  const lampLit = mix(0.22, 0.36 + 0.95 * gold, day);
+  const glow = scale3(mix3([0.92, 0.96, 1.06], [1, 1, 1], day), lampLit);
+  const within = mix3(mix3([0.91, 0.98, 1.14], [1.0, 0.96, 0.92], gold), [0.4, 0.54, 1], dusk * 0.65);
+  const fill = mix3([0.012, 0.022, 0.048], scale3(within, mix(2.65, 1.55, gold)), day);
+  // The sky as the eye sees it: deep starry indigo at night, pale and bright at the horizon by day.
+  const skyHigh = mix3([0.011, 0.024, 0.068], mix3([0.045, 0.135, 0.46], [0.05, 0.1, 0.3], gold), day);
   const horizon = mix3(
     mix3([0.3, 0.5, 0.88], mix3([0.6, 0.62, 0.7], [0.8, 0.5, 0.3], eve), gold),
     [0.3, 0.45, 0.85],
     dusk * 0.6,
   );
-  const skyLow = mix3([0.006, 0.011, 0.026], horizon, day);
+  const skyLow = mix3([0.022, 0.044, 0.095], horizon, day);
   const skyIrr: Vec3 = [0.6 * meadow[0], 0.74 * meadow[1], meadow[2]];
   // The sun's bounced light is baked at a few points of its day: fade between the two nearest.
   const last = SUN_STOPS.length - 1;
@@ -196,7 +194,7 @@ const lightAt = (minute: number) => {
     fill,
     glow,
     moonCol,
-    ...SUN_STOPS.map((_, i) => scale3(sunCol, 1.5 * (i === after ? part : i === after - 1 ? 1 - part : 0))),
+    ...SUN_STOPS.map((_, i) => scale3(sunCol, 2.25 * (i === after ? part : i === after - 1 ? 1 - part : 0))),
   ];
   // One light casts shadows at a time. The sun and the moon are never both more than a trace.
   const sunny = sunCol[0] + sunCol[1] + sunCol[2] >= moonCol[0] + moonCol[1] + moonCol[2];
@@ -211,10 +209,10 @@ const lightAt = (minute: number) => {
     sunSide: sunSide(u),
     day,
     screen: 1.1,
-    exposure: mix(2.45, mix(1.16, 1.34, gold), day),
-    // Visible volumetric sun shafts slicing through the arched windows + subtle 35mm film halation.
+    exposure: mix(1.42, mix(1.36, 1.46, gold), day),
+    // Visible volumetric sun shafts by day (never moon god-rays at night) + subtle 35mm halation.
     haze: sunny ? mix(0.115, 0.21, gold) : 0,
-    veil: mix(0.12, 0.085 + 0.055 * gold, day),
+    veil: mix(0.085, 0.085 + 0.055 * gold, day),
     // How much of what is seen a metre of the garden's air takes: more while the sun is low.
     mist: mix(1 / 300, mix(1 / 170, 1 / 210, eve), low) * day + (1 - day) / 320,
   };
@@ -313,6 +311,10 @@ vec3 sky(vec3 way) {
   vec3 col = mix(uSkyLow, uSkyHigh, 1.0 - pow(clamp(1.0 - up, 0.0, 1.0), 3.5));
   col += uAfterglow * exp(-up * 6.0) * (0.3 + 0.7 * pow(max(0.5 + 0.5 * dot(normalize(way.xz + 1e-4), uSunSide), 0.0), 2.0));
   col += uKeyCol * (0.023 * pow(near, 5.0) + 0.09 * pow(near, 40.0) + 0.7 * pow(near, 500.0));
+  if (uNight > 0.01) {
+    // Soft silvery-blue lunar atmospheric halo around the moon in the night sky.
+    col += uNight * vec3(0.32, 0.48, 0.82) * (0.045 * pow(near, 10.0) + 0.14 * pow(near, 70.0) + 0.45 * pow(near, 380.0));
+  }
   float cloud = 0.0;
   if (way.y > 0.0) {
     // The ceiling is curved a little, so the heaps low in the sky do not crowd into one band.
@@ -325,13 +327,29 @@ vec3 sky(vec3 way) {
     float lit = exp(-9.0 * max(behind - 0.44, 0.0)) * (0.6 + 0.4 * smoothstep(0.72, 0.52, thick));
     vec3 shaded = uSkyLow * vec3(0.78, 0.66, 0.54);
     vec3 white = uSkyLow * 0.75 + uKeyCol * (0.15 + 0.19 * pow(near, 6.0)) + 0.5 * uAfterglow;
-    col = mix(col, mix(shaded, white, lit), cloud * 0.94);
-    // The stars: round points, each its own brightness.
-    vec3 grid = way * 420.0, cell = floor(grid), within = fract(grid) - 0.5;
+    col = mix(col, mix(shaded, white, lit), cloud * mix(0.94, 0.42, uNight));
+    // The stars: crisp pinpoint starfield clearly visible through the arched windows at night.
+    vec3 grid = way * 380.0, cell = floor(grid), within = fract(grid) - 0.5;
     float pick = hash(cell.xz + cell.y * 31.7);
-    col += uNight * step(0.997, pick) * (0.3 + 0.7 * (pick - 0.997) / 0.003) * exp(-28.0 * dot(within, within)) * vec3(0.9, 1.0, 1.25) * (1.0 - cloud);
+    col += uNight * step(0.994, pick) * (0.28 + 0.95 * (pick - 0.994) / 0.006) * exp(-24.0 * dot(within, within)) * vec3(0.88, 0.96, 1.2) * (1.0 - cloud * 0.7);
   }
-  return col + uKeyCol * 50.0 * smoothstep(0.99988, 0.99996, near) * (1.0 - cloud);
+  // Daytime sun disc, or a luminous cratered moon disc framed in the night sky.
+  vec3 sunDisc = uKeyCol * 50.0 * smoothstep(0.99988, 0.99996, near) * (1.0 - uNight) * (1.0 - cloud);
+  vec3 moonDisc = vec3(0.0);
+  if (uNight > 0.01 && near > 0.9985) {
+    vec3 mRight = normalize(cross(vec3(0.0, 1.0, 0.0), uKey));
+    vec3 mUp = cross(uKey, mRight);
+    vec2 mUv = vec2(dot(way - uKey, mRight), dot(way - uKey, mUp)) / 0.024;
+    float r2 = dot(mUv, mUv);
+    float disc = 1.0 - smoothstep(0.88, 1.02, sqrt(r2));
+    if (disc > 0.0) {
+      float maria = fbm(mUv * 2.6 + vec2(3.4, 1.7));
+      float limb = sqrt(max(1.0 - r2 * 0.82, 0.12));
+      vec3 lunar = mix(vec3(0.70, 0.74, 0.80), vec3(1.04, 1.03, 0.99), smoothstep(0.32, 0.68, maria)) * (0.72 + 0.28 * limb);
+      moonDisc = uNight * lunar * 3.2 * disc * (1.0 - cloud * 0.35);
+    }
+  }
+  return col + sunDisc + moonDisc;
 }
 
 // What is far takes the colour of the air in between. The garden's air is thick with it near
@@ -486,8 +504,9 @@ float reached(vec3 p, vec3 n) {
 }
 
 void main() {
-  // The floor reflects what stands on it, not itself and not what lies below it.
-  if (uUnder && vP.y < 0.004) discard;
+  // The floor reflects what stands on it, not itself and not what lies below it. Keep walls,
+  // baseboards and furniture solid all the way to y = 0 so no sliver leaks outdoor light under them.
+  if (uUnder && ((vP.y < 0.005 && vN.y > 0.75) || vP.y < -0.002)) discard;
   vec3 col;
   if (uKind == 5) {
     // The land: its own colour with the grain of grass too small to draw, in the sun and the sky.
@@ -545,8 +564,13 @@ void main() {
     col = hazed(col, vP);
   } else if (uKind == 2) {
     // A shade lit from inside is brightest where it faces the eye, and dims as it turns away.
+    // At night, keep the desk lamp bulb warmly bright and quiet down secondary room fixtures
+    // into soft mood accents so the room stays restful and intimate.
     float faces = abs(dot(normalize(vN), normalize(uEye - vP)));
-    col = uColour * mix(0.55, 1.15, faces * faces);
+    float nearDesk = 1.0 - smoothstep(0.25, 0.70, length(vP - vec3(-0.60, 1.15, 3.77)));
+    float isShelf = step(0.0, vP.x) * step(vP.z, 0.45) * step(0.85, vP.y);
+    float nightDim = mix(1.0, max(mix(0.14, 0.95, nearDesk), 0.38 * isShelf), uNight);
+    col = uColour * mix(0.55, 1.15, faces * faces) * nightDim;
   } else {
     vec3 paint = uColour;
     if (uPictured) paint = pow(texture(uPicture, vUv).rgb, vec3(2.2)) * uWash;
@@ -575,15 +599,53 @@ void main() {
     float fresnel = pow(1.0 - nv, 4.0);
     float metalFill = mix(1.0, 0.38 + 0.42 * fresnel, uMetal);
     col = paint * lit * metalFill * clamp(1.0 + 0.9 * (dot(n, source) - dot(level, source)), 0.4, 1.6);
-    // Physically-based environment reflection probe (Cycles 360 IBL) filtered by surface roughness.
+    // Physically-based environment reflection probe (Cycles 360 IBL) with specular occlusion so
+    // dark crevices, baseboards and pot undersides never pick up unoccluded grazing sky halos.
     vec3 refl = reflect(-eye, n);
     vec2 envUv = vec2(0.5 + atan(refl.x, -refl.z) / 6.2831853, 0.5 - asin(clamp(refl.y, -1.0, 1.0)) / 3.14159265);
     vec3 envCol = pow(textureLod(uEnv, envUv, rough * 6.0).rgb, vec3(2.2));
-    float envLum = clamp(dot(lit, vec3(0.28, 0.52, 0.20)), 0.03, 2.0);
+    float envLum = clamp(dot(lit, vec3(0.28, 0.52, 0.20)), 0.0, 2.0);
     vec3 F0 = mix(vec3(0.04), paint, uMetal);
     vec3 F = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - nv, 5.0);
     vec3 envTint = mix(vec3(1.0), vec3(0.45, 0.54, 0.78), uNight * 0.7);
-    col += envCol * envTint * (0.35 + 0.65 * envLum) * F * mix(0.75, 1.45, uMetal) * (1.0 - 0.55 * rough * rough);
+    float specOcc = mix(smoothstep(0.015, 0.24, envLum) * min(envLum * 1.35, 1.0), 0.18 + 0.82 * envLum, uMetal);
+    float roughAtten = mix((1.0 - rough) * (1.0 - rough), 1.0 - 0.5 * rough * rough, uMetal);
+    col += envCol * envTint * specOcc * F * mix(0.65, 1.45, uMetal) * roughAtten;
+    // Soft overhead architectural skylight daylight wash by day, occluded strictly by local baked
+    // irradiance so open surfaces brighten happily while contact corners stay deeply grounded.
+    float skyOpen = (1.0 - uNight) * smoothstep(0.02, 0.22, envLum) * (0.45 + 0.55 * max(n.y, 0.0));
+    col += paint * (1.0 - uMetal) * vec3(0.98, 0.995, 1.03) * 0.17 * skyOpen;
+    // Focused late-night warm desk-lamp spotlight + subtle display glow: lights the desk, books,
+    // keepsakes, chair and Persian rug beneath in an intimate pool while the rest of the room
+    // stays hushed and restful so the moonlit garden and night sky read clearly through the arches.
+    if (uNight > 0.01 && vP.x >= uOutside) {
+      vec3 dPos = vec3(-0.60, 1.15, 3.77);
+      vec3 toL = dPos - vP;
+      float dLen = length(toL);
+      if (dLen < 2.4 && vP.y < 1.24) {
+        vec3 dDir = toL / max(dLen, 1e-4);
+        vec3 aim = normalize(vec3(0.14, -0.92, -0.36));
+        float cone = smoothstep(0.32, 0.84, dot(-dDir, aim));
+        float fall = cone / (0.16 + dLen * dLen * 1.45) * (1.0 - smoothstep(1.35, 2.35, dLen));
+        // Soft desk-shadow under the oak tabletop so light spills gently around the desk onto the rug.
+        float underDesk = (vP.y < 0.72 && abs(vP.x + 0.48) < 0.36 && abs(vP.z - 3.18) < 0.82) ? 0.32 : 1.0;
+        float ndl = max(dot(n, dDir), 0.0);
+        vec3 warmDesk = vec3(1.0, 0.65, 0.30) * (1.68 * uNight * fall * underDesk);
+        col += paint * (1.0 - uMetal) * warmDesk * ndl;
+        vec3 dHalf = normalize(dDir + eye);
+        float dSpec = pow(max(dot(n, dHalf), 0.0), mix(8.0, 48.0, 1.0 - rough)) * (1.0 - rough) * 0.45;
+        col += warmDesk * mix(vec3(0.04), paint, uMetal) * dSpec * ndl;
+      }
+      // Subtle cool-white monitor spill right onto the keyboard, leather mat and desk front.
+      vec3 mPos = vec3(-0.30, 1.04, 3.18);
+      vec3 toM = mPos - vP;
+      float mLen = length(toM);
+      if (mLen < 1.15 && vP.x > -0.34) {
+        vec3 mDir = toM / max(mLen, 1e-4);
+        float mFall = max(dot(n, mDir), 0.0) / (0.20 + mLen * mLen * 2.8) * (1.0 - smoothstep(0.65, 1.15, mLen));
+        col += paint * (1.0 - uMetal) * vec3(0.76, 0.86, 1.0) * (0.24 * uNight * mFall);
+      }
+    }
     // And a smooth surface gives a little of that light back as a direct window sheen.
     float smooth_ = (1.0 - rough) * (1.0 - rough);
     float sheen = pow(max(dot(refl, source), 0.0), 2.0 + 40.0 * smooth_) * smooth_;
@@ -605,9 +667,10 @@ void main() {
     }
     if (uGloss > 0.0 && !uUnder) {
       // A sealed floor gives back the room above it: most at a glancing angle, blurred by its
-      // finish, bent a little by each board's own slopes, and more off a pale board than a dark one.
+      // finish, bent a little by each board's own slopes, occluded in wall/object contact crevices.
       float glance = 0.04 + 0.96 * pow(clamp(1.0 - dot(level, eye), 0.0, 1.0), 5.0);
-      col += textureLod(uMirror, gl_FragCoord.xy / uPort + slope * 0.012, 1.0 + 6.0 * rough).rgb * glance * uGloss * (0.5 + paint.g);
+      float floorOcc = smoothstep(0.015, 0.14, envLum);
+      col += textureLod(uMirror, gl_FragCoord.xy / uPort + slope * 0.006, 1.0 + 4.5 * rough).rgb * glance * uGloss * floorOcc * (0.5 + paint.g);
     }
     if (uRing.w > 0.0 && level.y > 0.9 && vP.y < 0.03) {
       // Where a click would walk to: a hairline circle on the floor and a dot at its middle.
@@ -621,10 +684,10 @@ void main() {
       vec2 at = vUv;
       float part = 0.0, dim = 1.0;
       if (uGlitch.x > 0.0) {
-        float tick = floor(uGlitch.y * 24.0), band = floor(at.y * (10.0 + 30.0 * hash(vec2(tick, 3.0))));
-        if (hash(vec2(band, tick)) > 1.0 - 0.45 * uGlitch.x) at.x += (hash(vec2(tick, band)) - 0.5) * 0.14 * uGlitch.x;
-        part = 0.006 * uGlitch.x * (0.5 + hash(vec2(tick, 9.0)));
-        dim = hash(vec2(floor(at.y * 240.0), tick)) > 1.0 - 0.08 * uGlitch.x ? 0.72 : 1.0;
+        float tick = floor(uGlitch.y * 28.0), band = floor(at.y * (10.0 + 32.0 * hash(vec2(tick, 3.0))));
+        if (hash(vec2(band, tick)) > 1.0 - 0.55 * uGlitch.x) at.x += (hash(vec2(tick, band)) - 0.5) * 0.18 * uGlitch.x;
+        part = 0.011 * uGlitch.x * (0.5 + hash(vec2(tick, 9.0)));
+        dim = hash(vec2(floor(at.y * 220.0), tick)) > 1.0 - 0.14 * uGlitch.x ? 0.64 : 1.0;
       }
       vec3 page = vec3(texture(uGlass, at + vec2(part, 0.0)).r, texture(uGlass, at).g, texture(uGlass, at - vec2(part, 0.0)).b);
       col = col * (1.0 - uAlone) + pow(page, vec3(2.2)) * uScreen * dim;
@@ -858,21 +921,6 @@ void main() {
     float left = max(n - got, 0.0), own = 1.0 - smoothstep(0.5, 1.5, mine);
     col = (sum + left * mix(got > 0.0 ? sum / got : here.rgb, here.rgb, own)) / max(got, n);
   }
-  // Screen-space contact AO: grounds chair legs, casters, desk feet, books and drawer seams.
-  if (deep < 9.5) {
-    float ddx = clamp(dFdx(deep), -0.05, 0.05), ddy = clamp(dFdy(deep), -0.05, 0.05);
-    float rad = clamp(0.18 / max(deep, 0.5), 0.0035, 0.025);
-    float occ = 0.0, aoTurn = 6.2831853 * scatter(gl_FragCoord.xy + uTick * 1.37 + 11.0);
-    for (int i = 0; i < 8; i++) {
-      float a = aoTurn + 2.39996 * float(i), r = rad * sqrt((float(i) + 0.5) / 8.0);
-      vec2 off = vec2(cos(a), sin(a)) * r * vec2(uPixel.x / uPixel.y, 1.0);
-      float sd = metres(vAt + off);
-      float diff = (deep + ddx * off.x / uPixel.x + ddy * off.y / uPixel.y) - sd;
-      if (diff > 0.0025 && diff < 0.34)
-        occ += smoothstep(0.0025, 0.032, diff) * (1.0 - smoothstep(0.12, 0.34, diff));
-    }
-    col *= 1.0 - 0.74 * (occ / 8.0) * (1.0 - smoothstep(6.0, 9.5, deep));
-  }
   // The beams: four slanted reads, each already the mean of four points of the half-size sheet.
   float beam = 0.0;
   if (uHaze > 0.0)
@@ -1029,7 +1077,7 @@ void main() {
   col = pow(max(col, 0.0), vec3(uGrade.x));
   float bright = dot(col, vec3(0.2126, 0.7152, 0.0722));
   col = bright + uGrade.y * (col - bright);
-  col *= mix(vec3(0.94, 1.0, 1.07), vec3(1.03, 1.0, 0.96), smoothstep(0.05, 0.6, bright));
+  col *= mix(vec3(0.96, 1.0, 1.05), vec3(1.005, 1.0, 0.995), smoothstep(0.05, 0.65, bright));
   col = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * col;
   // Grain the size of a point of the page, new in every frame, and least where the frame is brightest.
   vec2 speck = floor(gl_FragCoord.xy * uGrain) + 61.0 * fract(uTick * 0.0731);
@@ -1212,7 +1260,7 @@ export const mountRoom = (
   let aim: [number, number] | null = null;
   // When the display last began to glitch, and for how long it does.
   let glitched = -1e9;
-  const GLITCH = 420;
+  const GLITCH = 500;
   let seat = 0;
   let clock = 0;
   let frames = 0;
