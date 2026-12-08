@@ -14,11 +14,18 @@ interface Props {
   label: string;
   /** How to move, said once. */
   hint: string;
+  /** Quiet manifesto lines that drift in on the left while the visitor is in the room. */
+  epilogue: string;
   /** The poster on the wall: the name of its picture in public/wrapped. */
   poster: string;
 }
 
-const { label, hint, poster } = Astro.props;
+const { label, hint, epilogue, poster } = Astro.props;
+let lineStep = 0;
+const stanzas = epilogue.split('\n\n').map((stanza, stanzaIndex) => {
+  if (stanzaIndex > 0) lineStep += 1.6;
+  return stanza.split('\n').map((line) => ({ text: line, step: lineStep++ }));
+});
 ---
 
 <div class="room" data-poster={poster}>
@@ -27,6 +34,20 @@ const { label, hint, poster } = Astro.props;
     <p class="room-hint" hidden>
       {hint}
     </p>
+    <aside class="room-epilogue" aria-label="Epilogue">
+      {stanzas.map((lines) => (
+        <p class="room-epilogue-stanza">
+          {lines.map(({ text, step }) => (
+            <span class="room-epilogue-line" style={`--step:${step}`}>
+              {text}
+            </span>
+          ))}
+        </p>
+      ))}
+      <p class="room-epilogue-line room-signature" style={`--step:${lineStep + 1.6}`}>
+        Radu C
+      </p>
+    </aside>
   </div>
 </div>
 
@@ -67,6 +88,7 @@ const { label, hint, poster } = Astro.props;
     position: absolute;
     inset-block-start: 1rem;
     inset-inline: 0;
+    z-index: 3;
     width: fit-content;
     margin: 0 auto;
     padding: 0.3rem 0.6rem;
@@ -77,15 +99,161 @@ const { label, hint, poster } = Astro.props;
     pointer-events: none;
   }
 
+  /* Quiet epilogue letter anchored at the bottom-left of the room, drifting in on a breeze once
+     the camera settles and staying for as long as the visitor remains in the room. */
+  .room-epilogue {
+    position: absolute;
+    inset-block-start: auto;
+    inset-block-end: calc(var(--rail, 2rem) + 2.25rem);
+    inset-inline-start: clamp(1.5rem, 3.8vw, 3.25rem);
+    z-index: 2;
+    max-width: min(46ch, 34vw);
+    margin: 0;
+    color: rgb(255 253 248 / 0.96);
+    font-family: var(--font-sans);
+    font-size: calc(13.5px + 1pt);
+    font-weight: 360;
+    line-height: 1.68;
+    letter-spacing: 0.012em;
+    pointer-events: none;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+    text-shadow:
+      0 1px 14px rgb(10 8 6 / 0.58),
+      0 1px 3px rgb(10 8 6 / 0.44);
+  }
+  /* Broad, edge-free bottom-left corner film vignette so fine white type reads cleanly in bright
+     daylight without any visible box or floating oval. */
+  .room-epilogue::before {
+    position: fixed;
+    inset: auto auto 0 0;
+    z-index: -1;
+    width: min(58vw, 52rem);
+    height: min(78vh, 44rem);
+    background: radial-gradient(
+      ellipse 100% 100% at 0% 100%,
+      rgb(16 13 10 / 0.62) 0%,
+      rgb(16 13 10 / 0.44) 34%,
+      rgb(16 13 10 / 0.18) 60%,
+      rgb(16 13 10 / 0.04) 80%,
+      rgb(16 13 10 / 0) 100%
+    );
+    opacity: 0;
+    transition: opacity 0.35s ease-out;
+    pointer-events: none;
+    content: '';
+  }
+  :root[data-sky='night'] .room-epilogue::before {
+    background: radial-gradient(
+      ellipse 100% 100% at 0% 100%,
+      rgb(8 8 10 / 0.42) 0%,
+      rgb(8 8 10 / 0.22) 42%,
+      rgb(8 8 10 / 0) 85%
+    );
+  }
+  :root[data-room-in] .room-epilogue::before,
+  :root[data-room-way='plain'] .room-epilogue::before {
+    opacity: 1;
+    transition: opacity 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.2s;
+  }
+  @font-face {
+    font-family: 'Wrapped Signature';
+    src: url('../../../plugin/skills/standup/wrapped/fonts/caveat-latin-wght-normal.woff2') format('woff2');
+    font-weight: 400 700;
+    font-display: swap;
+  }
+  .room-signature {
+    margin: 0.3em 0 0;
+    font:
+      520 2.25rem/1.1 'Wrapped Signature',
+      cursive;
+    letter-spacing: -0.035em;
+    rotate: -4deg;
+    transform-origin: left center;
+    width: fit-content;
+  }
+  .room-epilogue-stanza {
+    margin: 0;
+  }
+  .room-epilogue-stanza + .room-epilogue-stanza {
+    margin-block-start: 0.85em;
+  }
+  .room-epilogue-line {
+    display: block;
+    opacity: 0;
+    transform: translate3d(-26px, 5px, 0) skewX(-3.5deg);
+    filter: blur(5px);
+    transition:
+      opacity 0.28s ease-out,
+      transform 0.32s ease-out,
+      filter 0.28s ease-out;
+    will-change: opacity, transform, filter;
+  }
+  :root[data-room-in] .room-epilogue-line {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) skewX(0deg);
+    filter: blur(0);
+    transition:
+      opacity 1.35s cubic-bezier(0.16, 1, 0.3, 1) calc(0.26s + var(--step, 0) * 0.13s),
+      transform 1.55s cubic-bezier(0.16, 1, 0.3, 1) calc(0.26s + var(--step, 0) * 0.13s),
+      filter 1.35s cubic-bezier(0.16, 1, 0.3, 1) calc(0.26s + var(--step, 0) * 0.13s);
+  }
+  :root[data-room-way='plain'] .room-epilogue-line {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition: none;
+  }
+  @media (max-width: 48rem) {
+    .room-epilogue {
+      inset-block-end: calc(var(--rail, 2rem) + 7.25rem);
+      inset-inline-start: 1.15rem;
+      max-width: min(46ch, calc(100vw - 2.3rem));
+      font-size: calc(13px + 1pt);
+      line-height: 1.6;
+    }
+    .room-epilogue::before {
+      width: 100vw;
+      height: 75vh;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .room-epilogue::before,
+    .room-epilogue-line {
+      transform: none;
+      filter: none;
+      transition: opacity 0.2s ease;
+    }
+    :root[data-room-in] .room-epilogue-line {
+      transition: opacity 0.2s ease;
+    }
+  }
+
   /* With reduced motion the room is a picture under the page: the footer above it needs no room
      left for the sun dial, and once the room is under the dial, the dial's strip of paper goes. */
   :root[data-room-way='plain'] .room {
     position: relative;
-    height: min(100svh, 125vw);
+    height: auto;
+    min-height: min(100svh, 125vw);
+    overflow: clip;
   }
   :root[data-room-way='plain'] .room-view {
-    position: absolute;
+    position: relative;
+    min-height: inherit;
     visibility: visible;
+    display: flow-root;
+  }
+  :root[data-room-way='plain'] .room-epilogue {
+    position: relative;
+    inset: auto;
+    margin: 5.25rem 1.15rem 9rem clamp(1.15rem, 4.2vw, 3.5rem);
+  }
+  @media (max-height: 42rem) {
+    :root[data-room-way='flown'][data-room-in] .room-epilogue {
+      max-height: calc(100svh - 12rem);
+      overflow-y: auto;
+      pointer-events: auto;
+    }
   }
   :root[data-room-way='plain']:has(.sun-dial:not([hidden])) .dial-clearance {
     padding-bottom: 2.5rem;

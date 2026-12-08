@@ -70,6 +70,9 @@ DEEP = 0.34  # deep architectural wall reveal for the arched windows
 # Each arch has a 1.38 m clear opening (radius 0.69 m), oak sill at y = 0.40 m,
 # semicircular spring line at y = 2.48 m and crown at y = 3.17 m.
 ARCHES = dict(centres=(1.50, 3.30, 5.10), radius=0.69, sill=0.40, spring=2.48, segs=64)
+# The paper stars hung in the arches for December, and how far each reaches from its middle.
+STAR_LIGHTS = [(ROOM['x0'] + 0.07, y, z) for y, z in zip((2.45, 2.36, 2.45), ARCHES['centres'])]
+STAR_SIZES = (0.15, 0.19, 0.15)
 DOORS = dict(
     z0=ARCHES['centres'][0] - ARCHES['radius'],
     z1=ARCHES['centres'][-1] + ARCHES['radius'],
@@ -213,6 +216,16 @@ PAINT = {
     'book_covers': dict(colour=(0.90, 0.90, 0.90), rough=0.56, picture='room/book-covers.webp'),
     'stone': dict(colour=(0.36, 0.34, 0.31), rough=0.85),
     'grass': dict(colour=(0.11, 0.18, 0.04), rough=1.0),
+    'star_paper': dict(colour=(0.93, 0.88, 0.76), rough=0.92, glow=(1.0, 0.80, 0.54), power=3.0, shown=1.6),
+    'fairy': dict(colour=(1.0, 0.9, 0.75), rough=0.4, glow=(1.0, 0.68, 0.36), power=14.0, shown=4.5),
+    'fir': dict(colour=(0.030, 0.082, 0.045), rough=0.55, thin=0.22),
+    'fir_silver': dict(colour=(0.085, 0.135, 0.112), rough=0.64, thin=0.18),
+    'fir_light': dict(colour=(0.055, 0.115, 0.050), rough=0.55, thin=0.25),
+    'fir_core': dict(colour=(0.010, 0.028, 0.018), rough=0.9),
+    'twig': dict(colour=(0.092, 0.057, 0.030), rough=0.88),
+    'cone': dict(colour=(0.20, 0.105, 0.048), rough=0.82),
+    'garnet_velvet': dict(colour=(0.21, 0.010, 0.024), rough=0.9),
+    'linen_cord': dict(colour=(0.62, 0.55, 0.44), rough=0.89),
     'toy_red': dict(colour=(0.58, 0.14, 0.09), rough=0.46),
     'toy_sage': dict(colour=(0.24, 0.36, 0.26), rough=0.56),
     'toy_ochre': dict(colour=(0.66, 0.45, 0.12), rough=0.54),
@@ -1463,6 +1476,162 @@ def poster():
     return t
 
 
+def paper_star(t, at, radius, points=8):
+    """A folded paper star lantern: each point is two faces meeting on a ridge, lit from inside."""
+    place = moved(at)
+    for face in (-1, 1):
+        crown = Vector((face * radius * 0.30, 0, 0))
+        for i in range(points):
+            a = math.tau * i / points + math.pi / 2
+            tip = Vector((0, radius * math.sin(a), radius * math.cos(a)))
+            for side in (-1, 1):
+                b = a + side * math.pi / points
+                valley = Vector((0, radius * 0.42 * math.sin(b), radius * 0.42 * math.cos(b)))
+                order = (0, 1, 2) if face * side > 0 else (0, 2, 1)
+                t.add(([crown, tip, valley], [order], None), 'star_paper', place, solid=False)
+
+
+def ribbon(t, path, widths, across, cut=0.0):
+    """A strip of velvet along `path`, `widths[i]` wide along `across[i]`; `cut` notches its last end."""
+    vertices, faces = [], []
+    for i, p in enumerate(path):
+        for j in (-1, 0, 1):
+            dip = cut if (i == len(path) - 1 and j == 0) else 0.0
+            back = (path[i - 1] - p).normalized() * dip if i else Vector()
+            vertices.append(p + across[i] * (j * widths[i] / 2) + back)
+        if i:
+            for j in range(2):
+                k = 3 * (i - 1) + j
+                faces.append((k, k + 1, k + 4, k + 3))
+    t.add((vertices, faces, True), 'garnet_velvet', solid=False)
+
+
+def bow(t, knot, rand):
+    """Two flattened loops pinched at a knot, and two tails falling either side of the star's cord."""
+    out = Vector((1, 0, 0))
+    for sign in (-1, 1):
+        axis = Vector((0, 0.42, sign)).normalized()
+        across = out.cross(axis).normalized()
+        length, steps = 0.125, 18
+        path, widths, sides = [], [], []
+        for k in range(steps + 1):
+            phi = math.tau * k / steps
+            u = length / 2 * (1 - math.cos(phi))
+            depth = 0.012 + 0.020 * math.sin(phi) + 0.006 * (u / length)
+            path.append(knot + axis * u + out * depth)
+            widths.append(0.028 + 0.030 * math.sin(min(u / length, 1) * math.pi / 2))
+            # The loop's far end turns a little, so its fold catches light.
+            sides.append(Matrix.Rotation(0.35 * sign * math.sin(phi / 2) ** 2, 3, axis) @ across)
+        ribbon(t, path, widths, sides)
+    for sign, long in ((-1, 0.30), (1, 0.36)):
+        path, widths, sides = [], [], []
+        for k in range(10):
+            u = k / 9
+            path.append(knot + Vector((0.010 + 0.028 * math.sin(u * math.pi * 0.8), -long * u,
+                                       sign * (0.012 + 0.07 * u + 0.012 * math.sin(u * 5.0)))))
+            widths.append(0.034 + 0.012 * u)
+            sides.append(Matrix.Rotation(sign * 0.9 * math.sin(u * 2.6), 3, Vector((0, 1, 0))) @ Vector((0, 0, 1)))
+        ribbon(t, path, widths, sides, cut=0.026)
+    t.add(cushion((0.016, 0.022, 0.017), 0.55, 16, 8), 'garnet_velvet', moved(knot + out * 0.016))
+
+
+def cone(t, at, aim, size, rand):
+    """A small spruce cone, its scales stepped down its length."""
+    profile = [(0.0, 0.0)]
+    for k in range(1, 9):
+        y = -k / 8
+        r = math.sin(math.pi * min(1.0, k / 7.5)) ** 0.7 * 0.36
+        profile += [(r * 0.78, y + 0.06), (r, y)]
+    profile.append((0.0, -1.06))
+    turn = Vector((0, -1, 0)).rotation_difference(aim).to_matrix().to_4x4()
+    t.add(lathe([(r * size, y * size) for r, y in profile], 9), 'cone', moved(at) @ turn)
+
+
+def garland(t, cz, rand):
+    """Fresh fir bound round an arch on the wall's face, from one jamb up over the crown and down the other."""
+    R, wall, low, spring = ARCHES['radius'] + 0.07, ROOM['x0'], 2.02, ARCHES['spring']
+    out = Vector((1, 0, 0))
+    line = [Vector((wall, low + (spring - low) * k / 8, cz - R)) for k in range(8)]
+    line += [Vector((wall, spring + R * math.sin(math.pi * k / 48), cz - R * math.cos(math.pi * k / 48))) for k in range(49)]
+    line += [Vector((wall, spring - (spring - low) * k / 8, cz + R)) for k in range(1, 9)]
+    run = [0.0]
+    for a, b in zip(line, line[1:]):
+        run.append(run[-1] + (b - a).length)
+    total = run[-1]
+
+    def at(s):
+        """Where the garland's middle is a distance s along it, its direction there, and how full it is."""
+        s = min(max(s, 0.0), total)
+        i = max(1, next(k for k, r in enumerate(run) if r >= s - 1e-9))
+        f = (s - run[i - 1]) / max(run[i] - run[i - 1], 1e-9)
+        full = 0.45 + 0.55 * (1 - (1 - min(min(s, total - s) / 0.5, 1.0)) ** 2)
+        return line[i - 1].lerp(line[i], f) + out * 0.03, (line[i] - line[i - 1]).normalized(), full
+
+    # A thin bound core of dark branches, so the wall does not show between sprigs.
+    core = [at(total * k / 80) for k in range(81)]
+    t.add(tube([p for p, _, _ in core], [0.03 * f for _, _, f in core], 6), 'fir_core')
+
+    def sprig(root, aim, face, reach):
+        """A flat fir sprig: a woody stem, needles in two combs either side, shorter toward the tip."""
+        side = aim.cross(face).normalized()
+        bend = face * reach * (0.06 + 0.08 * rand())
+        stem = [root + aim * reach * v + bend * math.sin(v * math.pi) for v in (0.0, 0.5, 1.0)]
+        t.add(tube(stem, [0.0022, 0.0016, 0.0007], 3), 'twig')
+        paint = ('fir', 'fir', 'fir_silver', 'fir_light')[int(rand() * 4)]
+        count = int(reach / 0.0055)
+        for k in range(count):
+            v = (k + 0.5) / count
+            foot = root + aim * reach * v + bend * math.sin(v * math.pi)
+            length = 0.019 * (1.1 - 0.55 * v) * (0.85 + 0.3 * rand())
+            for sgn in (-1, 1):
+                d = (side * sgn * 0.82 + aim * 0.5 + face * (0.18 + 0.2 * rand())).normalized()
+                w = aim * 0.0017
+                t.add(([foot - w, foot + w, foot + d * length], [(0, 1, 2)], None), paint, solid=False)
+
+    # Sprigs wired on in overlapping layers, swept away from the crown, the outline left uneven.
+    s = 0.0
+    while s < total:
+        p, d, full = at(s)
+        sweep = -d if s < total / 2 else d
+        o = out.cross(d).normalized()
+        for _ in range(3):
+            th = (rand() * 2 - 1) * 1.6
+            u = out * math.cos(th) + o * math.sin(th)
+            aim = (u * (0.45 + 0.35 * rand()) + sweep * 0.85 + Vector((0, (rand() - .5) * .3, 0))).normalized()
+            face = (out * 0.8 + u * 0.4 + Vector(((rand() - .5) * .4, (rand() - .5) * .4, (rand() - .5) * .4))).normalized()
+            reach = (0.075 + 0.065 * rand()) * (0.6 + 0.4 * full)
+            sprig(p + u * 0.02 * full, aim, face, reach)
+            # A warm grain-of-rice light caught among the needles of one sprig in several.
+            if abs(th) < 1.1 and rand() < 0.2:
+                t.add(ball(0.0036, 6, 4), 'fairy', moved(p + u * 0.02 * full + aim * reach * (0.35 + 0.4 * rand()) + face * 0.012))
+        s += 0.019
+
+    # Cones tucked in at irregular steps.
+    s = 0.3 + 0.1 * rand()
+    while s < total - 0.25:
+        p, d, full = at(s)
+        o = out.cross(d).normalized()
+        th = (rand() * 2 - 1) * 0.8
+        u = out * math.cos(th) + o * math.sin(th)
+        sweep = -d if s < total / 2 else d
+        cone(t, p + u * 0.05, (sweep * 0.7 + u * 0.5 + Vector((0, -0.4, 0))).normalized(), 0.05 + 0.014 * rand(), rand)
+        s += 0.32 + 0.25 * rand()
+
+    return line[28] + out * 0.12
+
+
+def christmas_decorations():
+    """Fir garlands round the three arches, each with a velvet bow at its crown and a paper star hung from it."""
+    t, rand = Thing('christmas'), numbers(202612)
+    for cz, (sx, sy, sz), radius in zip(ARCHES['centres'], STAR_LIGHTS, STAR_SIZES):
+        crown = garland(t, cz, rand)
+        knot = Vector((crown.x + 0.01, crown.y - 0.01, cz))
+        bow(t, knot, rand)
+        paper_star(t, (sx, sy, sz), radius)
+        t.add(tube([knot + Vector((0.004, -0.01, 0)), Vector((sx, sy + radius - 0.004, sz))], [0.0012, 0.0012], 5), 'linen_cord')
+    return t
+
+
 def framed():
     """Two more posters behind glassless black frames, on the wall behind the camera."""
     t, z, y, half_w, half_h, bar = Thing('framed'), ROOM['z1'], 1.62, 0.35, 0.35 * 16 / 9, 0.012
@@ -2505,7 +2674,7 @@ def build(poster_file):
             block.remove(item)
     for name in sorted(os.listdir(TEXTURES)):
         shutil.copyfile(os.path.join(TEXTURES, name), os.path.join(PUBLIC, 'room', name))
-    things = [*shell(), doors(), ledge(), land(), desk(), *computer(), mug(), books(), keepsakes(), *chair(), rug(), poster(), toys()]
+    things = [*shell(), doors(), ledge(), land(), desk(), *computer(), mug(), books(), keepsakes(), *chair(), rug(), poster(), toys(), christmas_decorations()]
     things += [beams(), framed(), *bookcase(), sofa(), coffee_table(), sideboard(), slats(), *lamps(), piles()]
     made = {thing.name: make(thing, poster_file) for thing in things}
     made['land'].visible_shadow = False  # the page's sun reaches the glass whatever hill stands before it
@@ -2927,6 +3096,7 @@ def places():
     stood.append([PLANT_LAMP.x, PLANT_LAMP.z, 0.45])
     stood.append([4.36, 7.28, 0.55])
     return dict(
+        starLights=STAR_LIGHTS,
         sunStops=list(SUN_STOPS),
         eye=list(EYE),
         turn=math.degrees(TURN),

@@ -718,8 +718,8 @@
    0.6
   ]
  ],
- "corners": 901400,
- "triangles": 995452,
+ "corners": 1106201,
+ "triangles": 1099446,
  "groups": [
   {
    "paint": "alu",
@@ -1284,6 +1284,66 @@
    "part": 0,
    "first": 2986032,
    "count": 324
+  },
+  {
+   "paint": "cone",
+   "part": 0,
+   "first": 2986356,
+   "count": 14364
+  },
+  {
+   "paint": "fairy",
+   "part": 0,
+   "first": 3000720,
+   "count": 24084
+  },
+  {
+   "paint": "fir",
+   "part": 0,
+   "first": 3024804,
+   "count": 87642
+  },
+  {
+   "paint": "fir_core",
+   "part": 0,
+   "first": 3112446,
+   "count": 8748
+  },
+  {
+   "paint": "fir_light",
+   "part": 0,
+   "first": 3121194,
+   "count": 42456
+  },
+  {
+   "paint": "fir_silver",
+   "part": 0,
+   "first": 3163650,
+   "count": 45210
+  },
+  {
+   "paint": "garnet_velvet",
+   "part": 0,
+   "first": 3208860,
+   "count": 3960
+  },
+  {
+   "paint": "linen_cord",
+   "part": 0,
+   "first": 3212820,
+   "count": 180
+  },
+  {
+   "paint": "star_paper",
+   "part": 0,
+   "first": 3213000,
+   "count": 288
+  },
+  {
+   "paint": "twig",
+   "part": 0,
+   "first": 3213288,
+   "count": 85050
   }
  ],
  "paints": {
@@ -2228,6 +2288,120 @@
    "thin": 0.6,
    "picture": "room/m-ferns.webp",
    "relief": "room/m-ferns-n.webp"
+  },
+  "cone": {
+   "colour": [
+    0.2,
+    0.105,
+    0.048
+   ],
+   "rough": 0.82
+  },
+  "fairy": {
+   "colour": [
+    1.0,
+    0.9,
+    0.75
+   ],
+   "rough": 0.4,
+   "glow": [
+    1.0,
+    0.68,
+    0.36
+   ],
+   "power": 14.0,
+   "shown": 4.5
+  },
+  "fir": {
+   "colour": [
+    0.03,
+    0.082,
+    0.045
+   ],
+   "rough": 0.55,
+   "thin": 0.22
+  },
+  "fir_core": {
+   "colour": [
+    0.01,
+    0.028,
+    0.018
+   ],
+   "rough": 0.9
+  },
+  "fir_light": {
+   "colour": [
+    0.055,
+    0.115,
+    0.05
+   ],
+   "rough": 0.55,
+   "thin": 0.25
+  },
+  "fir_silver": {
+   "colour": [
+    0.085,
+    0.135,
+    0.112
+   ],
+   "rough": 0.64,
+   "thin": 0.18
+  },
+  "garnet_velvet": {
+   "colour": [
+    0.21,
+    0.01,
+    0.024
+   ],
+   "rough": 0.9
+  },
+  "linen_cord": {
+   "colour": [
+    0.62,
+    0.55,
+    0.44
+   ],
+   "rough": 0.89
+  },
+  "star_paper": {
+   "colour": [
+    0.93,
+    0.88,
+    0.76
+   ],
+   "rough": 0.92,
+   "glow": [
+    1.0,
+    0.8,
+    0.54
+   ],
+   "power": 3.0,
+   "shown": 1.6
+  },
+  "twig": {
+   "colour": [
+    0.092,
+    0.057,
+    0.03
+   ],
+   "rough": 0.88
   }
- }
+ },
+ "starLights": [
+  [
+   -1.93,
+   2.45,
+   1.5
+  ],
+  [
+   -1.93,
+   2.36,
+   3.3
+  ],
+  [
+   -1.93,
+   2.45,
+   5.1
+  ]
+ ]
 }

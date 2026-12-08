@@ -55,6 +55,23 @@ export function copy(locale: string): Record<string, string> {
   return { description, ...Object.fromEntries(strings) };
 }
 
+/**
+ * The words SunDial.astro sets the hour, the weather and the town in, for any page with an
+ * element #lede: "9:00pm and 1°C on a rainy Sunday in Bucharest".
+ */
+export const whenCopy = (ui: Record<string, string>) => ({
+  words: ui.ledeWhen,
+  weather: ui.ledeWhenWeather,
+  // One word for each sky the dial draws: "on a rainy Sunday".
+  sky: Object.fromEntries(
+    Object.keys(ui)
+      .filter((key) => key.startsWith('ledeSky'))
+      .map((key) => [key.slice(7).toLowerCase(), ui[key]]),
+  ),
+  nowhere: ui.ledeHere,
+  ask: ui.ledePlace,
+});
+
 /** A page's path in a locale: ('de', '/about/') → '/de/about/'. The default locale has no prefix. */
 export const localePath = (locale: string, path = '/') =>
   getRelativeLocaleUrl(locale, path.replace(/^\//, ''));

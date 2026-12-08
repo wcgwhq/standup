@@ -15,7 +15,7 @@ import CodeBlock from '@/components/CodeBlock.astro';
 import PosterViewer from '@/components/PosterViewer.astro';
 import WrappedRoom from '@/components/WrappedRoom.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import { copy, localePath, localeStaticPaths } from '@/i18n';
+import { copy, localePath, localeStaticPaths, whenCopy } from '@/i18n';
 import install from '@/data/install.json';
 import wcgw from '@/data/wcgw.json';
 import wrapped from '@/data/wrapped.json';
@@ -65,9 +65,34 @@ const facts = [
   { figure: '9:16', note: ui.wrappedFactSize },
 ];
 const year = wrapped.to.slice(0, 4);
+// The hour, the weather and the town, as on the homepage. SunDial.astro fills them in and keeps
+// them with the dial; without JavaScript the line shows 6:21pm.
+const now = {
+  days: Array.from({ length: 7 }, () => Array(24).fill('wrappedNow')),
+  text: { wrappedNow: ui.wrappedNow },
+  when: whenCopy(ui),
+};
+const [nowBefore, nowAfter] = ui.wrappedNow.split('{time}');
+const authorLink = wcgw.links.find((link) => link.label === '@raduceuca') ?? {
+  label: '@raduceuca',
+  href: 'https://x.com/raduceuca',
+};
+const handleMatch = ui.wrappedGalleryTitle.match(/^(@raduceuca's)(\s+.*)$/i);
+const handleHead = handleMatch ? handleMatch[1] : null;
+const handleTail = handleMatch ? handleMatch[2] : null;
 
 const llms = new URL('/llms.txt', Astro.site!).href;
 const agentPrompt = ui.wrappedAgentPrompt.replace('{llms}', llms);
+const repoBlob = `https://github.com/${install.repo}/blob/main/plugin/skills/standup`;
+const privacyProofs = [
+  { file: 'standup_wrapped.py', href: `${repoBlob}/standup_wrapped.py`, note: ui.wrappedPrivacyProofScript },
+  {
+    file: 'wrapped/template.html',
+    href: `${repoBlob}/wrapped/template.html`,
+    note: ui.wrappedPrivacyProofTemplate,
+  },
+  { file: 'standup.py', href: `${repoBlob}/standup.py`, note: ui.wrappedPrivacyProofEngine },
+];
 
 const installs = install.agents.map((agent) => ({
   ...agent,
@@ -102,7 +127,14 @@ const installs = install.agents.map((agent) => ({
             <span aria-hidden="true">{letter}</span>
           ))}
         </h1>
-        <p class="wr-lede">{ui.wrappedLede}</p>
+        <div class="wr-lede">
+          <p>{ui.wrappedLede}</p>
+          <p id="lede" class="wr-now" data-md="skip" data-ledes={JSON.stringify(now)}>
+            {nowBefore}
+            <span class="lede-time">6:21pm</span>
+            {nowAfter}
+          </p>
+        </div>
         <div class="wr-slash" aria-hidden="true">
           <svg viewBox="0 0 10 10" preserveAspectRatio="none">
             <path d="M0 10L10 0"></path>
@@ -241,8 +273,78 @@ const installs = install.agents.map((agent) => ({
           </svg>
         </p>
         <div class="wr-body">
-          <h2 id="wrapped-gallery" class="wr-title">
-            {ui.wrappedGalleryTitle}
+          <h2 id="wrapped-gallery" class="wr-title" data-md-text={ui.wrappedGalleryTitle}>
+            {handleHead ? (
+              <>
+                <a
+                  class="wr-handle"
+                  href={authorLink.href}
+                  target="_blank"
+                  rel="noopener"
+                  aria-label={`${authorLink.label} on X`}
+                >
+                  <svg
+                    class="wr-handle-orbit"
+                    viewBox="0 0 320 96"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <ellipse
+                      cx="160"
+                      cy="48"
+                      rx="154"
+                      ry="32"
+                      transform="rotate(-5 160 48)"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.4"
+                      stroke-dasharray="2 7"
+                    ></ellipse>
+                  </svg>
+                  <span class="wr-orb wr-orb-sun" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26">
+                      <circle cx="12" cy="12" r="5.6" fill="currentColor"></circle>
+                      <g stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                        <line x1="12" y1="1.6" x2="12" y2="4.1"></line>
+                        <line x1="12" y1="19.9" x2="12" y2="22.4"></line>
+                        <line x1="1.6" y1="12" x2="4.1" y2="12"></line>
+                        <line x1="19.9" y1="12" x2="22.4" y2="12"></line>
+                        <line x1="4.7" y1="4.7" x2="6.5" y2="6.5"></line>
+                        <line x1="17.5" y1="17.5" x2="19.3" y2="19.3"></line>
+                        <line x1="19.3" y1="4.7" x2="17.5" y2="6.5"></line>
+                        <line x1="6.5" y1="17.5" x2="4.7" y2="19.3"></line>
+                      </g>
+                    </svg>
+                  </span>
+                  <span class="wr-orb wr-orb-moon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="24" height="24">
+                      <path
+                        d="M15.8 3.6a8.6 8.6 0 1 0 4.6 15.2A7.2 7.2 0 0 1 15.8 3.6Z"
+                        fill="currentColor"
+                      ></path>
+                    </svg>
+                  </span>
+                  <span class="wr-handle-text">
+                    {handleHead.split('').map((ch) => (
+                      <span class="wr-handle-char" data-char={ch} aria-hidden="true">
+                        {ch}
+                      </span>
+                    ))}
+                  </span>
+                  <span class="wr-handle-arrows" aria-hidden="true">
+                    <span class="wr-handle-arrow">↗</span>
+                    <span class="wr-handle-arrow">↗</span>
+                  </span>
+                  <span class="wr-handle-bar" aria-hidden="true"></span>
+                  <span class="wr-handle-pill" aria-hidden="true">
+                    x.com/raduceuca ↗
+                  </span>
+                </a>
+                {handleTail}
+              </>
+            ) : (
+              ui.wrappedGalleryTitle
+            )}
           </h2>
           <p class="wr-prose">{galleryBody}</p>
         </div>
@@ -276,6 +378,22 @@ const installs = install.agents.map((agent) => ({
             {ui.wrappedPrivacyTitle}
           </h2>
           <p class="wr-prose">{ui.wrappedPrivacyBody}</p>
+          <div class="wr-proof">
+            <p class="wr-proof-head">{ui.wrappedPrivacyProofHeading}</p>
+            <dl class="wr-proof-list">
+              {privacyProofs.map((item) => (
+                <div data-md-text={`${item.file}: ${item.note}`}>
+                  <dt>
+                    <a href={item.href} rel="noopener">
+                      {item.file}
+                      <span aria-hidden="true"> ↗</span>
+                    </a>
+                  </dt>
+                  <dd>{item.note}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
           <p class="wr-prose">
             {ui.wrappedPrivacyShare} <a href={localePath(locale, '/privacy/')}>{ui.wrappedPrivacyLink}</a>
           </p>
@@ -386,7 +504,13 @@ const installs = install.agents.map((agent) => ({
     </div>
   </footer>
   {/* Where the page ends: the room one of these ends up in, with this page on its display. */}
-  <WrappedRoom slot="end" label={ui.wrappedRoomAlt} hint={ui.wrappedRoomHint} poster={wrapped.room.poster} />
+  <WrappedRoom
+    slot="end"
+    label={ui.wrappedRoomAlt}
+    hint={ui.wrappedRoomHint}
+    epilogue={ui.wrappedRoomEpilogue}
+    poster={wrapped.room.poster}
+  />
 </BaseLayout>
 
 <style>
@@ -425,6 +549,28 @@ const installs = install.agents.map((agent) => ({
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     border-inline-start: var(--rule) solid;
+    background: color-mix(in srgb, var(--color-paper) var(--wr-veil, 0%), transparent);
+    transition: background-color 420ms ease;
+  }
+  /* Heavy daytime weather darkens the WebGL sky to mid-grey. Set the poster sheet on translucent
+     architectural vellum so rain and clouds still breathe through while blueprint ink stays crisp. */
+  :global(:root[data-sky='day'][data-weather='overcast']) .wr-grid,
+  :global(:root[data-sky='day'][data-weather='fog']) .wr-grid,
+  :global(:root[data-sky='day'][data-weather='snow']) .wr-grid {
+    --wr-veil: 34%;
+  }
+  :global(:root[data-sky='day'][data-weather='drizzle']) .wr-grid,
+  :global(:root[data-sky='day'][data-weather='snowstorm']) .wr-grid {
+    --wr-veil: 46%;
+  }
+  :global(:root[data-sky='day'][data-weather='rain']) .wr-grid {
+    --wr-veil: 58%;
+  }
+  :global(:root[data-sky='day'][data-weather='thunder']) .wr-grid,
+  :global(:root[data-sky='day'][data-weather='storm']) .wr-grid {
+    --wr-veil: 66%;
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
   }
   header.wr-grid {
     border-block-start: var(--rule) solid;
@@ -449,19 +595,98 @@ const installs = install.agents.map((agent) => ({
     text-align: center;
     text-transform: uppercase;
   }
-  .wr-word span:not(:last-child) {
+  .wr-word > span {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    isolation: isolate;
+    perspective: 680px;
+    user-select: none;
+  }
+  .wr-word > span:not(:last-child) {
     border-inline-end: var(--rule) solid;
+  }
+  /* Living miniature weather & season scenes clipped strictly inside each stationary grid cell. */
+  .wr-word :global(.wr-fx) {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    background: var(--fx-bg, transparent);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .wr-word :global(.wr-fx-svg) {
+    position: absolute;
+    inset: -8%;
+    width: 116%;
+    height: 116%;
+    display: block;
+    overflow: visible;
+  }
+  .wr-word :global(.wr-fx-flash) {
+    position: absolute;
+    inset: 0;
+    background: rgb(230 242 255 / 0.85);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .wr-word :global(.wr-fx-tag) {
+    position: absolute;
+    inset-block-start: 0.38rem;
+    inset-inline-start: 0.42rem;
+    z-index: 3;
+    color: var(--fx-tag, #fff);
+    font-family: var(--font-mono);
+    font-size: clamp(0.48rem, 0.9cqw, 0.62rem);
+    font-stretch: normal;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    line-height: 1;
+    opacity: 0;
+    pointer-events: none;
+    text-transform: uppercase;
+  }
+  .wr-word :global(.wr-glyph) {
+    position: relative;
+    z-index: 2;
+    display: inline-block;
+    transform-style: preserve-3d;
+    transition:
+      color 220ms ease,
+      text-shadow 260ms ease;
+    will-change: transform;
+  }
+  .wr-word > span[data-active='true'] :global(.wr-glyph) {
+    color: var(--fx-ink, #fff);
+    text-shadow: 0 8px 22px rgb(0 0 0 / 0.34);
   }
   .wr-lede {
     display: flex;
     grid-column: span 5;
-    align-items: center;
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.7em;
     padding: 1.1rem clamp(0.8rem, 2.4cqw, 1.75rem);
     font-size: clamp(1.15rem, 3.3cqw, 2.3rem);
     font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.12;
     text-wrap: balance;
+  }
+  .wr-lede p {
+    margin: 0;
+  }
+  /* The hour and the weather outside, under the sentence: the sky behind the sheet, put in words. */
+  .wr-now {
+    font-size: clamp(0.85rem, 1.5cqw, 1rem);
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.5;
+  }
+  .wr-now :global(.lede-time) {
+    padding: 0;
+    background: none;
   }
   /* An empty cell is struck through corner to corner, as on the posters. */
   .wr-slash {
@@ -703,6 +928,132 @@ const installs = install.agents.map((agent) => ({
     text-transform: uppercase;
     text-wrap: balance;
   }
+  /* Kinetic Twitter/X handle link inside section 02's display heading. */
+  .wr-handle {
+    position: relative;
+    display: inline-flex;
+    align-items: baseline;
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+    vertical-align: baseline;
+    isolation: isolate;
+  }
+  .wr-handle::after {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: -0.05em;
+    height: 2px;
+    border-block-end: 2px dashed color-mix(in srgb, currentColor 42%, transparent);
+    pointer-events: none;
+    content: '';
+  }
+  .wr-handle-orbit {
+    position: absolute;
+    inset: -24% -6%;
+    z-index: 1;
+    width: 112%;
+    height: 148%;
+    opacity: 0;
+    pointer-events: none;
+    overflow: visible;
+    color: color-mix(in srgb, currentColor 52%, transparent);
+    will-change: transform, opacity;
+  }
+  .wr-orb {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    margin: -1rem 0 0 -1rem;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform, opacity;
+  }
+  .wr-orb-sun {
+    color: light-dark(#f08a18, #ffd369);
+    filter: drop-shadow(0 0 10px light-dark(rgb(245 158 24 / 0.68), rgb(255 211 105 / 0.82)));
+  }
+  .wr-orb-moon {
+    color: light-dark(#1d3a8a, #e2eeff);
+    filter: drop-shadow(0 0 9px light-dark(rgb(29 58 138 / 0.42), rgb(219 233 255 / 0.78)));
+  }
+  .wr-handle-text {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+  }
+  .wr-handle-char {
+    display: inline-block;
+    color: color-mix(in srgb, currentColor, var(--orb-tint, #ffffff) calc(var(--lit, 0) * 44%));
+    text-shadow:
+      0 0 calc(var(--lit, 0) * 18px)
+        color-mix(in srgb, var(--orb-glow, #f59e0b) calc(var(--lit, 0) * 65%), transparent),
+      0 0 calc(var(--lit, 0) * 6px)
+        color-mix(in srgb, var(--orb-glow, #f59e0b) calc(var(--lit, 0) * 42%), transparent);
+    will-change: transform;
+  }
+  .wr-handle-arrows {
+    position: relative;
+    z-index: 2;
+    display: inline-block;
+    width: 0.65em;
+    height: 0.65em;
+    margin-inline-start: 0.08em;
+    align-self: flex-start;
+    margin-block-start: 0.05em;
+    overflow: hidden;
+    font-size: 0.44em;
+    line-height: 1;
+  }
+  .wr-handle-arrow {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    will-change: transform, opacity;
+  }
+  .wr-handle-bar {
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: -0.05em;
+    height: 3.5px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left center;
+    pointer-events: none;
+    will-change: transform;
+  }
+  .wr-handle-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 6;
+    padding: 0.28rem 0.62rem;
+    background: var(--color-accent-text);
+    color: light-dark(#f1f3f2, #171614);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-stretch: 100%;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
+    text-transform: none;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+    will-change: transform, opacity;
+  }
+  .wr-handle:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 4px;
+  }
   .wr-prose {
     max-width: 48ch;
     margin: 1.1rem 0 0;
@@ -751,13 +1102,41 @@ const installs = install.agents.map((agent) => ({
     padding: clamp(0.4rem, 1cqw, 0.7rem);
     border-block-end: var(--rule) solid;
     border-inline-end: var(--rule) solid;
+    perspective: 900px;
   }
   .wr-wall a {
+    position: relative;
     display: block;
+    overflow: hidden;
     cursor: zoom-in;
-    transition: translate 0.18s ease-out;
+    transform-style: preserve-3d;
+    transition:
+      translate 0.18s ease-out,
+      box-shadow 0.24s ease-out;
+    will-change: transform;
   }
-  .wr-wall a:hover {
+  .wr-wall a::after {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      circle 140% at var(--mx, 50%) var(--my, 30%),
+      rgb(255 255 255 / 0.24) 0%,
+      rgb(255 255 255 / 0.06) 36%,
+      transparent 68%
+    );
+    opacity: 0;
+    transition: opacity 0.28s ease-out;
+    pointer-events: none;
+    content: '';
+  }
+  .wr-wall a[data-tilting] {
+    z-index: 2;
+    box-shadow: 0 18px 34px -14px rgb(0 0 0 / 0.32);
+  }
+  .wr-wall a[data-tilting]::after {
+    opacity: 1;
+  }
+  .wr-wall a:hover:not([data-tilting]) {
     translate: 0 -3px;
   }
   .wr-wall img {
@@ -768,6 +1147,51 @@ const installs = install.agents.map((agent) => ({
   /* Each poster's cell carries the right and bottom rule, so the wall itself draws none. */
   .wr-grid > .wr-wall {
     border: 0;
+  }
+
+  /* Proof list in section 03: direct GitHub links to the three local files that build Wrapped. */
+  .wr-proof {
+    max-width: 40rem;
+    margin-top: 1.5rem;
+  }
+  .wr-proof-head {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .wr-proof-list {
+    margin: 0.55rem 0 0;
+    border-block-start: var(--rule) solid;
+  }
+  .wr-proof-list div {
+    display: grid;
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    padding: 0.7rem 0;
+    border-block-end: var(--rule) solid;
+  }
+  .wr-proof-list dt {
+    padding-top: 0.12rem;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .wr-proof-list dt a {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.25em;
+  }
+  .wr-proof-list dd {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.45;
+  }
+  @container (max-width: 40rem) {
+    .wr-proof-list div {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   /* Credits: what is owed on the left in mono, to whom on the right. */
@@ -945,5 +1369,18 @@ const installs = install.agents.map((agent) => ({
     .wr-wall a:hover {
       translate: none;
     }
+    .wr-handle-bar,
+    .wr-handle-pill,
+    .wr-handle-orbit,
+    .wr-orb {
+      display: none;
+    }
   }
 </style>
+
+<script>
+  import { livenWrappedPage } from '@/lib/wrapped-motion';
+
+  const root = document.querySelector<HTMLElement>('main.wr');
+  if (root) livenWrappedPage(root);
+</script>
