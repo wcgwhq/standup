@@ -255,24 +255,49 @@ the cards as one static page instead; there, another period gives you the prompt
 
 ## Wrapped
 
-Say "standup wrapped" (or "my wrapped", "print my year") and the agent runs
-`python3 skills/standup/standup_wrapped.py`, or calls the server's `standup_wrapped`
-tool where its shell isn't on your computer. It reads the same files as the week
-report for 1 January to today (`--since` and `--until` for another window, `--unit`
-for another unit; with none, your `work` unit, else every repo in your code
-folders), and writes your year as posters: one HTML page in
-`~/.claude/standup/wrapped/` (the temp folder when that can't be written), which
-opens in your browser.
+Say "standup wrapped" (or "my wrapped", "print my year") and your year plays as
+posters, one at a time, like stories: a progress bar on top, each poster up for six
+seconds or longer when it has more to read, tap or click the right half (or the right
+arrow, or swipe) for the next and the left half for the one before, and hold it down
+(or press space) to pause. Each poster's parts come in as it was drawn: big words rise,
+the grid's rules draw themselves, numbers count up, photographs push in slowly and the
+small print comes last. With reduced motion on, posters cross-fade and nothing else moves.
+Around the posters is the report view's own frame, from the same `app/view.css` and
+`app/view.js`: its sky and paper for the hour, its keys, picker and glass dock.
+A heart on each poster marks the ones you'd post. After the last poster comes the
+end card: the 17 to pick from, a caption written from your two most striking numbers,
+Share my Wrapped (the phone's share sheet with the posters and the caption; where that
+can't take files, it saves them and copies the caption), Copy caption, X and LinkedIn.
+With no hearts it shares three: the first poster, one of what your agents said, and
+the last.
+
+It reads the same files as the week report for 1 January to today (`--since` and
+`--until` for another window, `--unit` for another unit; with none, your `work`
+unit, else every repo in your code folders). Where the agent has the Standup MCP
+server, it calls `standup_wrapped`: apps that show MCP Apps play the posters in the
+chat, from `ui://standup/wrapped.html`.
+That page carries the template, the fonts and GSAP, about 1 MB; its pictures, about
+5 MB, it asks the server for in batches of under 700 KB through
+`standup_wrapped_pictures`, a tool only the view can call, so no message is large and
+no picture reaches the model. An app with no views gets the posters as one HTML file on
+your computer, opened in your browser; so does `open`, which the agent sets when the chat
+can't show them (a claude.ai chat linked to the Claude app). Agents in a terminal open the same player in your browser
+with `python3 skills/standup/standup_mcp.py --view wrapped`, and
+`python3 skills/standup/standup_wrapped.py` still writes everything into one HTML page in
+`~/.claude/standup/wrapped/` (the temp folder when that can't be written) and opens it.
 
 Each run deals up to 17 posters from a deck of 61; posters whose numbers are too
 small to fill them are left out, and a window with no prompts prints none.
 Shuffle deals another set, and each poster saves as a 1080 x 1920 PNG or a PDF to
 print. The page holds everything it shows: the template, the pictures and the
 fonts in `skills/standup/wrapped/` (fonts under the SIL Open Font License, in
-`wrapped/fonts/licences/`). It opens no network connection and calls no model; the
+`wrapped/fonts/licences/`), and GSAP 3.12.5 from `app/gsap.min.js` (free under its
+Standard licence, https://gsap.com/standard-license; the notice is at the top of the
+file). It opens no network connection and calls no model; the
 pictures were made once, ahead of time. The posters show your repo names, a
-conversation's title and prompts you typed more than once, so read them before
-you share one.
+conversation's title and prompts you typed more than once. Project names, Hidden by
+default, saves and shares them as Repo 1, Repo 2 and no titles; prompts still show, so
+read a poster before you share it.
 
 ## License
 

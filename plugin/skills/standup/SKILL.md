@@ -13,7 +13,7 @@ allowed-tools: mcp__plugin_standup_standup__standup_report, mcp__plugin_standup_
 | --- | --- |
 | Today, yesterday, one named day, or no period at all | This file (`standup.py`) |
 | This week, last week, a month, or a range of dates | Read `week.md` (`standup_week.py`) |
-| Wrapped: "standup wrapped", "my wrapped", "wrapped 2026", "print my year" | Have the tool `standup_wrapped`? Call it, else run `python3 ${CLAUDE_SKILL_DIR}/standup_wrapped.py`; `--unit`, `--since`, `--until` only when named. It opens the posters in the browser and gives the file's path: say that in one line. No update, no report. |
+| Wrapped: "standup wrapped", "my wrapped", "wrapped 2026", "print my year" | Have the MCP tool `standup_wrapped`? Call it (`args`: `--unit`, `--since`, `--until` only when named); apps that show its view may play the posters in the chat. Never say they're on screen; if the user says they don't see them, or the tools' names start with `mcp__remote-devices__`, call it with `open: true` to open them in the browser. No tool: `python3 ${CLAUDE_SKILL_DIR}/standup_mcp.py --view wrapped` (same args) plays them in the browser; if that fails, `python3 ${CLAUDE_SKILL_DIR}/standup_wrapped.py` writes them to one HTML file and opens it. Say what it found in one line, and the file's path when there is one. No update, no report. |
 
 No period named → today. Do not ask. Flags and collectors: `standup.py --help` / `--check`.
 

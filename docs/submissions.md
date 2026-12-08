@@ -2,7 +2,7 @@
 
 Ready-to-paste text for listing Standup in each vendor's directory. Where to submit and what each vendor requires is in `marketplaces.md`; re-open the vendor's page before pasting, because forms change. Written on 18 November 2026 for plugin 0.6.1; brought up to date on 8 December 2026 for 0.8.10.
 
-Every statement here is true of 0.9.0. If the engine changes what it reads or sends, change this file with it.
+Every statement here is true of 0.10.0. If the engine changes what it reads or sends, change this file with it.
 
 ## The basics
 
@@ -11,7 +11,7 @@ Every statement here is true of 0.9.0. If the engine changes what it reads or se
 | Name | `standup` |
 | Display name | Standup |
 | Publisher / developer | What Could Go Wrong |
-| Version | 0.9.0 |
+| Version | 0.10.0 |
 | Licence | MIT |
 | Price | Free |
 | Repository | https://github.com/wcgwhq/standup |
@@ -176,7 +176,7 @@ OpenAI takes a ZIP of the plugin folder, and reads the listing from `plugin/plug
 Make the ZIP from the committed tree, so nothing stray gets in:
 
 ```sh
-git archive --format=zip -o standup-0.9.0.zip HEAD:plugin
+git archive --format=zip -o standup-0.10.0.zip HEAD:plugin
 ```
 
 | Field | Value | Limit |

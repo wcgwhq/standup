@@ -6,7 +6,7 @@ are never shared into Cowork. This server is started by the Claude app on the
 user's computer, runs standup.py there as the user, and hands back the same
 report the script prints. The agent in the sandbox writes the update from it.
 
-Six tools:
+Six tools, and one more only the Wrapped view calls:
   standup_check    -> `standup.py --check`, plus where the server is running
   standup_report   -> `standup.py --json` (a day or a range) or
                       `standup_week.py --json` (a week or a month), plus the
@@ -14,13 +14,15 @@ Six tools:
                       sandbox can't read
   standup_view     -> the report cards in the browser on this computer, with
                       the written update, for apps that can't show them
-  standup_wrapped  -> `standup_wrapped.py`: the year as posters, written to
+  standup_wrapped  -> the year as posters, played in the chat by apps that show
+                      MCP Apps; elsewhere (or with open) written to
                       ~/.claude/standup/wrapped/ and opened in the browser here
   standup_remember -> add or remove one line under "## Learned from feedback"
                       in style.md
   standup_setup    -> save the first-run answers (where the update is posted,
                       who reads it, the voice, which projects are personal) to
                       config.json
+  standup_wrapped_pictures -> the posters' pictures, for the Wrapped view only
 
 What writes: standup_remember, standup_setup, check's init, the Wrapped page,
 and clients.jsonl, the last 20 apps that connected (name, version, capability
@@ -29,10 +31,14 @@ names), so a host that claims the view and doesn't show it can be named.
 Two prompts, so a host can offer Standup in a menu: `standup` (period, unit
 and voice, each with completions) and `setup`.
 
-One interactive view (MCP Apps, `ui://standup/report.html`), put together
-from app/ when a host asks for it: hosts that render MCP Apps show
+Two interactive views (MCP Apps), put together when a host asks for them.
+`ui://standup/report.html`, from app/: hosts that render MCP Apps show
 standup_report's result as report cards (a poster, the update, an hour-by-hour
 map and a receipt), and its nav asks this server for other periods.
+`ui://standup/wrapped.html`, from wrapped/: standup_wrapped's year as posters
+played like stories. The page carries the template, fonts and GSAP (about 1 MB);
+its pictures (about 5 MB) it asks for from standup_wrapped_pictures in batches,
+so no message is large and none of it reaches the model.
 
 Only a host that says at initialize that it shows MCP Apps gets the view's
 data: the whole report as structuredContent, and a line telling the agent to
@@ -44,9 +50,11 @@ follows instead of reading everything again, and answers the agent in a line.
 
 An app that says it shows the view may still not show it: the Claude app
 passes this server on to a claude.ai chat, which doesn't. So the server never
-tells the agent the cards are on screen; standup_view opens them here instead.
-For agents with a shell on this computer and no tools, `standup_mcp.py --view`
-does the same (see cards()), and `--export FILE` writes them as one static page.
+tells the agent the cards or posters are on screen; standup_view, or
+standup_wrapped with open, opens them here instead. For agents with a shell on
+this computer and no tools, `standup_mcp.py --view` does the same (see cards();
+`--view wrapped`: the posters), and `--export FILE` writes the cards as one
+static page.
 
 MCP over stdio: one JSON-RPC message per line. Python 3.9, no packages, no
 network. It runs the scripts as they are, so the report is the same one a
@@ -70,6 +78,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = {"day": "standup.py", "week": "standup_week.py"}
+WRAPPED_SCRIPT = "standup_wrapped.py"
 
 # The flags each script takes here, and whether a flag takes a value (True),
 # none (False) or may take one (OPTIONAL). The same flags SKILL.md and week.md
@@ -83,6 +92,7 @@ _SHARED = {"--unit": True, "--path": True, "--branch": True, "--author": True,
 FLAGS = {
     "day": {**_SHARED, "--days": True},
     "week": {**_SHARED, "--week-offset": True, "--month": OPTIONAL},
+    "wrapped": _SHARED,
 }
 
 PROTOCOL = "2025-06-18"
@@ -95,6 +105,8 @@ APP_FONTS = [  # (file, weight, extra descriptors)
     ("jetbrains-mono-latin-400-normal.woff2", "400", ""),
     ("jetbrains-mono-latin-700-normal.woff2", "700", ""),
 ]
+WRAPPED_URI = "ui://standup/wrapped.html"
+PICTURES_TOOL = "standup_wrapped_pictures"
 VOICES = ["plain", "pirate", "genz", "corporate", "oneliner", "observational"]
 
 TOOLS = [
@@ -180,27 +192,6 @@ TOOLS = [
         "annotations": {"title": "Open Standup cards", "readOnlyHint": True, "openWorldHint": False},
     },
     {
-        "name": "standup_wrapped",
-        "description": (
-            "Standup Wrapped: the user's year with coding agents as posters, read on their "
-            "computer, written to one HTML page in ~/.claude/standup/wrapped/ and opened in "
-            "their browser there. Default window 1 January to today, for their 'work' unit "
-            "(else every repo in their code folders). args takes only --unit, --path, --since "
-            "and --until. Returns the page's path and what it counted; say that in one line. "
-            "A full year can take a few minutes."),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "args": {"type": "array", "items": {"type": "string"},
-                         "description": "Only when named: --unit <name>, --path <folder>, --since/--until YYYY-MM-DD."},
-                "open": {"type": "boolean", "description": "Open the page in the browser. Default true."},
-            },
-            "additionalProperties": False,
-        },
-        "annotations": {"title": "Standup Wrapped", "readOnlyHint": False, "destructiveHint": False,
-                        "idempotentHint": True, "openWorldHint": False},
-    },
-    {
         "name": "standup_remember",
         "description": (
             "Save how the user wants their updates written, for every later update: adds a "
@@ -243,6 +234,48 @@ TOOLS = [
         },
         "annotations": {"title": "Save Standup setup", "readOnlyHint": False,
                         "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+    },
+]
+
+TOOLS += [
+    {
+        "name": "standup_wrapped",
+        "description": (
+            "Standup Wrapped: the user's year with their coding agents as posters, read on "
+            "their computer. Use it when they say \"standup wrapped\", \"my wrapped\", "
+            "\"wrapped 2026\" or \"print my year\". Covers 1 January to today; args takes "
+            "--since/--until for another window and --unit or --path for another scope (by "
+            "default the work unit, else every repo in their code folders). Apps that show "
+            "MCP Apps may play the posters in the chat like stories; elsewhere the posters are "
+            "written to one HTML page on their computer and opened in their browser there. If "
+            "the user says they don't see the posters, or this chat reaches their computer "
+            "through another app (a claude.ai chat linked to the Claude app), call it with open "
+            "set to true. A full year can take a minute or two. Say what it found in a line; no "
+            "update to write."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "args": {"type": "array", "items": {"type": "string"},
+                         "description": "Flags for standup_wrapped.py, as separate items, e.g. [\"--since\", \"2026-03-01\"]."},
+                "open": {"type": "boolean", "description": "Write the posters to one page and open it in the browser on the user's computer, instead of the chat. Default false where the app shows MCP Apps, else true."},
+            },
+            "additionalProperties": False,
+        },
+        "_meta": {"ui": {"resourceUri": WRAPPED_URI}, "ui/resourceUri": WRAPPED_URI},
+        "annotations": {"title": "Standup Wrapped", "readOnlyHint": False, "destructiveHint": False,
+                        "idempotentHint": True, "openWorldHint": False},
+    },
+    {
+        "name": PICTURES_TOOL,
+        "description": "For the Wrapped view only: the posters' pictures. With no names, each picture's size.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"names": {"type": "array", "items": {"type": "string"}}},
+            "additionalProperties": False,
+        },
+        # Only the view calls it; the model never sees it.
+        "_meta": {"ui": {"visibility": ["app"]}},
+        "annotations": {"title": "Wrapped pictures", "readOnlyHint": True, "openWorldHint": False},
     },
 ]
 
@@ -346,6 +379,12 @@ def engine():
         sys.path.insert(0, HERE)
     import standup
     return standup
+
+
+def wrapped_engine():
+    engine()
+    import standup_wrapped
+    return standup_wrapped
 
 
 def code_roots() -> list:
@@ -471,35 +510,8 @@ def voice_texts(update) -> dict:
     return out
 
 
-WRAPPED_FLAGS = {"--unit", "--path", "--since", "--until"}
 SEE_VIEW = ("If the user says they don't see the cards, call standup_view with the same "
             "period, args and update.")
-
-
-def wrapped(arguments: dict) -> tuple:
-    """(ok, text): standup_wrapped.py run here, its page opened in the browser here."""
-    args = arguments.get("args") or []
-    if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
-        return False, "args must be a list of strings."
-    if len(args) % 2 or any(f not in WRAPPED_FLAGS for f in args[::2]):
-        return False, "standup_wrapped takes only " + ", ".join(sorted(WRAPPED_FLAGS)) + ", each with a value."
-    note = ""
-    if "--path" in args:
-        i = args.index("--path") + 1
-        path, note = host_path(args[i])
-        if path is None:
-            return False, note
-        args = args[:i] + [path] + args[i + 1:]
-    ok, out = run("standup_wrapped.py", [*args, "--no-open"])
-    if not ok:
-        return False, out
-    dest, _, summary = out.strip().partition("\n")
-    text = f"{dest}\n{summary}"
-    if arguments.get("open", True):
-        import pathlib
-        text += " Opened in the browser." if open_browser(pathlib.Path(dest).as_uri()) else \
-            " No browser opened here; the user can open the file."
-    return True, (note + "\n" + text) if note else text
 
 
 def call_tool(name: str, arguments: dict, ui: bool | None = None) -> tuple:
@@ -515,9 +527,6 @@ def call_tool(name: str, arguments: dict, ui: bool | None = None) -> tuple:
         return ok, host_line() + "\n\n" + out, None, None
     if name == "standup_view":
         ok, text = open_cards(arguments)
-        return ok, text, None, None
-    if name == "standup_wrapped":
-        ok, text = wrapped(arguments)
         return ok, text, None, None
     if name == "standup_report":
         period = arguments.get("period") or "day"
@@ -582,6 +591,10 @@ def call_tool(name: str, arguments: dict, ui: bool | None = None) -> tuple:
         note = (note + "\n" if note else "") + ask
         # Some hosts (Claude Code among them) give the agent structuredContent and not the text.
         return True, note + "\n" + text, {**report, "note": note}, None
+    if name == "standup_wrapped":
+        return call_wrapped(arguments, ui)
+    if name == PICTURES_TOOL:
+        return call_pictures(arguments)
     if name == "standup_remember":
         ok, text = remember(arguments.get("add"), arguments.get("replaces"), arguments.get("forget"))
         return ok, text, None, None
@@ -589,6 +602,74 @@ def call_tool(name: str, arguments: dict, ui: bool | None = None) -> tuple:
         ok, text = engine().save_setup(arguments)
         return ok, text, None, None
     return False, f"Unknown tool {name!r}.", None, None
+
+
+WRAPPED: dict = {}  # {(args, today): (time, data)}: a year takes a while to read
+
+
+def call_wrapped(arguments: dict, ui: bool) -> tuple:
+    """standup_wrapped: the year's numbers for the view, or (open, or no view) the
+    posters as one page in ~/.claude/standup/wrapped/, opened in the browser here."""
+    args = arguments.get("args") or []
+    if not isinstance(args, list):
+        return False, "args must be a list of strings.", None, None
+    args = [a for a in args if a not in ("--json", "--no-open")]
+    problem = check_args("wrapped", args)
+    if problem:
+        return False, problem.replace("standup_report takes for period 'wrapped'", "standup_wrapped takes"), None, None
+    note = ""
+    if "--path" in args:  # with no unit or path the script picks one; a path is mapped like the report's
+        args, note = scope_args(args)
+        if args is None:
+            return False, note, None, None
+    key = (tuple(args), dt.date.today().isoformat())
+    held = WRAPPED.get(key)
+    if held and time.time() - held[0] < REUSE_SECONDS["update"]:
+        data = held[1]
+    else:
+        ok, out = run(WRAPPED_SCRIPT, [*args, "--json"])
+        if not ok:
+            return False, out, None, None
+        try:
+            data = json.loads(out)
+        except ValueError:
+            return False, out.strip()[:2000], None, None
+        WRAPPED.clear()
+        WRAPPED[key] = (time.time(), data)
+    asks = data.get("asks") or {}
+    if not asks.get("total"):
+        return False, (f"No prompts to the user's agents from {data.get('start')} to {data.get('end')}, so there "
+                       f"are no posters. Try a longer window (--since)."), None, None
+    line = (f"Standup Wrapped, {data['start']} to {data['end']}: {asks['total']:,} prompts in "
+            f"{asks.get('conversations', 0):,} conversations, {data.get('commits_total', 0):,} commits, "
+            f"{(data.get('tokens') or {}).get('total_human', '0')} tokens.")
+    if note:
+        line = note + "\n" + line
+    if ui and not arguments.get("open"):
+        return True, (line + " This app may play the posters in the chat; some apps that say so don't. "
+                      "Never tell the user they're on screen. If they say they don't see them, call "
+                      "standup_wrapped again with the same args and open set to true."), data, None
+    w = wrapped_engine()
+    dest = w.write(w.page(data), f"standup-wrapped-{data['start']}-to-{data['end']}.html")
+    line += f" The posters are in one page on the user's computer: {dest}."
+    if arguments.get("open", True):
+        import pathlib
+        line += " Opened in the browser." if open_browser(pathlib.Path(dest).as_uri()) else \
+            " No browser opened here; give the user that path."
+    return True, line, None, None
+
+
+def call_pictures(arguments: dict) -> tuple:
+    """No names: each picture's size in bytes and the cutouts' sizes. Names: those pictures as data URLs."""
+    w = wrapped_engine()
+    names = arguments.get("names")
+    if names is None:
+        index = {k: os.path.getsize(p) for k, p in w.picture_files().items()}
+        return True, f"{len(index)} pictures to fetch.", {"pictures": index, "sizes": w.cutout_sizes()}, None
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        return False, "names must be a list of picture names.", None, None
+    found = {n: url for n in names[:200] for url in [w.picture_url(n)] if url}
+    return True, f"{len(found)} of {len(names)} pictures.", {"pictures": found}, None
 
 
 def units() -> list:
@@ -664,10 +745,13 @@ def app_html() -> str:
 
 
 def read_resource(uri: str) -> dict | None:
-    if uri != APP_URI:
+    if uri == APP_URI:
+        html = app_html()
+    elif uri == WRAPPED_URI:
+        html = wrapped_engine().app_page()
+    else:
         return None
-    html = app_html()
-    return {"contents": [{"uri": APP_URI, "mimeType": APP_MIME, "text": html}]}
+    return {"contents": [{"uri": uri, "mimeType": APP_MIME, "text": html}]}
 
 
 def handle(msg: dict) -> dict | None:
@@ -712,7 +796,8 @@ def _handle(msg: dict) -> dict | None:
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        result = {"tools": TOOLS}
+        # The pictures tool is the Wrapped view's; a host with no views has no use for it.
+        result = {"tools": [t for t in TOOLS if CLIENT["ui"] or t["name"] != PICTURES_TOOL]}
     elif method == "prompts/list":
         result = {"prompts": PROMPTS}
     elif method == "prompts/get":
@@ -728,6 +813,9 @@ def _handle(msg: dict) -> dict | None:
     elif method == "resources/list":
         result = {"resources": [{"uri": APP_URI, "name": "report", "title": "Standup report",
                                  "description": "The interactive view for standup_report.",
+                                 "mimeType": APP_MIME},
+                                {"uri": WRAPPED_URI, "name": "wrapped", "title": "Standup Wrapped",
+                                 "description": "The posters for standup_wrapped, played like stories.",
                                  "mimeType": APP_MIME}]}
     elif method == "resources/read":
         result = read_resource((msg.get("params") or {}).get("uri"))
@@ -761,21 +849,23 @@ def open_browser(url: str) -> bool:
         os.close(saved)
 
 
-def first_report(arguments: dict) -> tuple:
-    """(the tool result the cards open on, None) or (None, why not): the report,
-    with the update checked like the update call."""
-    first = tool_result({"name": "standup_report", "arguments": arguments}, ui=True)
+def first_report(arguments: dict, tool: str = "standup_report") -> tuple:
+    """(the tool result the view opens on, None) or (None, why not): the report,
+    with the update checked like the update call, or Wrapped's year."""
+    first = tool_result({"name": tool, "arguments": arguments}, ui=True)
     if first.get("isError") or "structuredContent" not in first:
         return None, first["content"][0]["text"]
     return first, ""
 
 
-def page(arguments: dict, first: dict, static: bool = False) -> str:
+def page(arguments: dict, first: dict, static: bool = False, wide: bool = False) -> str:
     """app/local.html with the report in it. Static: the view is in the page too, and it
     asks no server for anything, so the file opens from disk or in a sandboxed frame."""
     start = {"input": {k: v for k, v in arguments.items() if k != "update"}, "result": first}
     if static:
         start["static"] = True
+    if wide:  # Wrapped: the frame takes the whole window
+        start["wide"] = True
     # Each goes inside a <script>: no character in it may close the tag or start markup.
     safe = {ord("<"): "\\u003c", ord(">"): "\\u003e", ord("&"): "\\u0026", 0x2028: "\\u2028", 0x2029: "\\u2029"}
     with open(os.path.join(APP_DIR, "local.html"), encoding="utf-8") as f:
@@ -785,19 +875,21 @@ def page(arguments: dict, first: dict, static: bool = False) -> str:
     return html
 
 
-def cards(arguments: dict) -> tuple:
-    """(url, server) for the report cards on 127.0.0.1, or (None, why not).
+def cards(arguments: dict, tool: str = "standup_report") -> tuple:
+    """(url, server) for the report cards (or, for standup_wrapped, the posters) on
+    127.0.0.1, or (None, why not).
 
     The cards are served under a random path, so other pages can't reach them, once
     serve() runs. The view's tool calls run here as from an app that shows it."""
     import http.server
     import secrets
 
-    first, problem = first_report(arguments)
+    first, problem = first_report(arguments, tool)
     if first is None:
         return None, problem
-    html = page(arguments, first).encode("utf-8")
-    app = app_html().encode("utf-8")
+    wrapped = tool == "standup_wrapped"
+    html = page(arguments, first, wide=wrapped).encode("utf-8")
+    app = (wrapped_engine().app_page() if wrapped else app_html()).encode("utf-8")
     token = secrets.token_urlsafe(18)
     busy = threading.Lock()
 
@@ -898,10 +990,10 @@ def open_cards(arguments: dict) -> tuple:
 
 
 def view_arguments(argv: list) -> tuple:
-    """(standup_report's arguments, None) from `[day|week] [report args] [--updates FILE|-]`,
-    or (None, why not)."""
+    """(the tool's arguments, None) from `[day|week|wrapped] [args] [--updates FILE|-]`,
+    or (None, why not). Period 'wrapped' is standup_wrapped's."""
     argv = list(argv)
-    arguments = {"period": argv.pop(0) if argv and argv[0] in SCRIPTS else "day"}
+    arguments = {"period": argv.pop(0) if argv and argv[0] in (*SCRIPTS, "wrapped") else "day"}
     if "--updates" in argv:
         i = argv.index("--updates")
         source = argv[i + 1] if i + 1 < len(argv) else "-"
@@ -916,9 +1008,11 @@ def view_arguments(argv: list) -> tuple:
 
 
 def view(argv: list) -> int:
-    """Open the report cards in the browser, for agents that can't show them.
+    """Open the report cards, or Wrapped's posters, in the browser, for agents that
+    can't show them.
 
     standup_mcp.py --view [day|week] [report args] [--updates FILE|-]
+    standup_mcp.py --view wrapped [wrapped args]
 
     --updates is the written update as JSON by voice ({"plain": "..."}), from a file or
     stdin; it is checked like the update call, and the problems printed in place of the view.
@@ -928,16 +1022,21 @@ def view(argv: list) -> int:
     if arguments is None:
         print(problem, file=sys.stderr)
         return 2
-    url, server = cards(arguments)
+    tool = "standup_report"
+    if arguments["period"] == "wrapped":
+        tool = "standup_wrapped"
+        arguments = {"args": arguments["args"]}
+    url, server = cards(arguments, tool)
     if url is None:
         print(server, file=sys.stderr)
         return 1
+    name = "Wrapped" if tool == "standup_wrapped" else "cards"
     if detach(server):
         open_browser(url)
-        print(f"Standup cards: {url}")
+        print(f"Standup {name}: {url}")
         return 0
     open_browser(url)
-    print(f"Standup cards: {url} (Ctrl+C to stop)")
+    print(f"Standup {name}: {url} (Ctrl+C to stop)")
     serve(server)
     return 0
 
@@ -955,8 +1054,8 @@ def export(argv: list) -> int:
         return 2
     dest = os.path.abspath(os.path.expanduser(argv[0]))
     arguments, problem = view_arguments(argv[1:])
-    if arguments is None:
-        print(problem, file=sys.stderr)
+    if arguments is None or arguments["period"] == "wrapped":
+        print(problem or "--export writes the cards; Wrapped's page comes from standup_wrapped.py.", file=sys.stderr)
         return 2
     first, problem = first_report(arguments)
     if first is None:

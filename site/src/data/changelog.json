@@ -2,6 +2,24 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.10.0",
+      "date": "2026-12-09",
+      "added": [
+        "Wrapped plays in the chat. In apps that show MCP Apps, \"standup wrapped\" shows your year one poster at a time, like stories: a progress bar on top, tap the right half for the next and the left half for the one before, swipe, or use the arrow keys, and hold the poster (or press space) to pause. A poster stays up six seconds, longer when it has more to read.",
+        "Each poster comes in the way it was drawn: big words rise, the grid's rules draw themselves, numbers count up from nought, photographs push in slowly and the small print comes last. With reduced motion on, posters cross-fade and nothing else moves.",
+        "After the last poster, an end card to share it: pick posters with the heart, and Share my Wrapped sends them with a caption made from your own numbers to the phone's share sheet, or saves them and copies the caption. Copy caption, X and LinkedIn are there too, and Project names, Hidden by default, shares them as Repo 1, Repo 2 with no conversation titles.",
+        "Agents in a terminal play the same posters in your browser with `standup_mcp.py --view wrapped`.",
+        "Where the chat can't show the posters, or you say you don't see them, the agent opens them in your browser instead."
+      ],
+      "changed": [
+        "Around the posters, Wrapped wears the daily report's frame: its sky and paper for the hour, its keys, its picker and its glass dock.",
+        "On a phone the posters fill the screen edge to edge, with one row of keys under them; on a computer the player fills the window's height.",
+        "A new poster slides in from the side you tapped, where it used to feed in like paper from a printer, in steps.",
+        "The pictures reach the chat after the posters' page, a few at a time, so no message is large and none of them goes to the model."
+      ],
+      "fixed": []
+    },
+    {
       "version": "0.9.4",
       "date": "2026-12-08",
       "added": [],
