@@ -1,6 +1,6 @@
 {
   "name": "standup",
-  "description": "Standup: end-of-day, weekly and monthly reviews written from your git commits and your agents' sessions.",
+  "description": "Standup: end-of-day, weekly and monthly reviews, and a year-end Wrapped, written from your git commits and your agents' sessions.",
   "owner": {
     "name": "What Could Go Wrong"
   },
@@ -8,7 +8,7 @@
     {
       "name": "standup",
       "source": "./plugin",
-      "description": "End-of-day, weekly and monthly reviews: what you and your agents committed, plus the tokens and estimated cost behind it."
+      "description": "End-of-day, weekly and monthly reviews, and your year as Standup Wrapped: what you and your agents committed, plus the tokens and estimated cost behind it."
     }
   ]
 }
