@@ -20,6 +20,7 @@
 
 <p align="center">
   <a href="#install">Install</a> ·
+  <a href="#the-app">The app</a> ·
   <a href="#what-you-get">What you get</a> ·
   <a href="#what-it-reads">What it reads</a> ·
   <a href="plugin/README.md">Full reference</a> ·
@@ -42,6 +43,24 @@ Pick your agent, run one command, then say "write my standup update".
 Any other agent that reads `SKILL.md` folders: same as opencode, copied into `~/.agents/skills/`.
 
 It needs Python 3.9 or later and git, on macOS or Linux. There are no packages to install.
+
+## The app
+
+Standup comes with an app. In the Claude app, Codex in the ChatGPT app and T3 Code, the report opens in the chat as cards you can use: a poster of the day, the update in six voices, an hour-by-hour map of your agents' work, and a receipt of the tokens and cost. Few agent plugins ship an interface at all.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/app-dark.png">
+    <img src="docs/readme/app-light.png" width="560" alt="Standup's app for Monday 7 December 2026: 19 hours of agent work in standup-site, three agents at once around 8pm, agent time in three-hour blocks with midday the busiest at 6 hours 18 minutes, 88 prompts, 33 commits, 3.5 million tokens out and $382 at list price. Above it, the periods: Today, Yesterday and a calendar for any day, week, month or all of it. Below it, the time of day, the four cards in small, and keys for setup and saving.">
+  </picture>
+</p>
+
+- **Change the period in place.** Today, yesterday, any day on the calendar, a week, a month or all of it, without a new prompt.
+- **Pick a voice and copy.** The update card holds all six voices; the copy key formats it for Slack, Teams, Google Chat, email, WhatsApp, Discord or plain text.
+- **Save any card as a picture.** For the team channel, or for proof the day happened.
+- **It is painted for the hour.** The colours follow the time of day; the sun key turns the dial to another hour.
+
+In a terminal (Claude Code, Codex, Cursor, Gemini CLI, Grok or opencode) you get the update as text, and the agent opens the same app in your browser, served from your own computer.
 
 ## What you get
 
