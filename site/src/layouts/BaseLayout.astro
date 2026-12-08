@@ -239,7 +239,10 @@ const fullGraph: GraphNode[] = [
         moreHref={localePath(locale, '/privacy/')}
       />
     )}
-    <WcgwFooter />
+    {/* A page can end on a footer of its own; every other page ends on this one. */}
+    <slot name="footer">
+      <WcgwFooter />
+    </slot>
     {translations.length > 0 && (
       <footer class="mx-auto w-full max-w-xl px-6 pb-10">
         <nav aria-label={ui.language}>
