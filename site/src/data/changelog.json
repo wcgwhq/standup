@@ -2,6 +2,19 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.9.3",
+      "date": "2026-12-08",
+      "added": [
+        "Two tools in the plugin's server: `standup_view` opens the cards with the update in the browser on your computer, and `standup_wrapped` prints Wrapped there. A claude.ai chat linked to the Claude app can now show both, though its own shell runs in the cloud.",
+        "`standup_mcp.py --export FILE` writes the cards as one static page, with the report and the update inside it, that opens from disk or in a sandboxed frame."
+      ],
+      "changed": [
+        "The server no longer tells the agent the cards are on screen: an app can say it shows them and not, as the claude.ai chat linked to the Claude app does. The agent opens them in the browser there, or when you say you don't see them.",
+        "The server keeps the last 20 apps that connected (name, version, capability names) in `~/.claude/standup/clients.jsonl`, so an app that claims the cards and doesn't show them can be named."
+      ],
+      "fixed": []
+    },
+    {
       "version": "0.9.2",
       "date": "2026-12-08",
       "added": [

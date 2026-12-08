@@ -245,10 +245,19 @@ Everything works there that works in an app with tools: other periods, saving ca
 copying, setup and forgetting. Writing a new update is the one thing that needs your
 agent, so that card gives you the prompt to copy.
 
+An agent whose shell isn't on your computer (a claude.ai chat linked to the Claude app,
+Cowork) asks the server instead: the `standup_view` tool opens the same cards in your
+browser. The server doesn't tell the agent the cards are on screen, because an app can
+say it shows them and not: the claude.ai chat does. It keeps the last 20 apps that
+connected (name, version, capability names) in `~/.claude/standup/clients.jsonl`.
+`python3 skills/standup/standup_mcp.py --export FILE day --unit work --updates -` writes
+the cards as one static page instead; there, another period gives you the prompt to copy.
+
 ## Wrapped
 
 Say "standup wrapped" (or "my wrapped", "print my year") and the agent runs
-`python3 skills/standup/standup_wrapped.py`. It reads the same files as the week
+`python3 skills/standup/standup_wrapped.py`, or calls the server's `standup_wrapped`
+tool where its shell isn't on your computer. It reads the same files as the week
 report for 1 January to today (`--since` and `--until` for another window, `--unit`
 for another unit; with none, your `work` unit, else every repo in your code
 folders), and writes your year as posters: one HTML page in

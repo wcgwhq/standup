@@ -9,6 +9,8 @@
   The report view in a browser, for agents that can't show it (standup_mcp.py --view).
   This page plays the agent app: it holds the view in a frame, gives it the report,
   and passes its tool calls to the local server that sent this page.
+  Static (standup_mcp.py --export): the view is in this file and there is no server,
+  so the view is told it can't call tools, and asks for the prompt to be copied instead.
 -->
 <style>
 html { color-scheme: light dark; }
@@ -19,9 +21,10 @@ iframe { display: block; border: 0; width: 100%; max-width: 1180px; height: 100v
 </style>
 </head>
 <body>
-<iframe id="view" title="Standup report" src="app"></iframe>
+<iframe id="view" title="Standup report"></iframe>
 <script>
 const START = /*START*/null;
+const APP = /*APP*/null;
 const frame = document.getElementById('view');
 const post = (msg) => frame.contentWindow.postMessage({ jsonrpc: '2.0', ...msg }, '*');
 const reply = (id, result) => post({ id, result });
@@ -51,7 +54,8 @@ addEventListener('message', async (event) => {
   switch (m.method) {
     case 'ui/initialize':
       return reply(m.id, { protocolVersion: (m.params && m.params.protocolVersion) || '2026-01-26',
-        hostCapabilities: { serverTools: {}, downloadFile: {}, openLinks: {} }, hostInfo: { name: 'standup', version: '1' } });
+        hostCapabilities: START.static ? { openLinks: {} } : { serverTools: {}, downloadFile: {}, openLinks: {} },
+        hostInfo: { name: 'standup', version: '1' } });
     case 'ui/notifications/initialized':
       post({ method: 'ui/notifications/tool-input', params: { arguments: START.input } });
       return post({ method: 'ui/notifications/tool-result', params: START.result });
@@ -73,7 +77,10 @@ addEventListener('message', async (event) => {
 });
 
 // The server stops after a while unused; an open, visible tab keeps it up.
-setInterval(() => { if (document.visibilityState === 'visible') fetch('ping').catch(() => {}); }, 5 * 60 * 1000);
+if (!START.static) setInterval(() => { if (document.visibilityState === 'visible') fetch('ping').catch(() => {}); }, 5 * 60 * 1000);
+
+// Loaded last, so the frame's first message finds the listener above.
+if (APP) frame.srcdoc = APP; else frame.src = 'app';
 </script>
 </body>
 </html>

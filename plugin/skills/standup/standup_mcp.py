@@ -6,17 +6,25 @@ are never shared into Cowork. This server is started by the Claude app on the
 user's computer, runs standup.py there as the user, and hands back the same
 report the script prints. The agent in the sandbox writes the update from it.
 
-Four tools:
+Six tools:
   standup_check    -> `standup.py --check`, plus where the server is running
   standup_report   -> `standup.py --json` (a day or a range) or
                       `standup_week.py --json` (a week or a month), plus the
                       user's style.md, default voice and own voices, which a
                       sandbox can't read
+  standup_view     -> the report cards in the browser on this computer, with
+                      the written update, for apps that can't show them
+  standup_wrapped  -> `standup_wrapped.py`: the year as posters, written to
+                      ~/.claude/standup/wrapped/ and opened in the browser here
   standup_remember -> add or remove one line under "## Learned from feedback"
                       in style.md
   standup_setup    -> save the first-run answers (where the update is posted,
                       who reads it, the voice, which projects are personal) to
-                      config.json; these two and --init are all that write
+                      config.json
+
+What writes: standup_remember, standup_setup, check's init, the Wrapped page,
+and clients.jsonl, the last 20 apps that connected (name, version, capability
+names), so a host that claims the view and doesn't show it can be named.
 
 Two prompts, so a host can offer Standup in a menu: `standup` (period, unit
 and voice, each with completions) and `setup`.
@@ -34,13 +42,17 @@ agent structuredContent in place of the text, so sending it to a host with no
 view would only cost the agent tokens.) The update call reuses the report it
 follows instead of reading everything again, and answers the agent in a line.
 
-For agents that can't show the view, `standup_mcp.py --view` opens the same
-cards in a browser, served from this machine (see view()).
+An app that says it shows the view may still not show it: the Claude app
+passes this server on to a claude.ai chat, which doesn't. So the server never
+tells the agent the cards are on screen; standup_view opens them here instead.
+For agents with a shell on this computer and no tools, `standup_mcp.py --view`
+does the same (see cards()), and `--export FILE` writes them as one static page.
 
 MCP over stdio: one JSON-RPC message per line. Python 3.9, no packages, no
 network. It runs the scripts as they are, so the report is the same one a
 terminal agent gets. Only the flags listed in FLAGS reach them: nothing that
-writes a file outside ~/.claude/standup or opens a browser.
+writes a file outside ~/.claude/standup. The browser opens only from
+standup_view and standup_wrapped, on a page this server wrote.
 """
 
 from __future__ import annotations
@@ -148,6 +160,48 @@ TOOLS = [
         "annotations": {"title": "Standup report", "readOnlyHint": True, "openWorldHint": False},
     },
     {
+        "name": "standup_view",
+        "description": (
+            "Open the report cards in the browser on the user's computer, with the written "
+            "update in them. Same period and args as standup_report, and update by voice. "
+            "Use it when the user doesn't see the cards in the chat, or when this chat "
+            "reaches the user's computer through another app (a claude.ai chat linked to the "
+            "Claude app), where the chat can't show them. It checks the update like "
+            "standup_report and reuses its report. Returns the link."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "period": {"type": "string", "enum": ["day", "week"], "description": "As standup_report. Default 'day'."},
+                "args": {"type": "array", "items": {"type": "string"}, "description": "As standup_report."},
+                "update": {"type": "object", "additionalProperties": {"type": "string"},
+                           "description": "The written update by voice, e.g. {\"plain\": \"...\"}."},
+            },
+            "additionalProperties": False,
+        },
+        "annotations": {"title": "Open Standup cards", "readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "standup_wrapped",
+        "description": (
+            "Standup Wrapped: the user's year with coding agents as posters, read on their "
+            "computer, written to one HTML page in ~/.claude/standup/wrapped/ and opened in "
+            "their browser there. Default window 1 January to today, for their 'work' unit "
+            "(else every repo in their code folders). args takes only --unit, --path, --since "
+            "and --until. Returns the page's path and what it counted; say that in one line. "
+            "A full year can take a few minutes."),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "args": {"type": "array", "items": {"type": "string"},
+                         "description": "Only when named: --unit <name>, --path <folder>, --since/--until YYYY-MM-DD."},
+                "open": {"type": "boolean", "description": "Open the page in the browser. Default true."},
+            },
+            "additionalProperties": False,
+        },
+        "annotations": {"title": "Standup Wrapped", "readOnlyHint": False, "destructiveHint": False,
+                        "idempotentHint": True, "openWorldHint": False},
+    },
+    {
         "name": "standup_remember",
         "description": (
             "Save how the user wants their updates written, for every later update: adds a "
@@ -234,6 +288,34 @@ def shows_view(params: dict) -> bool:
     caps = (params or {}).get("capabilities") or {}
     return any(isinstance(group, dict) and UI_EXTENSION in group
                for group in (caps.get("extensions"), caps.get("experimental")))
+
+
+KEEP_CLIENTS = 20
+
+
+def log_client(params: dict) -> None:
+    """Adds the app that connected to ~/.claude/standup/clients.jsonl, keeping the last
+    KEEP_CLIENTS: its name and version, and the names of the capabilities it sent. Never
+    stops the server."""
+    params = params or {}
+    info = params.get("clientInfo") or {}
+    caps = params.get("capabilities") or {}
+    line = json.dumps({
+        "at": dt.datetime.now().isoformat(timespec="seconds"),
+        "name": info.get("name"), "version": info.get("version"),
+        "protocol": params.get("protocolVersion"),
+        "capabilities": sorted(caps) if isinstance(caps, dict) else [],
+        "extensions": sorted(k for g in ("extensions", "experimental")
+                             if isinstance(caps.get(g), dict) for k in caps[g]),
+        "view": shows_view(params)}, ensure_ascii=False)
+    try:
+        path = os.path.join(engine().CONFIG_DIR, "clients.jsonl")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        lines = (read_text(path) or "").splitlines()[-(KEEP_CLIENTS - 1):]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join([*lines, line]) + "\n")
+    except (Exception, SystemExit):  # a broken config stops the engine; not the handshake
+        pass
 
 
 def check_args(period: str, args: list) -> str | None:
@@ -390,15 +472,54 @@ def voice_texts(update) -> dict:
     return out
 
 
-def call_tool(name: str, arguments: dict) -> tuple:
+WRAPPED_FLAGS = {"--unit", "--path", "--since", "--until"}
+SEE_VIEW = ("If the user says they don't see the cards, call standup_view with the same "
+            "period, args and update.")
+
+
+def wrapped(arguments: dict) -> tuple:
+    """(ok, text): standup_wrapped.py run here, its page opened in the browser here."""
+    args = arguments.get("args") or []
+    if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+        return False, "args must be a list of strings."
+    if len(args) % 2 or any(f not in WRAPPED_FLAGS for f in args[::2]):
+        return False, "standup_wrapped takes only " + ", ".join(sorted(WRAPPED_FLAGS)) + ", each with a value."
+    note = ""
+    if "--path" in args:
+        i = args.index("--path") + 1
+        path, note = host_path(args[i])
+        if path is None:
+            return False, note
+        args = args[:i] + [path] + args[i + 1:]
+    ok, out = run("standup_wrapped.py", [*args, "--no-open"])
+    if not ok:
+        return False, out
+    dest, _, summary = out.strip().partition("\n")
+    text = f"{dest}\n{summary}"
+    if arguments.get("open", True):
+        import pathlib
+        text += " Opened in the browser." if open_browser(pathlib.Path(dest).as_uri()) else \
+            " No browser opened here; the user can open the file."
+    return True, (note + "\n" + text) if note else text
+
+
+def call_tool(name: str, arguments: dict, ui: bool | None = None) -> tuple:
     """(ok, the text the agent reads, structuredContent or None, _meta or None).
 
-    The update call's structuredContent is only the update: the report the view
-    shows goes in _meta, which the spec keeps out of the agent's context, so the
-    agent isn't sent the report twice."""
+    ui says whether the caller shows the view; the host's answer at initialize
+    when not given. The update call's structuredContent is only the update: the
+    report the view shows goes in _meta, which the spec keeps out of the agent's
+    context, so the agent isn't sent the report twice."""
+    ui = CLIENT["ui"] if ui is None else ui
     if name == "standup_check":
         ok, out = run(SCRIPTS["day"], ["--init"] if arguments.get("init") else ["--check"])
         return ok, host_line() + "\n\n" + out, None, None
+    if name == "standup_view":
+        ok, text = open_cards(arguments)
+        return ok, text, None, None
+    if name == "standup_wrapped":
+        ok, text = wrapped(arguments)
+        return ok, text, None, None
     if name == "standup_report":
         period = arguments.get("period") or "day"
         if period not in SCRIPTS:
@@ -417,7 +538,7 @@ def call_tool(name: str, arguments: dict) -> tuple:
         updates = voice_texts(arguments.get("update"))
         if is_update and not isinstance(arguments.get("update"), dict):
             return False, "update is the written update by voice, e.g. {\"plain\": \"...\"}.", None, None
-        if is_update and CLIENT["ui"] and not updates:
+        if is_update and ui and not updates:
             return True, ("The view shows only these voices: " + ", ".join(VOICES).replace("oneliner", "one-liner") + ". Send the update under "
                           "one of them (an own voice as plain) to show it."), None, None
         key = (period, tuple(args), dt.date.today().isoformat())
@@ -443,18 +564,22 @@ def call_tool(name: str, arguments: dict) -> tuple:
             if problems:
                 return True, ("Not shown yet: the update breaks the style. Fix these, then call again "
                               "with the same period and args:\n- " + "\n- ".join(problems[:20])), None, None
-            if not CLIENT["ui"]:
-                return True, "Checked: the update follows the style.", None, None
+            if not ui:
+                return True, ("Checked: the update follows the style. To show it as cards, call "
+                              "standup_view with the same period, args and update."), None, None
         if updates:
-            text = f"The view shows the update in {len(updates)} voice{'s' if len(updates) != 1 else ''}."
+            text = (f"Checked, and sent to the report view in {len(updates)} "
+                    f"voice{'s' if len(updates) != 1 else ''}. {SEE_VIEW}")
             return True, (note + "\n" + text) if note else text, {"updates": updates}, \
                 {"standup/report": {**report, "updates": updates}}
         # The agent reads the report without the hour-by-hour map; the view gets all of it.
         text = json.dumps({k: v for k, v in report.items() if k != "hours"}, separators=(",", ":"), ensure_ascii=False)
-        if not CLIENT["ui"]:
+        if not ui:
             return True, (note + "\n" + text) if note else text, None, None
-        ask = ("This app shows the report view. Once the update is written, call standup_report "
-               "again with the same period and args, and update set to the texts by voice.")
+        ask = ("This app may show the report view as cards; some apps that say so don't. Once the "
+               "update is written, call standup_report again with the same period and args, and "
+               "update set to the texts by voice. Never tell the user the cards are on screen. "
+               + SEE_VIEW)
         note = (note + "\n" if note else "") + ask
         # Some hosts (Claude Code among them) give the agent structuredContent and not the text.
         return True, note + "\n" + text, {**report, "note": note}, None
@@ -559,10 +684,27 @@ def handle(msg: dict) -> dict | None:
         return {"jsonrpc": "2.0", "id": msg.get("id"), "error": {"code": -32602, "message": f"{type(exc).__name__}: {exc}"}}
 
 
+def tool_result(params: dict, ui: bool | None = None) -> dict:
+    """A tools/call result. Nothing in a tool may stop the server: a failure is the text."""
+    try:
+        ok, text, view, meta = call_tool(params.get("name"), params.get("arguments") or {}, ui)
+    except SystemExit as exc:  # a broken config file: the agent reads why
+        ok, text, view, meta = False, str(exc.code or "Stopped."), None, None
+    except Exception as exc:  # report it to the agent, keep the server up
+        ok, text, view, meta = False, f"{type(exc).__name__}: {exc}", None, None
+    result = {"content": [{"type": "text", "text": text}], "isError": not ok}
+    if view is not None:
+        result["structuredContent"] = view
+    if meta is not None:
+        result["_meta"] = meta
+    return result
+
+
 def _handle(msg: dict) -> dict | None:
     method, mid = msg.get("method"), msg.get("id")
     if method == "initialize":
         CLIENT["ui"] = shows_view(msg.get("params"))
+        log_client(msg.get("params"))
         asked = (msg.get("params") or {}).get("protocolVersion")
         result = {"protocolVersion": asked or PROTOCOL,
                   "capabilities": {"tools": {}, "prompts": {}, "resources": {}, "completions": {},
@@ -594,18 +736,7 @@ def _handle(msg: dict) -> dict | None:
             return {"jsonrpc": "2.0", "id": mid,
                     "error": {"code": -32002, "message": "Resource not found"}}
     elif method == "tools/call":
-        params = msg.get("params") or {}
-        try:
-            ok, text, view, meta = call_tool(params.get("name"), params.get("arguments") or {})
-        except SystemExit as exc:  # a broken config file: the agent reads why
-            ok, text, view, meta = False, str(exc.code or "Stopped."), None, None
-        except Exception as exc:  # report it to the agent, keep the server up
-            ok, text, view, meta = False, f"{type(exc).__name__}: {exc}", None, None
-        result = {"content": [{"type": "text", "text": text}], "isError": not ok}
-        if view is not None:
-            result["structuredContent"] = view
-        if meta is not None:
-            result["_meta"] = meta
+        result = tool_result(msg.get("params") or {})
     else:
         return {"jsonrpc": "2.0", "id": mid,
                 "error": {"code": -32601, "message": f"Method not found: {method}"}}
@@ -615,49 +746,60 @@ def _handle(msg: dict) -> dict | None:
 VIEW_IDLE_SECONDS = 30 * 60
 
 
-def view(argv: list) -> int:
-    """Open the report cards in the browser, for agents that can't show them.
+def open_browser(url: str) -> bool:
+    """webbrowser.open, with anything a launcher prints kept off stdout, which
+    carries this server's messages. False when there is no browser here."""
+    import webbrowser
+    sys.stdout.flush()
+    saved = os.dup(1)
+    os.dup2(2, 1)
+    try:
+        return webbrowser.open(url)
+    except Exception:
+        return False
+    finally:
+        os.dup2(saved, 1)
+        os.close(saved)
 
-    standup_mcp.py --view [day|week] [report args] [--updates FILE|-]
 
-    --updates is the written update as JSON by voice ({"plain": "..."}), from a file or
-    stdin; it is checked like the update call, and the problems printed in place of the view.
-    The cards are served on 127.0.0.1 under a random path, so other pages can't reach them,
-    by a process that leaves the terminal at once and stops after 30 minutes unused."""
+def first_report(arguments: dict) -> tuple:
+    """(the tool result the cards open on, None) or (None, why not): the report,
+    with the update checked like the update call."""
+    first = tool_result({"name": "standup_report", "arguments": arguments}, ui=True)
+    if first.get("isError") or "structuredContent" not in first:
+        return None, first["content"][0]["text"]
+    return first, ""
+
+
+def page(arguments: dict, first: dict, static: bool = False) -> str:
+    """app/local.html with the report in it. Static: the view is in the page too, and it
+    asks no server for anything, so the file opens from disk or in a sandboxed frame."""
+    start = {"input": {k: v for k, v in arguments.items() if k != "update"}, "result": first}
+    if static:
+        start["static"] = True
+    # Each goes inside a <script>: no character in it may close the tag or start markup.
+    safe = {ord("<"): "\\u003c", ord(">"): "\\u003e", ord("&"): "\\u0026", 0x2028: "\\u2028", 0x2029: "\\u2029"}
+    with open(os.path.join(APP_DIR, "local.html"), encoding="utf-8") as f:
+        html = f.read().replace("/*START*/null", json.dumps(start, ensure_ascii=False).translate(safe), 1)
+    if static:
+        html = html.replace("/*APP*/null", json.dumps(app_html(), ensure_ascii=False).translate(safe), 1)
+    return html
+
+
+def cards(arguments: dict) -> tuple:
+    """(url, server) for the report cards on 127.0.0.1, or (None, why not).
+
+    The cards are served under a random path, so other pages can't reach them, once
+    serve() runs. The view's tool calls run here as from an app that shows it."""
     import http.server
     import secrets
-    import webbrowser
 
-    argv = list(argv)
-    period = argv.pop(0) if argv and argv[0] in SCRIPTS else "day"
-    arguments = {"period": period}
-    if "--updates" in argv:
-        i = argv.index("--updates")
-        source = argv[i + 1] if i + 1 < len(argv) else "-"
-        del argv[i:i + 2]
-        try:
-            text = sys.stdin.read() if source == "-" else open(os.path.expanduser(source), encoding="utf-8").read()
-            arguments["update"] = json.loads(text)
-        except (OSError, ValueError) as exc:
-            print(f"--updates: {exc}", file=sys.stderr)
-            return 2
-    arguments["args"] = argv
-    CLIENT["ui"] = True
-    first = handle({"id": 1, "method": "tools/call", "params": {"name": "standup_report", "arguments": arguments}})["result"]
-    if first.get("isError") or ("structuredContent" not in first):
-        print(first["content"][0]["text"], file=sys.stderr)
-        return 1
-    start = json.dumps({"input": {k: v for k, v in arguments.items() if k != "update"}, "result": first},
-                       ensure_ascii=False)
-    # It goes inside a <script>: no character in it may close the tag or start markup.
-    start = start.translate({ord("<"): "\\u003c", ord(">"): "\\u003e", ord("&"): "\\u0026",
-                             0x2028: "\\u2028", 0x2029: "\\u2029"})
-    with open(os.path.join(APP_DIR, "local.html"), encoding="utf-8") as f:
-        page = f.read().replace("/*START*/null", start, 1).encode("utf-8")
+    first, problem = first_report(arguments)
+    if first is None:
+        return None, problem
+    html = page(arguments, first).encode("utf-8")
     app = app_html().encode("utf-8")
     token = secrets.token_urlsafe(18)
-    last = [time.time()]
-
     busy = threading.Lock()
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -674,10 +816,10 @@ def view(argv: list) -> int:
             return self.path[len(prefix):] if self.path.startswith(prefix) else None
 
         def do_GET(self) -> None:
-            last[0] = time.time()
+            self.server.last = time.time()
             path = self.route()
             if path == "":
-                self.send(200, page, "text/html; charset=utf-8")
+                self.send(200, html, "text/html; charset=utf-8")
             elif path == "app":
                 self.send(200, app, "text/html; charset=utf-8")
             elif path == "ping":
@@ -686,7 +828,7 @@ def view(argv: list) -> int:
                 self.send(404, b"Not found")
 
         def do_POST(self) -> None:
-            last[0] = time.time()
+            self.server.last = time.time()
             if self.route() != "rpc":
                 return self.send(404, b"Not found")
             try:
@@ -699,38 +841,139 @@ def view(argv: list) -> int:
                 params = json.loads(self.rfile.read(size))
             except ValueError:
                 return self.send(400, b"Bad JSON")
+            if not isinstance(params, dict):
+                return self.send(400, b"Bad call")
             with busy:  # one tool call at a time, as over stdio
-                reply = handle({"id": 1, "method": "tools/call", "params": params})
-            self.send(200, json.dumps(reply.get("result") or {}).encode("utf-8"), "application/json")
+                result = tool_result(params, ui=True)
+            self.send(200, json.dumps(result).encode("utf-8"), "application/json")
 
         def log_message(self, *args) -> None:
             pass
 
     # Threads, so a browser's idle spare connection can't hold up the page.
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    url = f"http://127.0.0.1:{server.server_address[1]}/{token}/"
-    # Leave the terminal at once, so an agent's command returns; serve from a child.
-    if hasattr(os, "fork") and os.fork() > 0:
-        webbrowser.open(url)
-        print(f"Standup cards: {url}")
-        return 0
-    if hasattr(os, "setsid"):
+    server.timeout = 60
+    server.last = time.time()
+    return f"http://127.0.0.1:{server.server_address[1]}/{token}/", server
+
+
+def serve(server) -> None:
+    """Answers until VIEW_IDLE_SECONDS pass with no request."""
+    try:
+        while time.time() - server.last < VIEW_IDLE_SECONDS:
+            server.handle_request()
+    finally:
+        server.server_close()
+
+
+def detach(server) -> bool:
+    """Serves from a child that outlives its parent and holds none of its pipes, so
+    neither an agent's shell nor this server waits on it. True in the parent; the child
+    never returns. False where there is no fork (Windows)."""
+    if not hasattr(os, "fork"):
+        return False
+    sys.stdout.flush()
+    if os.fork() > 0:
+        server.server_close()  # the child holds the socket now
+        return True
+    try:
         os.setsid()
         null = os.open(os.devnull, os.O_RDWR)
         for fd in (0, 1, 2):
             os.dup2(null, fd)
-    else:
-        webbrowser.open(url)
-        print(f"Standup cards: {url} (Ctrl+C to stop)")
-    server.timeout = 60
-    while time.time() - last[0] < VIEW_IDLE_SECONDS:
-        server.handle_request()
+        serve(server)
+    finally:
+        os._exit(0)
+
+
+def open_cards(arguments: dict) -> tuple:
+    """standup_view: (ok, text). The cards open in the browser on this computer."""
+    url, server = cards({k: arguments[k] for k in ("period", "args", "update") if k in arguments})
+    if url is None:
+        return False, server
+    if not detach(server):  # no fork: serve from this process while it runs
+        threading.Thread(target=serve, args=(server,), daemon=True).start()
+    if open_browser(url):
+        return True, f"Opened the cards in the user's browser: {url}"
+    return True, f"No browser opened on the user's computer. The cards are at {url}"
+
+
+def view_arguments(argv: list) -> tuple:
+    """(standup_report's arguments, None) from `[day|week] [report args] [--updates FILE|-]`,
+    or (None, why not)."""
+    argv = list(argv)
+    arguments = {"period": argv.pop(0) if argv and argv[0] in SCRIPTS else "day"}
+    if "--updates" in argv:
+        i = argv.index("--updates")
+        source = argv[i + 1] if i + 1 < len(argv) else "-"
+        del argv[i:i + 2]
+        try:
+            text = sys.stdin.read() if source == "-" else open(os.path.expanduser(source), encoding="utf-8").read()
+            arguments["update"] = json.loads(text)
+        except (OSError, ValueError) as exc:
+            return None, f"--updates: {exc}"
+    arguments["args"] = argv
+    return arguments, None
+
+
+def view(argv: list) -> int:
+    """Open the report cards in the browser, for agents that can't show them.
+
+    standup_mcp.py --view [day|week] [report args] [--updates FILE|-]
+
+    --updates is the written update as JSON by voice ({"plain": "..."}), from a file or
+    stdin; it is checked like the update call, and the problems printed in place of the view.
+    The command returns at once; the cards are served by a child that stops after 30
+    minutes unused."""
+    arguments, problem = view_arguments(argv)
+    if arguments is None:
+        print(problem, file=sys.stderr)
+        return 2
+    url, server = cards(arguments)
+    if url is None:
+        print(server, file=sys.stderr)
+        return 1
+    if detach(server):
+        open_browser(url)
+        print(f"Standup cards: {url}")
+        return 0
+    open_browser(url)
+    print(f"Standup cards: {url} (Ctrl+C to stop)")
+    serve(server)
+    return 0
+
+
+def export(argv: list) -> int:
+    """Write the report cards as one static HTML file, for a host that can show a page
+    but can't reach this computer (a published artifact, an attachment).
+
+    standup_mcp.py --export FILE [day|week] [report args] [--updates FILE|-]
+
+    The report and update are inside it, with the view, its fonts and scripts. It asks no
+    server for anything: other periods and setup become prompts to copy."""
+    if not argv or argv[0].startswith("--") or argv[0] in SCRIPTS:
+        print("--export needs the file to write first: --export FILE [day|week] [args]", file=sys.stderr)
+        return 2
+    dest = os.path.abspath(os.path.expanduser(argv[0]))
+    arguments, problem = view_arguments(argv[1:])
+    if arguments is None:
+        print(problem, file=sys.stderr)
+        return 2
+    first, problem = first_report(arguments)
+    if first is None:
+        print(problem, file=sys.stderr)
+        return 1
+    with open(dest, "w", encoding="utf-8") as f:
+        f.write(page(arguments, first, static=True))
+    print(dest)
     return 0
 
 
 def main() -> None:
     if sys.argv[1:2] == ["--view"]:
         sys.exit(view(sys.argv[2:]))
+    if sys.argv[1:2] == ["--export"]:
+        sys.exit(export(sys.argv[2:]))
     for line in sys.stdin:
         if not line.strip():
             continue
