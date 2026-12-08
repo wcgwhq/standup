@@ -8,7 +8,10 @@
       "changed": [
         "The cards and Wrapped are set in Allo, a rounder sans, in place of Bricolage Grotesque, with tighter leading and nothing heavier than 600."
       ],
-      "fixed": ["UP LATE's hour numerals no longer run into each other."]
+      "fixed": [
+        "UP LATE's hour numerals no longer run into each other.",
+        "Cowork no longer warns that the plugin's manifest has an unrecognized `icon` key when it syncs the marketplace. Codex and Cursor keep the icon in their own manifests."
+      ]
     },
     {
       "version": "0.9.3",
