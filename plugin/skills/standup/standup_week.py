@@ -265,6 +265,7 @@ def build_report(args, wrapped: bool = False) -> dict:
         unit, start, end, worked_on_agents(args))
     if wrapped:
         report["asks"] = asks
+        report["claude_tokens"] = summarize_tokens(agents["claude_work_bm"], pricing)
     else:
         add_agent_prs(report, unit, start, end)
     if by_group:

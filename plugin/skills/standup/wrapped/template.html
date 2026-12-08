@@ -172,6 +172,34 @@ const shortDate = (d) => `${MONTH[d.getMonth()]} ${String(d.getDate()).padStart(
 const A = DATA.asks; // the engine calls the unit an ask; the posters print it as a prompt
 const YEL = '#ffe82d', PINK = '#f4b6c7';
 const human = (n) => n >= 1e12 ? (n / 1e12).toFixed(2) + 'T' : n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n));
+const usd = (n) => { const v = Number(n || 0); return v >= 100 ? '$' + int(Math.round(v)) : '$' + v.toFixed(2); };
+const usdShort = (n) => { const v = Number(n || 0); return v >= 1e6 ? '$' + (v / 1e6).toFixed(2) + 'M' : v >= 1e5 ? '$' + Math.round(v / 1e3) + 'K' : v >= 1e3 ? '$' + (v / 1e3).toFixed(1) + 'K' : usd(v); };
+const COST = (() => {
+  const c = DATA.cost || {};
+  const est = Number(c.estimated_usd ?? DATA.cost_usd ?? 0);
+  const meas = Number(c.measured_usd ?? DATA.cost_usd ?? 0);
+  const tot = Math.max(1, A.total || 1);
+  const logged = Math.max(1, c.logged_asks || A.logged || tot);
+  const days = Math.max(1, c.active_days || Object.keys(A.days || {}).length || 1);
+  const commits = Math.max(1, DATA.commits_total || 1);
+  return {
+    measured_usd: meas, estimated_usd: est, scaled: Boolean(c.scaled),
+    logged_asks: logged, total_asks: tot, claude_logged: Number(c.claude_logged || 0),
+    claude_pruned: Number(c.claude_pruned || 0), claude_rate: Number(c.claude_rate || 0),
+    per_prompt: Number(c.per_prompt ?? (est / tot)),
+    per_day: Number(c.per_day ?? (est / days)),
+    per_commit: Number(c.per_commit ?? (est / commits)),
+    active_days: days,
+    calls_per_prompt: Number(c.calls_per_prompt ?? (DATA.calls / logged)),
+    tokens_per_prompt: Number(c.tokens_per_prompt ?? ((DATA.tokens?.total || 0) / logged)),
+    output_per_prompt: Number(c.output_per_prompt ?? ((DATA.tokens?.output || 0) / logged)),
+    by_month: Array.isArray(c.by_month) ? c.by_month : [],
+    peak_month: c.peak_month || null,
+    peak_day: c.peak_day || null,
+    plan_200_x: Number(c.plan_200_x ?? (est / 2400)),
+    plan_20_x: Number(c.plan_20_x ?? (est / 240)),
+  };
+})();
 const isoDate = (iso) => new Date(iso + 'T12:00:00');
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const Mon = (d) => MONTH[d.getMonth()][0] + MONTH[d.getMonth()].slice(1).toLowerCase();
@@ -248,7 +276,7 @@ function p1() {
 
 /* 02 · One ask. After HSU at Strelka: a form in one typewriter face, two flat blocks of colour behind it. */
 function p2() {
-  const ink = C.ink, x0 = M, x1 = W - M, xm = W / 2, pad = 18, tok = DATA.tokens, n = Math.max(1, A.total);
+  const ink = C.ink, x0 = M, x1 = W - M, xm = W / 2, pad = 18, tok = DATA.tokens, loggedN = COST.logged_asks;
   const lab = (x, y, a) => t(x, y, a, 'tyw', 19, { fill: ink });
   const big = (x, y, a, size, o = {}) => t(x, y, a, 'tyb', size, { fill: ink, ...o });
   let s = rect(0, 0, W, H, C.paper) + rect(24, 610, xm - 24, 760, C.mint) + rect(xm, 610, W - 24 - xm, 760, PINK) + furniture(2, ink);
@@ -259,15 +287,15 @@ function p2() {
   // The labels row above the mint and pink blocks
   [[x0 + pad, 'you typed', 'median'], [x0 + 176 + pad, 'in', 'words'], [xm + pad, 'they made', 'model calls'], [800 + pad, 'each', 'prompt']].forEach(([x, a, b]) => { s += lab(x, 514, a) + lab(x, 540, b); });
   s += big(x0 + pad + 10, 718, String(A.median_words), 94, { c: 'rise', d: 160 }) + big(x0 + 176 + pad, 718, A.median_words === 1 ? 'WORD' : 'WORDS', 44) + path(`M ${xm - 106} 688 H ${xm - 26} M ${xm - 48} 672 L ${xm - 26} 688 L ${xm - 48} 704`, ink, 4);
-  s += big(xm + pad + 10, 718, int(DATA.calls / n), 94, { c: 'rise', d: 220 }) + big(x1 - pad, 718, 'CALLS', 58, { anchor: 'end' });
+  s += big(xm + pad + 10, 718, int(Math.round(DATA.calls / loggedN)), 94, { c: 'rise', d: 220 }) + big(x1 - pad, 718, 'CALLS', 58, { anchor: 'end' });
   // Tokens: read on the left, written on the right, a row apart
-  s += lab(x0 + pad, 800, 'tokens') + lab(x0 + pad, 826, 'read') + big(xm - 24, 916, human((tok.total - tok.output) / n), 120, { anchor: 'end', c: 'rise', d: 300 });
-  s += lab(xm + pad, 1000, 'tokens') + lab(xm + pad, 1026, 'written') + big(x1 - 24, 1112, human(tok.output / n), 120, { anchor: 'end', c: 'rise', d: 360 });
-  s += lab(x0 + pad, 1188, 'how') + lines(x0 + pad, 1244, ["The year's totals,", 'divided by', 'your prompts.'], 'tyw', 35, 44, { fill: ink });
-  s += lab(xm + pad, 1188, 'from') + lines(xm + pad, 1244, [`${int(DATA.calls)} calls`, `${tok.total_human} tokens`, `${int(A.total)} prompts`], 'tyw', 35, 44, { fill: ink });
+  s += lab(x0 + pad, 800, 'tokens') + lab(x0 + pad, 826, 'read') + big(xm - 24, 916, human((tok.total - tok.output) / loggedN), 120, { anchor: 'end', c: 'rise', d: 300 });
+  s += lab(xm + pad, 1000, 'tokens') + lab(xm + pad, 1026, 'written') + big(x1 - 24, 1112, human(tok.output / loggedN), 120, { anchor: 'end', c: 'rise', d: 360 });
+  s += lab(x0 + pad, 1188, 'how') + lines(x0 + pad, 1244, COST.scaled ? ['Logged token totals,', 'divided by your', 'logged prompts.'] : ["The year's totals,", 'divided by', 'your prompts.'], 'tyw', 35, 44, { fill: ink });
+  s += lab(xm + pad, 1188, 'from') + lines(xm + pad, 1244, [`${int(DATA.calls)} calls`, `${tok.total_human} tokens`, `${int(loggedN)} ${COST.scaled ? 'logged' : 'prompts'}`], 'tyw', 35, 44, { fill: ink });
   // List price: corner-to-corner diagonal splitting label and figure cleanly
   s += big(x0 + (xm - x0) / 2, 1528, 'LIST PRICE', 58, { anchor: 'middle' }) + big(xm + pad + 4, 1444, 'AT API', 54);
-  s += big(x1 - pad, 1610, '$' + (DATA.cost_usd / n).toFixed(2), 98, { anchor: 'end', c: 'rise', d: 450 });
+  s += big(x1 - pad, 1610, usd(COST.per_prompt), 98, { anchor: 'end', c: 'rise', d: 450 });
   s += path(`M ${xm} 1640 L ${x1} 1370`, ink, 4);
   // Foot
   [[x0, 'counted', `${int(A.total)} prompts`], [x0 + 266, 'between', span], [x0 + 606, 'note', 'not what you paid']].forEach(([x, a, b]) => { s += lab(x + pad, 1682, a) + t(x + pad, 1758, b, 'tyw', 26, { fill: ink }); });
@@ -476,7 +504,7 @@ function p7() {
     s += t(W / 2, top + 62, said, 'h', 30, { fill: ink, anchor: 'middle' });
     if (!guess.correct) { const gx = W / 2 - sw / 2 + tw('You guessed ', 'h', 30); s += path(`M ${gx - 4} ${top + 52} H ${gx + tw(guess.label, 'h', 30) + 4}`, C.orange, 5); }
   } else s += t(W / 2, top + 62, 'Tokens', 'h', 30, { fill: ink, anchor: 'middle' });
-  s += t(W / 2, top + th - 38, `${human(tok.total / Math.max(1, A.total))} a prompt`, 'h', 30, { fill: ink, anchor: 'middle' });
+  s += t(W / 2, top + th - 38, `${human(tok.total / COST.logged_asks)} a prompt`, 'h', 30, { fill: ink, anchor: 'middle' });
   const sy = top + th + 20;
   s += plate(x0, sy, gw, 100, null, ink) + t(W / 2, sy + 66, `${pct(tok.cache_pct)}% of it was re-reading`, 'h', 46, { fill: ink, anchor: 'middle', c: 'rise', d: 150 });
   // 1,000 squares, 40 across. Ink: written. Yellow: new input. Outline: read again from cache.
@@ -509,7 +537,7 @@ function p8() {
     'STANDUP'.split(''),
     [['PROMPTS', int(A.total)], null, ['THREADS', int(A.conversations)], null, ['SAID', 'PLEASE', int(A.polite)], ['SAID NO,', 'FIX', int(A.no)], null],
     'WRAPPED'.split(''),
-    [['TOKENS', DATA.tokens.total_human], ['MODEL', 'CALLS', human(DATA.calls)], null, ['ONE PROMPT,', 'LIST PRICE', '$' + (DATA.cost_usd / n).toFixed(2)], null, ['ENDED', 'IN A ?', int(A.questions)], ['PEAK', 'HOUR', `${peak % 12 || 12}${peak < 12 ? 'am' : 'pm'}`]],
+    [['TOKENS', DATA.tokens.total_human], ['MODEL', 'CALLS', human(DATA.calls)], null, ['API LIST', 'ESTIMATE', COST.estimated_usd > 0 ? '~' + usdShort(COST.estimated_usd) : '$0'], null, ['ENDED', 'IN A ?', int(A.questions)], ['PEAK', 'HOUR', `${peak % 12 || 12}${peak < 12 ? 'am' : 'pm'}`]],
     pad(DATA.start.slice(0, 4).split('')),
     [['COMMITS', int(DATA.commits_total)], ['REPOS', int(DATA.repos.length)], null, ['AGENTS,', 'NO COMMIT', `${int(DATA.ghosts.length)}`], null, ['AGENTS', 'READ', int(DATA.active_agents.length)], ['LONGEST', 'THREAD', int((A.longest || {}).asks || 0)]],
   ];
@@ -635,12 +663,12 @@ function shares(values, room, floor) {
 // as tall as its prompts. Each spine is dressed like a book's: rules down its edges, its share across the top, its name
 // down the spine, its number at the foot.
 function cCast() {
-  const cast = (A.by_agent || []).slice(0, 6), bg = '#f9cf8f', deep = '#3b1670';
+  const allAgents = A.by_agent || [], cast = allAgents.slice(0, 6), bg = '#f9cf8f', deep = '#3b1670';
   const books = [['#7a3fe0', '#c9f2dc'], ['#86d3b0', '#3b1670'], ['#ffffff', '#7a3fe0'], ['#a984f2', '#ffffff'], ['#7a3fe0', '#ffffff'], ['#86d3b0', '#ffffff']];
-  const n = cast.length, sw = Math.min(200, (W - 2 * M - 80 - 30 * (n - 1)) / n), dx = 40, dy = 30, shelf = 1680, max = Math.max(1, cast[0].asks);
+  const n = cast.length, totalAgents = allAgents.length, sw = Math.min(200, (W - 2 * M - 80 - 30 * (n - 1)) / n), dx = 40, dy = 30, shelf = 1680, max = Math.max(1, cast[0].asks);
   let s = rect(0, 0, W, H, bg) + furniture(0, deep);
   const ts = fit('The cast', 'gb', W - 2 * M), ty = 150 + CAP * ts;
-  s += t(M - ts * 0.02, ty, 'The cast', 'gb', ts, { fill: deep, c: 'rise' }) + tagline(M, ty + 70, n, `${n === 1 ? 'agent' : 'agents'} took ${int(A.total)} prompts.`, 40, books[0][0], deep);
+  s += t(M - ts * 0.02, ty, 'The cast', 'gb', ts, { fill: deep, c: 'rise' }) + tagline(M, ty + 70, totalAgents, `${totalAgents === 1 ? 'agent' : 'agents'} took ${int(A.total)} prompts.`, 40, books[0][0], deep);
   const room = shelf - (ty + 200), x0 = M + (W - 2 * M - dx - (n * sw + 30 * (n - 1))) / 2;
   cast.forEach((c, i) => {
     const h = 320 + (room - 320) * Math.sqrt(c.asks / max), x = x0 + i * (sw + 30), y = shelf - h, [col, ink] = books[i % books.length], dl = i * 90;
@@ -649,12 +677,13 @@ function cCast() {
     // The dressing: rules down both edges, two bands at the head and one at the foot.
     s += `<g class="fade" style="--d:${dl + 300}ms">` + path(`M ${x + 12} ${y + 14} V ${shelf - 14} M ${x + sw - 12} ${y + 14} V ${shelf - 14} M ${x + 12} ${y + 96} H ${x + sw - 12} M ${x + 12} ${y + 104} H ${x + sw - 12} M ${x + 12} ${shelf - 70} H ${x + sw - 12}`, ink, 1.5, 'opacity="0.8"');
     s += t(x + sw / 2, y + 48, share(c.asks, A.total), 'itm', Math.min(34, fit(share(c.asks, A.total), 'itm', sw - 36)), { fill: ink, anchor: 'middle' }) + t(x + sw / 2, y + 82, int(c.asks), 'm', 18, { fill: ink, anchor: 'middle' });
-    const name = c.name.toUpperCase(), size = Math.min((sw - 56) / CAP, fit(name, 'gb', h - 220));
-    s += t(0, 0, name, 'gb', size, { fill: ink, tf: `translate(${x + sw / 2 - CAP * size / 2} ${y + 130}) rotate(90)` });
+    const name = c.name.toUpperCase(), size = Math.min((sw - 56) / CAP, fit(name, 'gb', Math.max(80, h - 255)));
+    s += t(0, 0, name, 'gb', size, { fill: ink, tf: `translate(${x + sw / 2 - CAP * size / 2} ${y + 124}) rotate(90)` });
     s += circle(x + sw / 2, shelf - 40, 9, 'none', `stroke="${ink}" stroke-width="2"`) + t(x + sw / 2, shelf - 82, `NO. ${i + 1}`, 'mb', 14, { fill: ink, anchor: 'middle' }) + '</g>';
   });
   s += rect(M - 20, shelf, W - 2 * M + 40, 14, deep);
-  s += t(M, shelf + 70, cast.map((c) => `${c.name} ${share(c.asks, A.total)}`).join('   ·   '), 'hb', 26, { fill: deep });
+  const legend = cast.map((c) => `${c.name} ${share(c.asks, A.total)}`).join('  ·  ');
+  s += t(M, shelf + 70, legend, 'hb', Math.min(26, fit(legend, 'hb', W - 2 * M)), { fill: deep });
   return s;
 }
 
@@ -1206,8 +1235,6 @@ const one = (single, many) => (n) => (n === 1 ? single : many);
 const STORY = {
   asks: { ok: A.total >= 1, title: 'DO THIS', n: A.total, rest: one(`prompt in ${DATA.start.slice(0, 4)}.`, `prompts in ${DATA.start.slice(0, 4)}.`), bill: [`${int(A.conversations)} CONVERSATIONS`, `${int(askDays.length)} DAYS WITH A PROMPT`], subj: ['hand', 'megaphone', 'cat-reach'], scene: ['hand-sea', 'megaphone-stage'] },
   grew: { ok: Object.keys(byMonth).length >= 2, title: MONTH_FULL[+bestMonth[0].slice(5) - 1], n: bestMonth[1], rest: one('prompt, the busiest month.', 'prompts, the busiest month.'), bill: Object.entries(byMonth).slice(-6).map(([k, v]) => `${MONTH[+k.slice(5) - 1]} ${int(v)}`), subj: ['monstera', 'fern', 'eucalyptus'], scene: ['leaf-wall', 'greenhouse', 'boat-lake'] },
-  words: { ok: A.median_words >= 2, title: `${int(A.median_words)} WORDS`, n: A.median_words, rest: () => 'words in the middle prompt.', bill: ['HALF THE PROMPTS WERE SHORTER', `${int(A.typed)} OF ${int(A.total)} WERE ${A.typed_words} WORDS OR FEWER`], subj: ['bust', 'hand', 'cat-loaf'], scene: ['bust-desert', 'statue-hall', 'cat-window'] },
-  talks: { face: 'fu', ok: A.conversations >= 2, title: 'ON THE LINE', n: A.conversations, rest: () => 'conversations with your agents.', bill: [`${int(A.total)} PROMPTS`, `THE LONGEST ${int(LONG.asks)}`], subj: ['phone', 'dog-tilt', 'bust'], scene: ['phone-room', 'dog-hill'] },
   run: { ok: run0.length >= 3, title: 'EVERY DAY', n: run0.length, rest: () => 'days in a row with your agents.', bill: run0.length ? [`${shortDate(run0[0][2])} TO ${shortDate(run0[run0.length - 1][2])}`, `${int(run0.reduce((a, d) => a + d[1], 0))} PROMPTS IN THE RUN`] : [], subj: ['dog-long', 'eucalyptus', 'boat'], scene: ['dog-beach', 'greenhouse', 'dog-hill'] },
   said: { ok: !!topRep, title: topRep ? topRep.ask.toUpperCase() : '', n: topRep ? topRep.count : 0, rest: one('time you typed exactly this.', 'times you typed exactly this.'), bill: (A.repeats || []).slice(1, 5).map((r) => `${clip(r.ask.toUpperCase(), 'bl', 25, 300)} ${int(r.count)}`), subj: topRep && /ship|deploy|launch|release/i.test(topRep.ask) ? ['boat'] : ['megaphone', 'hand', 'cat-reach'], scene: topRep && /ship|deploy|launch|release/i.test(topRep.ask) ? ['boat-lake'] : ['megaphone-stage', 'phone-room'] },
   loud: { ok: (A.shouted || 0) >= (ALL ? 1 : 5), title: 'LOUD', n: A.shouted || 0, rest: one('prompt typed in ALL CAPS.', 'prompts typed in ALL CAPS.'), bill: [`${share(A.shouted || 0, A.typed)} OF THE SHORT PROMPTS`], subj: ['megaphone', 'dog-tilt', 'cat-reach'], scene: ['megaphone-stage'] },
@@ -1216,7 +1243,6 @@ const STORY = {
   why: { ok: A.questions >= 1, title: 'WHY?', n: A.questions, rest: one('prompt ended in a question mark.', 'prompts ended in a question mark.'), bill: [`${share(A.questions, A.typed)} OF THE SHORT PROMPTS`], subj: ['dog-tilt', 'bust', 'cat-sit'], scene: ['statue-hall', 'corridor-cat', 'bust-desert'] },
   peak: { face: 'fu', ok: A.total >= 5, title: hour12(peakHr), n: A.hours[peakHr], rest: one('prompt at the busiest hour.', 'prompts at the busiest hour.'), bill: A.hours.map((v, h) => [v, h]).sort((a, b) => b[0] - a[0]).slice(0, 4).map(([v, h]) => `${hour12(h)} ${int(v)}`), subj: ['clock', 'phone', 'megaphone'], scene: ['clock-night', 'phone-room'] },
   late: { face: 'fu', ok: NIGHT > 0, title: 'UP LATE', n: NIGHT, rest: one('prompt between midnight and six.', 'prompts between midnight and six.'), bill: [`${share(NIGHT, A.total)} OF THE YEAR’S PROMPTS`], subj: ['clock', 'dog-sleep', 'cat-sit'], scene: ['cat-roof', 'clock-night', 'cat-window'] },
-  long: { ok: LONG.asks >= 5, title: 'THE LONG ONE', n: LONG.asks, rest: () => 'prompts in one conversation.', bill: [`${Object.keys(LONG.days).length} ${Object.keys(LONG.days).length === 1 ? 'DAY' : 'DAYS'}`, clip(PRIVATE ? '' : String(LONG.repo || '').toUpperCase(), 'bl', 25, 520)], subj: ['dog-long', 'eucalyptus', 'fern'], scene: ['greenhouse', 'corridor-cat', 'phone-room'] },
   cast: { ok: (A.by_agent || []).length >= 2, strips: true, title: 'THE AGENTS', n: (A.by_agent || []).length, rest: () => `agents took ${int(A.total)} prompts.`, bill: (A.by_agent || []).slice(0, 5).map((a) => `${a.name.toUpperCase()} ${share(a.asks, A.total)}`), subj: ['bust', 'cat-loaf', 'dog-tilt', 'cat-reach', 'cat-sit'], scene: [] },
   // What the agents said back.
   right: { face: 'si', ok: said('youre_right') + said('absolutely_right') >= 2, title: said('absolutely_right') > said('youre_right') ? 'YOU’RE ABSOLUTELY RIGHT' : 'YOU’RE RIGHT', n: said('youre_right') + said('absolutely_right'), rest: () => 'times your agents told you so.', bill: whoSaid('youre_right').concat(said('absolutely_right') ? [`${int(said('absolutely_right'))} “ABSOLUTELY”`] : []), subj: ['bust', 'dog-tilt', 'cat-sit'], scene: ['statue-hall', 'bust-desert', 'hand-sea'] },
@@ -1637,6 +1663,195 @@ function pRecap() {
   return s + furniture(0, white);
 }
 
+// Cost Poster 1 · The Tab. After Polymer 48 (pCommits): monumental acid-yellow API list-price estimate on ink,
+// with per-prompt / per-day / per-commit specs and an honest logged-vs-estimated bar at the foot.
+function pCostBill() {
+  const bg = C.ink, fg = C.paper, hot = YEL, accent = C.orange, x1 = W - M, gw = W - 2 * M, yr = DATA.start.slice(0, 4);
+  const est = Math.round(COST.estimated_usd), meas = Math.round(COST.measured_usd);
+  let s = rect(0, 0, W, H, bg) + furniture(0, fg);
+  s += t(M, 198, 'STANDUP WRAPPED', 'smb', 20, { fill: fg }) + t(M + 330, 198, `API LIST PRICE · ${yr}`, 'smb', 20, { fill: hot }) + t(x1, 198, 'ESTIMATED', 'smb', 20, { fill: fg, anchor: 'end' });
+  s += line(M, 222, x1, 222, fg, 2);
+  const ts = fit('THE TAB', 'smb', gw - 220);
+  s += t(M - ts * 0.02, 244 + capOf('smb') * ts, 'THE TAB', 'smb', ts, { fill: fg, c: 'rise' });
+  s += lines(x1, 272, ['IF BILLED', 'AT PUBLIC', 'API RATES'], 'smb', 32, 38, { fill: hot, anchor: 'end' });
+  let y = 244 + capOf('smb') * ts + 48;
+  s += line(M, y, x1, y, fg, 1.5);
+  // Hero monumental dollar figure.
+  const heroStr = (COST.scaled ? '≈$' : '$') + int(est);
+  const hs = Math.min(fit(heroStr, 'gb', gw + 10), 430 / CAP);
+  const heroY = y + 66 + CAP * hs;
+  s += t(M - hs * 0.025, heroY, heroStr, 'gb', hs, { fill: hot, c: 'rise', d: 140, count: est, pre: COST.scaled ? '≈$' : '$' });
+  s += lines(M, heroY + 62, [`What your ${int(A.total)} prompts in ${yr} would have cost`, 'if every token were billed at public API list prices.'], 'itm', 34, 44, { fill: fg, op: 0.88, c: 'fade', d: 280 });
+  y = heroY + 158;
+  s += line(M, y, x1, y, fg, 1.5);
+  // Three-column unit economics strip.
+  const cols = [
+    [usd(COST.per_prompt), 'PER PROMPT', `${int(Math.round(COST.calls_per_prompt))} calls avg`],
+    [usd(COST.per_day), 'PER ACTIVE DAY', `${int(COST.active_days)} days prompted`],
+    [usd(COST.per_commit), 'PER COMMIT', `${int(DATA.commits_total)} commits`],
+  ];
+  const cw = gw / 3;
+  cols.forEach(([val, label, sub], i) => {
+    const x = M + i * cw, d = 340 + i * 90;
+    if (i > 0) s += line(x - 12, y + 18, x - 12, y + 216, fg, 1.5, 'opacity="0.35"');
+    const vs = Math.min(82, fit(val, 'gb', cw - 28));
+    s += t(x, y + 48, label, 'smb', 18, { fill: hot }) + t(x, y + 72 + CAP * vs, val, 'gb', vs, { fill: fg, c: 'rise', d }) + t(x, y + 206, sub, 'sm', 20, { fill: fg, op: 0.72 });
+  });
+  y += 238;
+  s += line(M, y, x1, y, fg, 1.5);
+  // Honest logged-vs-estimated bar.
+  const barY = y + 72, barH = 54, ratio = Math.max(0.05, Math.min(1, meas / Math.max(1, est)));
+  const topModel = (DATA.models || [])[0];
+  s += t(M, y + 44, COST.scaled ? 'HOW THIS WAS ESTIMATED' : 'MEASURED FROM LOCAL LOGS', 'smb', 20, { fill: fg });
+  s += t(x1, y + 44, topModel ? `TOP MODEL · ${topModel.model.toUpperCase()} (${topModel.cost_label})` : `${DATA.tokens.total_human} TOKENS`, 'sm', 19, { fill: hot, anchor: 'end' });
+  s += rect(M, barY, gw, barH, 'none', `stroke="${fg}" stroke-width="2"`);
+  s += rect(M, barY, (gw * ratio).toFixed(1), barH, hot, 'class="growx" style="--d:520ms"');
+  if (COST.scaled) {
+    // Diagonal hatch on the extrapolated share so the distinction is crystal clear.
+    let hatch = '';
+    for (let hx = M + gw * ratio + 12; hx < x1; hx += 18) {
+      hatch += `M ${hx.toFixed(1)} ${barY + barH} L ${Math.min(x1, hx + 16).toFixed(1)} ${barY} `;
+    }
+    s += path(hatch, fg, 1.4, 'opacity="0.32"');
+    const l1 = `${usd(meas)} measured directly from ${int(COST.logged_asks)} logged prompts on disk`;
+    const l2 = `+${usd(Math.max(0, est - meas))} scaled across ${int(COST.claude_pruned)} pruned prompts at ${usd(COST.claude_rate)}/prompt`;
+    const noteSz = Math.min(20, fit(l1, 'sm', gw), fit(l2, 'sm', gw));
+    s += lines(M, barY + barH + 44, [l1, l2], 'sm', noteSz, 32, { fill: fg, op: 0.82 });
+  } else {
+    const l1 = `${usd(meas)} measured directly across ${int(DATA.calls)} model calls (${DATA.tokens.total_human} tokens)`;
+    const l2 = 'Priced from Standup’s public API rate table — not what a flat-rate plan charged you.';
+    const noteSz = Math.min(20, fit(l1, 'sm', gw), fit(l2, 'sm', gw));
+    s += lines(M, barY + barH + 44, [l1, l2], 'sm', noteSz, 32, { fill: fg, op: 0.82 });
+  }
+  // Bottom architectural comparison block filling the lower section cleanly.
+  const cmpY = barY + barH + 124, cmpH = 1692 - cmpY, halfW = (gw - 24) / 2;
+  const bigPlan = est >= 2400;
+  const mult = bigPlan ? COST.plan_200_x : COST.plan_20_x;
+  const multStr = mult >= 10 ? `${Math.round(mult)}×` : `${mult.toFixed(1)}×`;
+  const peakDay = COST.peak_day || { label: '—', asks: 0, usd: COST.per_day };
+  s += rect(M, cmpY, halfW, cmpH, 'none', `stroke="${fg}" stroke-width="2"`);
+  s += t(M + 24, cmpY + 46, bigPlan ? 'VS A $200/MO PLAN' : 'VS A $20/MO PLAN', 'smb', 18, { fill: hot });
+  const ms = Math.min(fit(multStr, 'gb', halfW - 48), (cmpH - 130) / CAP);
+  s += t(M + 24, cmpY + 72 + CAP * ms, multStr, 'gb', ms, { fill: fg, c: 'rise', d: 620 });
+  s += t(M + 24, cmpY + cmpH - 28, bigPlan ? '$2,400/yr flat rate' : '$240/yr flat rate', 'sm', 20, { fill: fg, op: 0.72 });
+  const rx = M + halfW + 24;
+  s += rect(rx, cmpY, halfW, cmpH, 'none', `stroke="${fg}" stroke-width="2"`);
+  s += t(rx + 24, cmpY + 46, 'COSTLIEST SINGLE DAY', 'smb', 18, { fill: hot });
+  const ds = Math.min(fit(usd(peakDay.usd), 'gb', halfW - 48), (cmpH - 130) / CAP);
+  s += t(rx + 24, cmpY + 72 + CAP * ds, usd(peakDay.usd), 'gb', ds, { fill: fg, c: 'rise', d: 700 });
+  s += t(rx + 24, cmpY + cmpH - 28, `${peakDay.label} · ${int(peakDay.asks)} prompts`, 'sm', 20, { fill: fg, op: 0.72 });
+  s += rect(M, 1732, gw, 56, accent) + t(W / 2, 1769, 'NOT WHAT YOUR CREDIT CARD PAID · ESTIMATED AT PUBLIC API LIST PRICES', 'smb', 20, { fill: fg, anchor: 'middle' });
+  return s;
+}
+
+// Cost Poster 2 · Burn Rate. After Native Sun (p5) & Swiss annual reports: monthly estimated dollar columns
+// on crisp paper in Swiss blue + hot orange peak, plus where the logged bill went by model.
+function pCostBurn() {
+  const bg = '#f6f4ef', ink = C.blue, hot = C.orange, dark = C.ink, x1 = W - M, gw = W - 2 * M, yr = DATA.start.slice(0, 4);
+  const months = COST.by_month.length ? COST.by_month.slice(-12) : [{ label: MONTH[new Date().getMonth()], asks: A.total, usd: COST.estimated_usd }];
+  const peak = months.reduce((a, b) => (b.usd > a.usd ? b : a), months[0]);
+  const maxUsd = Math.max(1, ...months.map((m) => m.usd));
+  let s = rect(0, 0, W, H, bg) + furniture(0, ink);
+  const ts = Math.min(fit('BURN', 'its', 560), fit('RATE', 'its', 560));
+  const y1 = 136 + capOf('its') * ts, y2 = y1 + capOf('its') * ts + ts * 0.08;
+  s += t(M - ts * 0.04, y1, 'BURN', 'its', ts, { fill: ink, c: 'rise' }) + t(M - ts * 0.04, y2, 'RATE', 'its', ts, { fill: ink, c: 'rise', d: 90 });
+  // Top-right peak-month highlight box.
+  const bx = M + 590, bw = x1 - bx, bh = y2 - 136;
+  const peakVal = usdShort(peak.usd), ps = Math.min(fit(peakVal, 'its', bw - 36), (bh - 120) / capOf('its'));
+  s += rect(bx, 136, bw, bh, hot);
+  s += t(bx + 20, 174, 'COSTLIEST MONTH', 'mb', 17, { fill: bg });
+  s += t(bx + 20, 186 + capOf('its') * ps + 18, peakVal, 'its', ps, { fill: bg, c: 'rise', d: 150 });
+  s += t(bx + 20, 136 + bh - 26, `${peak.label} ${yr} · ${int(peak.asks)} PROMPTS`, 'mb', 18, { fill: bg });
+
+  // Monthly vertical bar chart.
+  const chartTop = y2 + 74, chartH = 540, chartBase = chartTop + chartH;
+  s += line(M, chartTop - 22, x1, chartTop - 22, ink, 2);
+  s += t(M, chartTop + 12, 'ESTIMATED API LIST VALUE BY MONTH', 'mb', 18, { fill: ink }) + t(x1, chartTop + 12, `TOTAL ≈ ${usd(COST.estimated_usd)}`, 'mb', 18, { fill: hot, anchor: 'end' });
+  const gap = months.length > 8 ? 14 : 22, bwCol = (gw - gap * (months.length - 1)) / months.length;
+  const maxBarH = chartH - 110;
+  months.forEach((m, i) => {
+    const x = M + i * (bwCol + gap), h = Math.max(14, maxBarH * (m.usd / maxUsd)), y = chartBase - h;
+    const isPeak = m === peak, col = isPeak ? hot : ink, d = 180 + i * 45;
+    s += rect(x.toFixed(1), y.toFixed(1), bwCol.toFixed(1), h.toFixed(1), col, `class="grow" style="--d:${d}ms"`);
+    const vLbl = usdShort(m.usd), vs = Math.min(22, fit(vLbl, 'mb', bwCol + 8));
+    s += t((x + bwCol / 2).toFixed(1), (y - 14).toFixed(1), vLbl, 'mb', vs, { fill: col, anchor: 'middle', c: 'fade', d: d + 120 });
+    s += t((x + bwCol / 2).toFixed(1), chartBase + 34, m.label, 'mb', Math.min(20, fit(m.label, 'mb', bwCol + 4)), { fill: isPeak ? hot : dark, anchor: 'middle' });
+  });
+  s += line(M, chartBase, x1, chartBase, dark, 2.5);
+
+  // Bottom two-column ledger: top models by logged list price + cadence stats.
+  const ledY = chartBase + 86, colW = (gw - 48) / 2, rx = M + colW + 48;
+  s += line(M, ledY, M + colW, ledY, ink, 2) + line(rx, ledY, x1, ledY, ink, 2);
+  s += t(M, ledY + 38, 'TOP MODELS (LOGGED ON DISK)', 'mb', 18, { fill: ink }) + t(rx, ledY + 38, 'THE CADENCE (ESTIMATED)', 'mb', 18, { fill: ink });
+  const topModels = (DATA.models || []).filter((m) => (m.cost_usd || 0) > 0).slice(0, 4);
+  const topModelMax = Math.max(1, ...(topModels.map((m) => m.cost_usd || 0)));
+  topModels.forEach((m, i) => {
+    const my = ledY + 86 + i * 98;
+    const bwM = Math.max(16, colW * (m.cost_usd / topModelMax));
+    s += t(M, my, clip(m.model, 'its', 28, colW - 140), 'its', 28, { fill: dark }) + t(M + colW, my, m.cost_label, 'mb', 24, { fill: i === 0 ? hot : ink, anchor: 'end' });
+    s += rect(M, my + 16, colW, 14, 'rgba(28,85,240,0.12)') + rect(M, my + 16, bwM.toFixed(1), 14, i === 0 ? hot : ink, `class="growx" style="--d:${480 + i * 80}ms"`);
+    s += t(M, my + 54, `${m.output_human} tokens written`, 'm', 18, { fill: dark, op: 0.65 });
+  });
+  const cadence = [
+    ['PER PROMPT', usd(COST.per_prompt)],
+    ['PER ACTIVE DAY', usd(COST.per_day)],
+    ['AVG MONTH', usd(COST.estimated_usd / Math.max(1, months.length))],
+    ['YEAR TOTAL', (COST.scaled ? '≈ ' : '') + usd(COST.estimated_usd)],
+  ];
+  cadence.forEach(([k, v], i) => {
+    const cy = ledY + 86 + i * 98;
+    const isLast = i === cadence.length - 1;
+    s += t(rx, cy + 4, k, 'mb', 18, { fill: isLast ? hot : ink }) + t(x1, cy + 12, v, 'its', isLast ? 54 : 44, { fill: isLast ? hot : dark, anchor: 'end', c: 'rise', d: 460 + i * 70 });
+    if (!isLast) s += line(rx, cy + 46, x1, cy + 46, ink, 1.2, 'opacity="0.35"');
+  });
+  s += line(M, 1746, x1, 1746, ink, 1.5);
+  s += t(M, 1784, COST.scaled ? `MONTHLY BARS SCALE YOUR ${usd(COST.per_prompt)}/PROMPT RATE BY EACH MONTH’S PROMPTS.` : 'ALL FIGURES PRICED AT PUBLIC API LIST RATES — NOT WHAT YOU PAID.', 'm', 17, { fill: dark, op: 0.72 });
+  return s;
+}
+
+// Cost Poster 3 · The Subscription Heist. After María Canals (cOops): two columns of monumental numerals
+// putting the absurd API list-price estimate into real-world perspective.
+function pCostHeist() {
+  const bg = C.paper, fg = C.ink, hot = C.orange, gw = W - 2 * M, g = 48, cw = (gw - g) / 2, xs = [M, M + cw + g], foot = 1712;
+  const est = COST.estimated_usd, yr = DATA.start.slice(0, 4);
+  let s = rect(0, 0, W, H, bg) + furniture(0, fg), y = 140;
+  const rule = (x, yy, w = cw) => line(x, yy, x + w, yy, fg, 2);
+  s += rule(M, y, gw);
+  [[`What ${COST.scaled ? '≈ ' : ''}${usd(est)}`, 'Standup Wrapped'], ['at API list price', ''], ['puts in perspective', yr]].forEach(([l, r], i) => {
+    s += t(M, y + 46 + i * 40, l, 'its', 34, { fill: fg }) + t(xs[1], y + 46 + i * 40, r, 'its', 34, { fill: hot });
+  });
+  y += 46 + 2 * 40 + 30;
+  const bigPlan = est >= 2400;
+  const mult = bigPlan ? COST.plan_200_x : COST.plan_20_x;
+  const multStr = mult >= 10 ? `${Math.round(mult)}×` : `${mult.toFixed(1)}×`;
+  const verdict = COST.plan_200_x >= 3 ? 'Heist.' : COST.plan_200_x >= 1 ? 'Steal.' : 'Worth it.';
+  const hw = est >= 2499
+    ? { val: int(Math.floor(est / 2499)), cap: ['MacBook Pros', 'at $2,499 each'] }
+    : { val: int(Math.max(1, Math.floor(est / 249))), cap: ['AirPods Pros', 'at $249 a pair'] };
+  const coffees = Math.max(1, Math.round(est / 5));
+  const peakDay = COST.peak_day || { label: '—', asks: 0, usd: COST.per_day };
+  const perThread = est / Math.max(1, A.conversations);
+  const cells = [
+    { val: multStr, hot: true, cap: [bigPlan ? 'a $200/mo AI plan' : 'a $20/mo AI plan', bigPlan ? `$2,400/yr · ${int(Math.round(COST.plan_20_x))}× a $20 plan` : '$240/yr flat-rate plan'] },
+    { val: verdict, hot: true, cap: ['if you paid flat rate', 'not per token'] },
+    hw,
+    { val: int(coffees), cap: ['specialty coffees', `at $5 a cup · ${Math.max(1, Math.round(coffees / COST.active_days))} a day`] },
+    { val: usd(peakDay.usd), cap: ['your costliest day', `${peakDay.label} · ${int(peakDay.asks)} prompts`] },
+    { val: usd(perThread), cap: ['per conversation', `across ${int(A.conversations)} threads`] },
+    { val: usd(COST.per_commit), cap: ['per git commit', `${int(DATA.commits_total)} commits shipped`] },
+    { val: `${pct(DATA.tokens.cache_pct)}%`, cap: ['was cache re-reads', `${DATA.tokens.total_human} tokens on disk`] },
+  ];
+  const rows = cells.length / 2, rowH = (foot - y) / rows;
+  const size = Math.min((rowH - 130) / capOf('it'), ...cells.map((c) => fit(c.val, 'it', cw - 8)));
+  cells.forEach((c, i) => {
+    const x = xs[i % 2], top = y + Math.floor(i / 2) * rowH, base = top + 22 + capOf('it') * size, d = 120 + i * 55;
+    s += rule(x, top) + t(x - size * 0.02, base, c.val, 'it', size, { fill: c.hot ? hot : fg, c: 'rise', d });
+    s += t(x, base + 52, c.cap[0], 'its', 32, { fill: c.hot ? hot : fg, c: 'fade', d: d + 100 }) + t(x, base + 90, c.cap[1], 'itm', 25, { fill: fg, op: 0.72, c: 'fade', d: d + 100 });
+  });
+  s += rule(M, foot, gw) + t(M, foot + 52, `ESTIMATED AT PUBLIC API LIST PRICES  ·  ${COST.scaled ? `${usd(COST.measured_usd)} LOGGED ON DISK` : 'MEASURED FROM LOCAL LOGS'}`, 'mb', 19, { fill: fg });
+  return s;
+}
+
 /* ------------------------------------------------------------------ player -- */
 // A film poster goes after each grid poster, picked from the ones that belong with it and have the numbers to show.
 // ?all in the address shows every one of them.
@@ -1654,11 +1869,15 @@ const FILM = {
   please: [pPlease, A.polite >= 3], sorry: [pSorry, said('sorry') >= 3], no: [pNo, A.no >= 3], late: [pLate, NIGHT > 0],
   bigdays: [pBigDays, BUSY.length >= 3], month: [pMonth, !!bestMonth], models: [pModels, (DATA.models || []).length >= 4], commits: [pCommits, DATA.commits_total > 0],
   shelf: [pShelf, (A.by_repo || []).length >= 3], tiles: [pTiles, askDays.length >= 7], letme: [pLetMe, R.phrases.some((p) => p.count >= 10)], recap: [pRecap, A.total > 0 && DATA.commits_total > 0],
+  // The three enforced API cost / dollar-figure posters.
+  cost_bill: [pCostBill, COST.estimated_usd > 0],
+  cost_burn: [pCostBurn, COST.estimated_usd > 0],
+  cost_heist: [pCostHeist, COST.estimated_usd > 0],
   ...COLLAGE,
 };
 // ?site: the set the website shows, in its order, each pictured poster on the picture chosen for it. ?site&all: the whole deck, private.
-const SITE = () => [p1, cOops, ['right', { lay: 'still', name: 'dog-tilt' }], p3, cWeek, pPlease, cYear, cShould, p5, cStreak, cBingo, cBusy, p2, cLoud,
-  pSorry, cOnce, p4, cShift, pNo, cOpeners, cQuestions, pLate, cCast, p6, p7, pBigDays, pMonth, pModels, pCommits, pShelf, pTiles, pLetMe, pRecap, p8];
+const SITE = () => [p1, pCostBill, cOops, ['right', { lay: 'still', name: 'dog-tilt' }], p3, cWeek, pPlease, cYear, cShould, p5, pCostBurn, cStreak, cBingo, cBusy, p2, cLoud,
+  pSorry, cOnce, p4, cShift, pNo, cOpeners, cQuestions, pLate, cCast, p6, p7, pCostHeist, pBigDays, pMonth, pModels, pCommits, pShelf, pTiles, pLetMe, pRecap, p8];
 // Pictured posters the site's whole deck (?site&all) leaves out, at Radu's call: four of the agents' phrases, which read as
 // repeats next to each other on its wall, and Do this, Every day, Why? and the busiest hour.
 const SITE_SKIP = new Set(['k_letme', 'k_sorry', 'k_catch', 'k_perfect', 'k_asks', 'k_run', 'k_why', 'k_peak']);
@@ -1669,21 +1888,36 @@ function lineup() {
   }
   const used = new Set();
   const after = (names, salt) => {
-    let can = names.filter((k) => !(PRIVATE && SITE_SKIP.has(k))).map((k) => FILM[k]).filter(([fn, ok]) => ok && !used.has(fn));
+    let can = names.filter((k) => !(PRIVATE && SITE_SKIP.has(k))).map((k) => FILM[k]).filter((e) => e && e[1] && !used.has(e[0]));
     // With a theme chosen, a slot shows a pictured poster whenever it has one.
     if (!ALL && THEME !== 'mix' && can.some(([fn]) => fn.name.startsWith('k_'))) can = can.filter(([fn]) => fn.name.startsWith('k_'));
     const pick = ALL ? can : can.slice().splice((SEED + salt) % Math.max(1, can.length), 1);
     pick.forEach(([fn]) => used.add(fn));
     return pick.map(([fn]) => fn);
   };
+  // Enforced cost card slot: always shows `key` when cost > 0 (even under Shuffle or a Pictures theme);
+  // falls back to `fallback` only when the user has $0 logged.
+  const must = (key, fallback, salt) => {
+    const entry = FILM[key];
+    if (entry && entry[1] && !used.has(entry[0])) {
+      used.add(entry[0]);
+      return [entry[0]];
+    }
+    return after(fallback, salt);
+  };
   // A grid poster with nothing to count is left out, like a film poster is.
+  // 8 fixed grid posters + 3 enforced API cost cards + 6 variable slots = 17 posters per run.
   const g3 = sum((A.repeats || []).map((r) => r.count)) >= 24 && p3, g4 = A.polite + A.no >= 80 && p4, g6 = (A.longest || {}).asks >= 2 && p6;
-  const run = [p1, ...after(['year', 'cast', 'recap', 'k_cast', 'k_asks', 'k_grew'], 0), p2, ...after(['streak', 'map', 'shelf', 'commits', 'k_words', 'k_talks', 'k_run'], 1), g3, ...after(['said', 'loud', 'k_said', 'k_loud'], 2), g4, ...after(['questions', 'week', 'tiles', 'please', 'no', 'k_no', 'k_please', 'k_why'], 3),
-    // What the agents said back gets a slide of its own.
-    ...after(['bingo', 'right', 'openers', 'should', 'letme', 'sorry', 'k_right', 'k_letme', 'k_sorry', 'k_catch', 'k_tests', 'k_perfect'], 7),
-    // And so does what they owned up to.
-    ...after(['oops', 'k_oops'], 8),
-    p5, ...after(['midnight', 'shift', 'late', 'k_peak', 'k_late'], 4), g6, ...after(['busy', 'skyline', 'once', 'bigdays', 'month', 'k_long'], 5), p7, ...after(['quiet', 'k_quiet', 'once', 'week', 'map', 'models'], 6), p8].filter(Boolean);
+  const run = [
+    p1, ...after(['year', 'cast', 'recap', 'k_cast', 'k_asks', 'k_grew'], 0),
+    p2, ...must('cost_bill', ['streak', 'commits'], 9), ...after(['streak', 'map', 'shelf', 'commits', 'said', 'loud', 'k_run', 'k_said', 'k_loud'], 1),
+    g3, g4, ...after(['questions', 'week', 'tiles', 'please', 'no', 'k_no', 'k_please', 'k_why'], 3),
+    // What the agents said back (and owned up to) gets a slide of its own.
+    ...after(['oops', 'bingo', 'right', 'openers', 'should', 'letme', 'sorry', 'k_right', 'k_letme', 'k_sorry', 'k_catch', 'k_tests', 'k_perfect', 'k_oops'], 7),
+    p5, ...must('cost_burn', ['midnight', 'shift'], 10), ...after(['midnight', 'shift', 'late', 'busy', 'skyline', 'bigdays', 'month', 'k_peak', 'k_late'], 4),
+    g6, p7, ...must('cost_heist', ['models', 'quiet'], 11), ...after(['models', 'quiet', 'once', 'k_quiet'], 6),
+    p8,
+  ].filter(Boolean);
   const seen = new Map(); CAST = {};
   run.forEach((fn) => { if (fn.name.startsWith('k_')) CAST[fn.name.slice(2)] = casting(fn.name.slice(2), seen); });
   return run;
