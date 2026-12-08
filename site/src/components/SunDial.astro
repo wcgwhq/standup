@@ -824,11 +824,15 @@ const sky = Array.from({ length: 64 }, (_, index) => ({
     );
     let sunPlace = [45, (-sunStandard / 60) * 15];
     let sunCache = null;
+    dial.dataset.lat = String(sunPlace[0]);
+    dial.dataset.lon = String(sunPlace[1]);
 
     function placeSun(lat, lon) {
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
       sunPlace = [lat, lon];
       sunCache = null;
+      dial.dataset.lat = String(lat);
+      dial.dataset.lon = String(lon);
     }
 
     const sunToday = () => {
