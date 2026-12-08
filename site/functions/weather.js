@@ -26,7 +26,28 @@ const sky = (code, temperature, gusts) => {
   return null;
 };
 
-// The town at a point, in English, as OpenStreetMap knows it. Nominatim asks every caller to
+// Where people read the temperature in °F: the United States and its territories, Liberia, the
+// Bahamas, Belize, the Cayman Islands, Palau, Micronesia and the Marshall Islands. Everywhere
+// else, and wherever the country is unknown, it is °C.
+const FAHRENHEIT = new Set([
+  'US',
+  'PR',
+  'GU',
+  'VI',
+  'AS',
+  'MP',
+  'UM',
+  'LR',
+  'BS',
+  'BZ',
+  'KY',
+  'PW',
+  'FM',
+  'MH',
+]);
+const fahrenheit = (country) => FAHRENHEIT.has(String(country || '').toUpperCase());
+
+// The town at a point, and its country, in English, as OpenStreetMap knows it. Nominatim asks every caller to
 // say who it is; this is the site, never the visitor.
 const town = async (lat, lon, origin) => {
   const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&accept-language=en&lat=${lat}&lon=${lon}`;
@@ -35,12 +56,15 @@ const town = async (lat, lon, origin) => {
       headers: { 'User-Agent': `Standup website (${origin})` },
       cf: { cacheTtl: 86400, cacheEverything: true },
     });
-    if (!response.ok) return null;
+    if (!response.ok) return {};
     const data = await response.json();
     const a = data?.address ?? {};
-    return a.city || a.town || a.village || a.municipality || data?.name || null;
+    return {
+      name: a.city || a.town || a.village || a.municipality || data?.name || null,
+      country: a.country_code,
+    };
   } catch {
-    return null;
+    return {};
   }
 };
 
@@ -76,7 +100,14 @@ export async function onRequestGet({ request }) {
   if (given) {
     const [lat, lon] = asked.map((v) => Math.round(v * 100) / 100);
     const [now, place] = await Promise.all([weather(lat, lon), town(lat, lon, new URL(request.url).origin)]);
-    return answer({ sky: now.sky ?? null, temp: now.temp ?? null, place, lat, lon });
+    return answer({
+      sky: now.sky ?? null,
+      temp: now.temp ?? null,
+      fahrenheit: fahrenheit(place.country),
+      place: place.name ?? null,
+      lat,
+      lon,
+    });
   }
   const lat = Number(request.cf?.latitude);
   const lon = Number(request.cf?.longitude);
@@ -85,5 +116,12 @@ export async function onRequestGet({ request }) {
   // Rounded to about 10 km, enough to know when the sun rises.
   const near = [lat, lon].map((v) => Math.round(v * 10) / 10);
   const now = await weather(lat, lon);
-  return answer({ sky: now.sky ?? null, temp: now.temp ?? null, place, lat: near[0], lon: near[1] });
+  return answer({
+    sky: now.sky ?? null,
+    temp: now.temp ?? null,
+    fahrenheit: fahrenheit(request.cf?.country),
+    place,
+    lat: near[0],
+    lon: near[1],
+  });
 }
