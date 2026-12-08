@@ -1478,7 +1478,7 @@
     el.innerHTML = `<div class="su-sky" aria-hidden="true"><div class="su-glow"></div><div class="su-rays"></div><div class="su-stars">${STARS}</div></div>${DEFS_SKY}<div class="su-in">
       <div class="su-bar${setup ? ' is-setup' : ''}">
         <span class="su-name">${LOGO}<bdi>standup</bdi></span>
-        ${whenHTML(scope, anchor, o)}${opts.onSetup && !blank ? `<button class="su-skybtn su-mine" type="button" data-act="mine" aria-label="Make it yours" title="Make it yours">${SLIDERS_ICON}</button>` : ''}
+        ${whenHTML(scope, anchor, o)}
       </div>
       ${blank ? `<div class="su-stage"><div class="su-pile is-blank"><article class="slip slip-poster slip-blank" style="--sheet:${sheet(d, st.minute)[0]};--pk:${sheet(d, st.minute)[1]}" aria-label="${esc(ask ? 'Ask your agent' : setup ? 'Make it yours' : periodName(scope, anchor, o))}">${ask ? askHTML(ask, o) : setup ? setupHTML(setup, texts, o) : `${lockup}${blankHTML(d, o, scope, anchor)}`}</article></div></div><div class="su-foot${setup ? ' is-setup' : ''}"><div class="su-skyk"><button class="su-skybtn su-sun" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Time of day, for the colours"><svg viewBox="0 0 48 48" aria-hidden="true">${SUN}${MOON}</svg><span class="sk-time"></span></button><div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div></div></div>` : `<div class="su-stage">
       <button class="su-key su-arrow" data-dir="-1" type="button" aria-label="Previous card">${CHEVRON(-1)}</button>
@@ -1492,7 +1492,7 @@
         <article class="slip slip-receipt" aria-roledescription="slide" aria-label="Receipt"><div class="rc">${receipt(d, rep, opts.unitName)}</div><p class="rc-more" aria-hidden="true">${PULL_ICON}<span></span></p></article>
       </div>
       </div>
-      <div class="su-foot"><div class="su-skyk"><button class="su-skybtn su-sun" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Time of day, for the colours"><svg viewBox="0 0 48 48" aria-hidden="true">${SUN}${MOON}</svg><span class="sk-time"></span></button><div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div></div><nav class="su-mini" aria-label="Cards">${minis(d, v, sheet(d, st.minute))}</nav>${opts.onSave ? `<button class="su-skybtn su-save" type="button" data-act="save" aria-label="Save this card as a picture" title="Save this card as a picture">${SAVE_ICON}<span class="sv-say" aria-live="polite"></span></button>` : ''}</div>`}
+      <div class="su-foot"><div class="su-skyk"><button class="su-skybtn su-sun" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="Time of day, for the colours"><svg viewBox="0 0 48 48" aria-hidden="true">${SUN}${MOON}</svg><span class="sk-time"></span></button><div class="su-pop su-skypop" role="dialog" aria-label="Time of day" hidden>${dialHTML(id)}</div></div><nav class="su-mini" aria-label="Cards">${minis(d, v, sheet(d, st.minute))}</nav>${opts.onSetup || opts.onSave ? `<div class="su-acts">${opts.onSetup ? `<button class="su-skybtn su-mine" type="button" data-act="mine" aria-label="Make it yours" title="Make it yours">${SLIDERS_ICON}</button>` : ''}${opts.onSave ? `<button class="su-skybtn su-save" type="button" data-act="save" aria-label="Save this card as a picture" title="Save this card as a picture">${SAVE_ICON}<span class="sv-say" aria-live="polite"></span></button>` : ''}</div>` : ''}</div>`}
     </div>
     <div class="su-tip" role="tooltip"></div>`;
 

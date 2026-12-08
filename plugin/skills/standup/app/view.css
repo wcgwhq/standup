@@ -80,7 +80,8 @@
 .su-foot { --bar-h: 2.5rem; position: relative; z-index: 6; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem; }
 .su-foot > .su-skyk { grid-column: 1; justify-self: start; display: flex; }
 .su-foot > .su-mini { grid-column: 2; }
-.su-foot > .su-save { grid-column: 3; justify-self: end; }
+/* Make it yours and save, together at the right. */
+.su-foot > .su-acts { grid-column: 3; justify-self: end; display: flex; gap: inherit; }
 /* Save, beside the sun in the same well: an arrow into a tray, a tick once the card is kept. */
 .su-skybtn.su-save { padding: 0; gap: 0.4rem; color: var(--ink); }
 .su-save[data-state] { padding: 0 0.8rem 0 0.7rem; }
@@ -455,7 +456,7 @@
   font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
 }
 .mm {
-  position: relative; display: grid; place-items: center; width: 4.75rem; aspect-ratio: 4 / 3; border-radius: 6px;
+  position: relative; display: grid; place-items: center; width: 4.75rem; aspect-ratio: 4 / 3; container-type: inline-size; border-radius: 6px;
   background: var(--slip); box-shadow: 0 0 0 1px var(--rule), 0 1px 2px rgb(0 0 0 / 0.06); overflow: hidden;
   opacity: 0.72; transition: translate 0.25s cubic-bezier(.2,.8,.2,1), box-shadow 0.2s ease-out, opacity 0.2s ease-out;
 }
@@ -469,7 +470,7 @@
 }
 .mm-poster { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: 0 0 4px 6px; background: var(--sheet); color: var(--pk);
   background-image: linear-gradient(var(--pk), var(--pk)), linear-gradient(var(--pk), var(--pk)); background-size: 1px 100%, 100% 1px; background-position: 62% 0, 0 70%; background-repeat: no-repeat; }
-.mm-poster b { font-size: 1.35rem; font-weight: 500; line-height: 0.8; letter-spacing: -0.05em; margin-bottom: 30%; }
+.mm-poster b { font-size: min(1.35rem, 28cqi); font-weight: 500; line-height: 0.8; letter-spacing: -0.05em; margin-bottom: 30%; }
 .mm-text { display: grid; gap: 4px; width: 70%; }
 .mm-text i { height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
 .mm-text i:first-child { width: 55%; background: var(--ink); }
@@ -896,9 +897,10 @@
   .ps-rail svg { height: 22px; }
   .slip.slip-receipt { left: 6px; right: 6px; }
   .su-arrow { display: none; }
-  /* The sun and save keep their size; the four cards share what is left. */
+  /* The sun, settings and save keep their size; the four cards share what is left. */
   .su-foot { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .su-mini { gap: 0.25rem; min-width: 0; }
+  .su-mini { gap: 0.25rem; min-width: 0; container: minis / inline-size; }
+  .mm-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .su-mini button { flex: 1 1 0; min-width: 0; padding: 0.3rem 0; font-size: 0.625rem; letter-spacing: 0.02em; }
   .mm { width: 100%; max-width: 3.9rem; }
   .su-dial { --ball: 3rem; }
@@ -906,3 +908,6 @@
 @media (prefers-reduced-motion: reduce) {
   .su *, .su *::before, .su *::after { animation: none !important; transition: none !important; }
 }
+
+/* Too narrow for the four names side by side: the thumbnails alone, the one on top still lifted and ringed. */
+@container minis (max-width: 200px) { .mm-name { display: none; } }
