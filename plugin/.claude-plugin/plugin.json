@@ -23,6 +23,5 @@
         "${CLAUDE_PLUGIN_ROOT}/skills/standup/standup_mcp.py"
       ]
     }
-  },
-  "icon": "./assets/icon.png"
+  }
 }
