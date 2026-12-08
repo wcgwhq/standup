@@ -2,6 +2,16 @@
   "_note": "The plugin's release history, newest first, shown on /changelog/. One entry per version in the manifests; `date` is the day it reached main. Groups are added, changed and fixed, each a list of plain sentences; backticks become inline code. Add the entry in the same commit that bumps the version (CI checks the newest entry matches the manifests).",
   "releases": [
     {
+      "version": "0.9.1",
+      "date": "2026-12-08",
+      "added": [],
+      "changed": [
+        "A new plugin icon: the underscore and the u, cut from the moon, on a night sky with mist and stars. It is the image agents show beside the plugin where they show one; the flat logo stays as it was.",
+        "The marketplace and plugin descriptions name Standup Wrapped, and the Claude plugin manifest links the site and the repository."
+      ],
+      "fixed": []
+    },
+    {
       "version": "0.9.0",
       "date": "2026-12-08",
       "added": [

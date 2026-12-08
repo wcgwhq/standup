@@ -1,10 +1,12 @@
 {
   "name": "standup",
-  "version": "0.9.0",
-  "description": "Standup updates for a day, a week or a month: what you and your agents committed, plus the tokens and estimated cost behind it, across Claude Code, Codex, Grok, Gemini CLI, opencode and Cowork.",
+  "version": "0.9.1",
+  "description": "Standup updates for a day, a week or a month, and your year as Standup Wrapped: what you and your agents committed, plus the tokens and estimated cost behind it, across Claude Code, Codex, Grok, Gemini CLI, opencode and Cowork.",
   "author": {
     "name": "What Could Go Wrong"
   },
+  "homepage": "https://standup.wcgw.fun",
+  "repository": "https://github.com/wcgwhq/standup",
   "license": "MIT",
   "keywords": [
     "standup",
@@ -21,5 +23,6 @@
         "${CLAUDE_PLUGIN_ROOT}/skills/standup/standup_mcp.py"
       ]
     }
-  }
+  },
+  "icon": "./assets/icon.png"
 }
