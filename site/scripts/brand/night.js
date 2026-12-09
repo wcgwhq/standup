@@ -41,10 +41,10 @@ function night(w, h, transform, options = {}) {
     x,
     y,
     r,
-  }) => `<circle cx="${x}" cy="${y}" r="${r * 6}" fill="url(#halo)" style="mix-blend-mode:screen"/>
+  }) => `<circle cx="${x}" cy="${y}" r="${r * 8}" fill="url(#halo)" style="mix-blend-mode:screen"/>
     <clipPath id="disc"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath>
-    <image href="../../public/moon.webp" x="${x - r * 1.02}" y="${y - r * 1.02}" width="${r * 2.04}" height="${r * 2.04}" clip-path="url(#disc)" ${screen(1)}/>
-    <circle cx="${x}" cy="${y}" r="${r}" fill="#fff" ${screen(0.22)}/>
+    <image href="../../public/moon.webp" x="${x - r * 1.02}" y="${y - r * 1.02}" width="${r * 2.04}" height="${r * 2.04}" clip-path="url(#disc)" style="filter:brightness(1.9) contrast(1.05)"/>
+    <circle cx="${x}" cy="${y}" r="${r}" fill="#fff" ${screen(0.2)}/>
     <mask id="near" maskUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}"><circle cx="${x}" cy="${y}" r="${r * 4}" fill="url(#veil)"/></mask>
     <g mask="url(#near)">${photo('fx-wisps', screen(0.25))}</g>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
@@ -57,7 +57,7 @@ function night(w, h, transform, options = {}) {
     <linearGradient id="shade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#1c2645" stop-opacity=".35"/></linearGradient>
     <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".2"/><stop offset=".45" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset=".5" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity=".2"/></linearGradient>
-    <radialGradient id="halo"><stop offset="0" stop-color="#eef3ff" stop-opacity=".95"/><stop offset=".2" stop-color="#d6e2ff" stop-opacity=".32"/><stop offset="1" stop-color="#cfdcff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="halo"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".2" stop-color="#d6e2ff" stop-opacity=".45"/><stop offset="1" stop-color="#cfdcff" stop-opacity="0"/></radialGradient>
     <radialGradient id="veil"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#000"/></radialGradient>
   </defs>
   <g clip-path="url(#clip)">
