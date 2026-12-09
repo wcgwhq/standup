@@ -1,6 +1,6 @@
 # standup
 
-New here? The [repository front page](../README.md) shows what a report looks like. This page is the reference.
+New here? The [repository front page](../README.md) shows what a report looks like, and the [docs](https://standup.wcgw.fun/docs/) list every command. This page is the reference.
 
 An agent skill that answers "what did my agents and I do today, and what did it cost?"
 
@@ -54,11 +54,11 @@ One repository installs everywhere: it carries the manifest each agent looks for
 
 | Agent | Install |
 | --- | --- |
-| Claude Code | `/plugin install standup --marketplace wcgwhq/standup` (2.1.275 or later) |
-| Codex | `codex plugin marketplace add wcgwhq/standup` then `codex plugin add standup@standup` |
-| Cursor | `cursor-agent plugin marketplace add https://github.com/wcgwhq/standup`, then turn Standup on under Plugins |
-| Gemini CLI | `gemini extensions install https://github.com/wcgwhq/standup` |
-| Grok | `grok plugin install wcgwhq/standup#plugin --trust` |
+| [Claude Code](https://standup.wcgw.fun/claude-code/) | `/plugin install standup --marketplace wcgwhq/standup` (2.1.275 or later) |
+| [Codex](https://standup.wcgw.fun/codex/) | `codex plugin marketplace add wcgwhq/standup` then `codex plugin add standup@standup` |
+| [Cursor](https://standup.wcgw.fun/cursor/) | `cursor-agent plugin marketplace add https://github.com/wcgwhq/standup`, then turn Standup on under Plugins |
+| [Gemini CLI](https://standup.wcgw.fun/gemini-cli/) | `gemini extensions install https://github.com/wcgwhq/standup` |
+| [Grok](https://standup.wcgw.fun/grok/) | `grok plugin install wcgwhq/standup#plugin --trust` |
 | opencode, and any agent that reads `SKILL.md` folders | `git clone https://github.com/wcgwhq/standup ~/standup`, then copy the `plugin/skills/standup` folder into `~/.config/opencode/skills/` (opencode) or `~/.agents/skills/` |
 
 Then say "write my standup update".

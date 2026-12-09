@@ -23,6 +23,7 @@
   <a href="#the-app">The app</a> ·
   <a href="#what-you-get">What you get</a> ·
   <a href="#what-it-reads">What it reads</a> ·
+  <a href="https://standup.wcgw.fun/docs/">Docs</a> ·
   <a href="plugin/README.md">Full reference</a> ·
   <a href="https://standup.wcgw.fun">Website</a>
 </p>
@@ -33,13 +34,13 @@ Pick your agent, run one command, then say "write my standup update".
 
 | Agent | Command |
 | --- | --- |
-| Claude Code | `/plugin install standup --marketplace wcgwhq/standup` |
-| Claude Cowork | On the Plugins page, choose Add marketplace and enter `wcgwhq/standup`, then install Standup |
-| Codex | `codex plugin marketplace add wcgwhq/standup && codex plugin add standup@standup` |
-| Cursor | `cursor-agent plugin marketplace add https://github.com/wcgwhq/standup`, then turn Standup on under Plugins |
-| Gemini CLI | `gemini extensions install https://github.com/wcgwhq/standup` |
-| Grok | `grok plugin install wcgwhq/standup#plugin --trust` |
-| opencode | `git clone https://github.com/wcgwhq/standup ~/standup && cp -R ~/standup/plugin/skills/standup ~/.config/opencode/skills/` |
+| [Claude Code](https://standup.wcgw.fun/claude-code/) | `/plugin install standup --marketplace wcgwhq/standup` |
+| [Claude Cowork](https://standup.wcgw.fun/cowork/) | On the Plugins page, choose Add marketplace and enter `wcgwhq/standup`, then install Standup |
+| [Codex](https://standup.wcgw.fun/codex/) | `codex plugin marketplace add wcgwhq/standup && codex plugin add standup@standup` |
+| [Cursor](https://standup.wcgw.fun/cursor/) | `cursor-agent plugin marketplace add https://github.com/wcgwhq/standup`, then turn Standup on under Plugins |
+| [Gemini CLI](https://standup.wcgw.fun/gemini-cli/) | `gemini extensions install https://github.com/wcgwhq/standup` |
+| [Grok](https://standup.wcgw.fun/grok/) | `grok plugin install wcgwhq/standup#plugin --trust` |
+| [opencode](https://standup.wcgw.fun/opencode/) | `git clone https://github.com/wcgwhq/standup ~/standup && cp -R ~/standup/plugin/skills/standup ~/.config/opencode/skills/` |
 
 Any other agent that reads `SKILL.md` folders: same as opencode, copied into `~/.agents/skills/`.
 
@@ -129,7 +130,7 @@ A week is covered Monday to Sunday, day by day, and a whole month the same way. 
 
 What shipped comes from git, whoever wrote it, you or an agent. What you worked on comes from what you asked your agents and what they answered. Token counts come from the files each agent keeps on your disk.
 
-It reads git and eight agents: Claude Code, Codex, Grok, Gemini CLI, opencode, Cowork, Cursor and Antigravity.
+It reads git and eight agents: Claude Code, Codex, Grok, Gemini CLI, opencode, Cowork, Cursor and Antigravity. [Everything it works with](https://standup.wcgw.fun/works-with/), from agent apps to editors and terminals, has a page with its install steps.
 
 - **Work, consulting and side projects stay apart.** Point it at the folder that holds all your repos, name your groups, and each gets its own commits and its own cost.
 - **Agents that work elsewhere count.** A commit Claude, Cursor, Codex, Copilot, Jules or Devin made on its own counts in your repos. Turn on GitHub and the pull requests agents opened for you in the cloud or on a server are listed too.
@@ -143,6 +144,7 @@ The scripts open no network connection, unless you set `"github": true` in `conf
 ## More
 
 - [`plugin/README.md`](plugin/README.md): settings, groups, date ranges, pricing and how each number is counted.
+- [Docs](https://standup.wcgw.fun/docs/): every command, from today's update to Wrapped, and the settings files.
 - [Questions](https://standup.wcgw.fun/faq/) and the [changelog](https://standup.wcgw.fun/changelog/) are on the website.
 - [`site/`](site/): the website. [`docs/`](docs/): the code review, the publishing steps and the marketplace notes. [`archive/`](archive/): earlier copies of the skills, kept for reference.
 
