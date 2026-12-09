@@ -1450,8 +1450,11 @@ export const mountRoom = (
       [0, 1].some((axis) => [-1, 1].some((sign) => seen.every((point) => point[2] + sign * point[axis] < 0)))
     );
   };
-  // The room is drawn before the garden, so what a wall hides of the garden is never shaded.
-  const GROUPS = [...baked.groups].sort((a, b) => Number(a.part >= 2) - Number(b.part >= 2));
+  // The room is drawn before the garden, so what a wall hides of the garden is never shaded. A phone
+  // draws its own meshes, with the garden's plants in fewer, larger leaves (scripts/room/phone.py).
+  const GROUPS = [...(phone ? baked.phone.groups : baked.groups)].sort(
+    (a, b) => Number(a.part >= 2) - Number(b.part >= 2),
+  );
   let beam: WebGLProgram, smaller: WebGLProgram, larger: WebGLProgram, film: WebGLProgram;
   let lensing: WebGLProgram, focusing: WebGLProgram, gathering: WebGLProgram, spreading: WebGLProgram;
   let shadows: WebGLFramebuffer | null = null;
@@ -2561,7 +2564,7 @@ export const mountRoom = (
     if (!ready && !away && build()) redraw();
   };
   // The meshes come gzipped. A server that has already unpacked them on the way is taken at its word.
-  fetch(folder + MESHES)
+  fetch(folder + (phone ? MESHES.replace('room/', 'room/phone/') : MESHES))
     .then((answer) => (answer.ok ? answer.arrayBuffer() : Promise.reject()))
     .then((bytes) => {
       const [a, b] = new Uint8Array(bytes, 0, 2);
@@ -2578,7 +2581,7 @@ export const mountRoom = (
       () => {},
     );
   // A phone's copies of the pictures are no larger than 512 pixels (scripts/room/phone.py).
-  const small = new Set<string>(phone ? baked.phone : []);
+  const small = new Set<string>(phone ? baked.phone.pictures : []);
   for (const file of files) {
     const picture = new Image();
     picture.onload = () => {

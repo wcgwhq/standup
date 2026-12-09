@@ -2404,66 +2404,694 @@
    5.1
   ]
  ],
- "phone": [
-  "room/book-covers.webp",
-  "room/boucle-n.webp",
-  "room/boucle.webp",
-  "room/family-photo.webp",
-  "room/floor-n.webp",
-  "room/floor.webp",
-  "room/kids-drawing.webp",
-  "room/leather-n.webp",
-  "room/leather.webp",
-  "room/m-bush.webp",
-  "room/m-bush_2.webp",
-  "room/m-canopy-n.webp",
-  "room/m-canopy.webp",
-  "room/m-canopy_2-n.webp",
-  "room/m-canopy_2.webp",
-  "room/m-canopy_3-n.webp",
-  "room/m-canopy_3.webp",
-  "room/m-deskplant.webp",
-  "room/m-deskplant_2.webp",
-  "room/m-ferns-n.webp",
-  "room/m-ferns.webp",
-  "room/m-ficus.webp",
-  "room/m-ficus_2.webp",
-  "room/m-hamper-n.webp",
-  "room/m-hamper.webp",
-  "room/m-hedge-n.webp",
-  "room/m-hedge.webp",
-  "room/m-hedge_2-n.webp",
-  "room/m-hedge_2.webp",
-  "room/m-hedge_3-n.webp",
-  "room/m-hedge_3.webp",
-  "room/m-palm.webp",
-  "room/m-palm_2.webp",
-  "room/m-pillows.webp",
-  "room/m-shrub-n.webp",
-  "room/m-shrub.webp",
-  "room/m-tree-n.webp",
-  "room/m-tree.webp",
-  "room/m-tree_2-n.webp",
-  "room/m-tree_2.webp",
-  "room/m-tree_3-n.webp",
-  "room/m-tree_3.webp",
-  "room/m-ukulele-n.webp",
-  "room/m-ukulele.webp",
-  "room/m-windowplant.webp",
-  "room/m-windowplant_2.webp",
-  "room/marble-n.webp",
-  "room/marble.webp",
-  "room/oak-n.webp",
-  "room/oak.webp",
-  "room/persian.webp",
-  "room/rug-n.webp",
-  "room/rug.webp",
-  "room/spines.webp",
-  "room/waffle-n.webp",
-  "room/waffle.webp",
-  "room/wall-n.webp",
-  "room/wall.webp",
-  "room/walnut-n.webp",
-  "room/walnut.webp"
- ]
+ "phone": {
+  "pictures": [
+   "room/book-covers.webp",
+   "room/boucle-n.webp",
+   "room/boucle.webp",
+   "room/family-photo.webp",
+   "room/floor-n.webp",
+   "room/floor.webp",
+   "room/kids-drawing.webp",
+   "room/leather-n.webp",
+   "room/leather.webp",
+   "room/m-bush.webp",
+   "room/m-bush_2.webp",
+   "room/m-canopy-n.webp",
+   "room/m-canopy.webp",
+   "room/m-canopy_2-n.webp",
+   "room/m-canopy_2.webp",
+   "room/m-canopy_3-n.webp",
+   "room/m-canopy_3.webp",
+   "room/m-deskplant.webp",
+   "room/m-deskplant_2.webp",
+   "room/m-ferns-n.webp",
+   "room/m-ferns.webp",
+   "room/m-ficus.webp",
+   "room/m-ficus_2.webp",
+   "room/m-hamper-n.webp",
+   "room/m-hamper.webp",
+   "room/m-hedge-n.webp",
+   "room/m-hedge.webp",
+   "room/m-hedge_2-n.webp",
+   "room/m-hedge_2.webp",
+   "room/m-hedge_3-n.webp",
+   "room/m-hedge_3.webp",
+   "room/m-palm.webp",
+   "room/m-palm_2.webp",
+   "room/m-pillows.webp",
+   "room/m-shrub-n.webp",
+   "room/m-shrub.webp",
+   "room/m-tree-n.webp",
+   "room/m-tree.webp",
+   "room/m-tree_2-n.webp",
+   "room/m-tree_2.webp",
+   "room/m-tree_3-n.webp",
+   "room/m-tree_3.webp",
+   "room/m-ukulele-n.webp",
+   "room/m-ukulele.webp",
+   "room/m-windowplant.webp",
+   "room/m-windowplant_2.webp",
+   "room/marble-n.webp",
+   "room/marble.webp",
+   "room/oak-n.webp",
+   "room/oak.webp",
+   "room/persian.webp",
+   "room/rug-n.webp",
+   "room/rug.webp",
+   "room/spines.webp",
+   "room/waffle-n.webp",
+   "room/waffle.webp",
+   "room/wall-n.webp",
+   "room/wall.webp",
+   "room/walnut-n.webp",
+   "room/walnut.webp"
+  ],
+  "groups": [
+   {
+    "paint": "alu",
+    "part": 0,
+    "first": 0,
+    "count": 4248
+   },
+   {
+    "paint": "black",
+    "part": 0,
+    "first": 4248,
+    "count": 2202
+   },
+   {
+    "paint": "book_covers",
+    "part": 0,
+    "first": 6450,
+    "count": 3264
+   },
+   {
+    "paint": "bowl",
+    "part": 0,
+    "first": 9714,
+    "count": 42366
+   },
+   {
+    "paint": "brass",
+    "part": 0,
+    "first": 52080,
+    "count": 103416
+   },
+   {
+    "paint": "brass_pot",
+    "part": 0,
+    "first": 155496,
+    "count": 8280
+   },
+   {
+    "paint": "bronze",
+    "part": 0,
+    "first": 163776,
+    "count": 36852
+   },
+   {
+    "paint": "bulb",
+    "part": 0,
+    "first": 200628,
+    "count": 2880
+   },
+   {
+    "paint": "bush",
+    "part": 0,
+    "first": 203508,
+    "count": 76074
+   },
+   {
+    "paint": "bush_2",
+    "part": 0,
+    "first": 279582,
+    "count": 103926
+   },
+   {
+    "paint": "camera",
+    "part": 0,
+    "first": 383508,
+    "count": 16965
+   },
+   {
+    "paint": "camera_2",
+    "part": 0,
+    "first": 400473,
+    "count": 6432
+   },
+   {
+    "paint": "camera_3",
+    "part": 0,
+    "first": 406905,
+    "count": 18177
+   },
+   {
+    "paint": "camera_4",
+    "part": 0,
+    "first": 425082,
+    "count": 12426
+   },
+   {
+    "paint": "canopy",
+    "part": 12,
+    "first": 437508,
+    "count": 83913
+   },
+   {
+    "paint": "canopy_2",
+    "part": 12,
+    "first": 521421,
+    "count": 48321
+   },
+   {
+    "paint": "canopy_3",
+    "part": 12,
+    "first": 569742,
+    "count": 86619
+   },
+   {
+    "paint": "ceiling",
+    "part": 0,
+    "first": 656361,
+    "count": 534
+   },
+   {
+    "paint": "ceram_mug",
+    "part": 0,
+    "first": 656895,
+    "count": 8280
+   },
+   {
+    "paint": "chair_fabric",
+    "part": 1,
+    "first": 665175,
+    "count": 62088
+   },
+   {
+    "paint": "clay_foot",
+    "part": 0,
+    "first": 727263,
+    "count": 1728
+   },
+   {
+    "paint": "coffee",
+    "part": 0,
+    "first": 728991,
+    "count": 192
+   },
+   {
+    "paint": "cove",
+    "part": 0,
+    "first": 729183,
+    "count": 12
+   },
+   {
+    "paint": "deskplant",
+    "part": 0,
+    "first": 729195,
+    "count": 81393
+   },
+   {
+    "paint": "deskplant_2",
+    "part": 0,
+    "first": 810588,
+    "count": 14601
+   },
+   {
+    "paint": "elephant",
+    "part": 0,
+    "first": 825189,
+    "count": 8256
+   },
+   {
+    "paint": "family_photo",
+    "part": 0,
+    "first": 833445,
+    "count": 6
+   },
+   {
+    "paint": "felt",
+    "part": 0,
+    "first": 833451,
+    "count": 468
+   },
+   {
+    "paint": "ferns",
+    "part": 11,
+    "first": 833919,
+    "count": 7656
+   },
+   {
+    "paint": "ficus",
+    "part": 0,
+    "first": 841575,
+    "count": 76074
+   },
+   {
+    "paint": "ficus_2",
+    "part": 0,
+    "first": 917649,
+    "count": 103926
+   },
+   {
+    "paint": "floor",
+    "part": 0,
+    "first": 1021575,
+    "count": 6
+   },
+   {
+    "paint": "frame",
+    "part": 0,
+    "first": 1021581,
+    "count": 1584
+   },
+   {
+    "paint": "framed_03",
+    "part": 0,
+    "first": 1023165,
+    "count": 6
+   },
+   {
+    "paint": "framed_08",
+    "part": 0,
+    "first": 1023171,
+    "count": 6
+   },
+   {
+    "paint": "framed_14",
+    "part": 0,
+    "first": 1023177,
+    "count": 6
+   },
+   {
+    "paint": "globe",
+    "part": 0,
+    "first": 1023183,
+    "count": 17424
+   },
+   {
+    "paint": "grass",
+    "part": 3,
+    "first": 1040607,
+    "count": 51840
+   },
+   {
+    "paint": "hamper",
+    "part": 0,
+    "first": 1092447,
+    "count": 53550
+   },
+   {
+    "paint": "hedge",
+    "part": 13,
+    "first": 1145997,
+    "count": 65529
+   },
+   {
+    "paint": "hedge_2",
+    "part": 13,
+    "first": 1211526,
+    "count": 36000
+   },
+   {
+    "paint": "hedge_3",
+    "part": 13,
+    "first": 1247526,
+    "count": 22107
+   },
+   {
+    "paint": "iron",
+    "part": 0,
+    "first": 1269633,
+    "count": 26664
+   },
+   {
+    "paint": "iron",
+    "part": 1,
+    "first": 1296297,
+    "count": 1152
+   },
+   {
+    "paint": "jar",
+    "part": 0,
+    "first": 1297449,
+    "count": 27000
+   },
+   {
+    "paint": "keycap",
+    "part": 0,
+    "first": 1324449,
+    "count": 2088
+   },
+   {
+    "paint": "keycap_accent",
+    "part": 0,
+    "first": 1326537,
+    "count": 72
+   },
+   {
+    "paint": "keycap_mod",
+    "part": 0,
+    "first": 1326609,
+    "count": 756
+   },
+   {
+    "paint": "kids_drawing",
+    "part": 0,
+    "first": 1327365,
+    "count": 1512
+   },
+   {
+    "paint": "led",
+    "part": 0,
+    "first": 1328877,
+    "count": 12
+   },
+   {
+    "paint": "marble",
+    "part": 0,
+    "first": 1328889,
+    "count": 564
+   },
+   {
+    "paint": "mat",
+    "part": 0,
+    "first": 1329453,
+    "count": 660
+   },
+   {
+    "paint": "mouse_body",
+    "part": 0,
+    "first": 1330113,
+    "count": 4032
+   },
+   {
+    "paint": "oak",
+    "part": 0,
+    "first": 1334145,
+    "count": 77772
+   },
+   {
+    "paint": "pad",
+    "part": 0,
+    "first": 1411917,
+    "count": 324
+   },
+   {
+    "paint": "pages",
+    "part": 0,
+    "first": 1412241,
+    "count": 3336
+   },
+   {
+    "paint": "palm",
+    "part": 0,
+    "first": 1415577,
+    "count": 107526
+   },
+   {
+    "paint": "palm_2",
+    "part": 0,
+    "first": 1523103,
+    "count": 18471
+   },
+   {
+    "paint": "persian",
+    "part": 0,
+    "first": 1541574,
+    "count": 324
+   },
+   {
+    "paint": "photo",
+    "part": 0,
+    "first": 1541898,
+    "count": 6
+   },
+   {
+    "paint": "photo_2",
+    "part": 0,
+    "first": 1541904,
+    "count": 8946
+   },
+   {
+    "paint": "pillows",
+    "part": 0,
+    "first": 1550850,
+    "count": 19086
+   },
+   {
+    "paint": "poster",
+    "part": 0,
+    "first": 1569936,
+    "count": 6
+   },
+   {
+    "paint": "screen",
+    "part": 0,
+    "first": 1569942,
+    "count": 6
+   },
+   {
+    "paint": "shade",
+    "part": 0,
+    "first": 1569948,
+    "count": 864
+   },
+   {
+    "paint": "shelf",
+    "part": 0,
+    "first": 1570812,
+    "count": 216
+   },
+   {
+    "paint": "shrub",
+    "part": 14,
+    "first": 1571028,
+    "count": 24810
+   },
+   {
+    "paint": "snapshot_2",
+    "part": 0,
+    "first": 1595838,
+    "count": 6
+   },
+   {
+    "paint": "snapshot_3",
+    "part": 0,
+    "first": 1595844,
+    "count": 4890
+   },
+   {
+    "paint": "sofa",
+    "part": 0,
+    "first": 1600734,
+    "count": 77256
+   },
+   {
+    "paint": "spines",
+    "part": 0,
+    "first": 1677990,
+    "count": 21630
+   },
+   {
+    "paint": "sprig",
+    "part": 0,
+    "first": 1699620,
+    "count": 26787
+   },
+   {
+    "paint": "stone",
+    "part": 0,
+    "first": 1726407,
+    "count": 3396
+   },
+   {
+    "paint": "stoneware",
+    "part": 0,
+    "first": 1729803,
+    "count": 2688
+   },
+   {
+    "paint": "terracotta_lamp",
+    "part": 0,
+    "first": 1732491,
+    "count": 2688
+   },
+   {
+    "paint": "throw",
+    "part": 0,
+    "first": 1735179,
+    "count": 36864
+   },
+   {
+    "paint": "toy_birch",
+    "part": 0,
+    "first": 1772043,
+    "count": 16848
+   },
+   {
+    "paint": "toy_ochre",
+    "part": 0,
+    "first": 1788891,
+    "count": 8964
+   },
+   {
+    "paint": "toy_red",
+    "part": 0,
+    "first": 1797855,
+    "count": 19992
+   },
+   {
+    "paint": "toy_sage",
+    "part": 0,
+    "first": 1817847,
+    "count": 8964
+   },
+   {
+    "paint": "toy_slate",
+    "part": 0,
+    "first": 1826811,
+    "count": 8964
+   },
+   {
+    "paint": "trackpad_glass",
+    "part": 0,
+    "first": 1835775,
+    "count": 324
+   },
+   {
+    "paint": "tree",
+    "part": 10,
+    "first": 1836099,
+    "count": 104361
+   },
+   {
+    "paint": "tree_2",
+    "part": 10,
+    "first": 1940460,
+    "count": 154440
+   },
+   {
+    "paint": "tree_3",
+    "part": 10,
+    "first": 2094900,
+    "count": 36903
+   },
+   {
+    "paint": "ukulele",
+    "part": 0,
+    "first": 2131803,
+    "count": 26736
+   },
+   {
+    "paint": "urn",
+    "part": 0,
+    "first": 2158539,
+    "count": 33384
+   },
+   {
+    "paint": "vase",
+    "part": 0,
+    "first": 2191923,
+    "count": 30888
+   },
+   {
+    "paint": "wall",
+    "part": 0,
+    "first": 2222811,
+    "count": 3618
+   },
+   {
+    "paint": "walnut",
+    "part": 0,
+    "first": 2226429,
+    "count": 6684
+   },
+   {
+    "paint": "washi",
+    "part": 0,
+    "first": 2233113,
+    "count": 13824
+   },
+   {
+    "paint": "windowplant",
+    "part": 0,
+    "first": 2246937,
+    "count": 107526
+   },
+   {
+    "paint": "windowplant_2",
+    "part": 0,
+    "first": 2354463,
+    "count": 18471
+   },
+   {
+    "paint": "wool",
+    "part": 0,
+    "first": 2372934,
+    "count": 324
+   },
+   {
+    "paint": "cone",
+    "part": 0,
+    "first": 2373258,
+    "count": 14364
+   },
+   {
+    "paint": "fairy",
+    "part": 0,
+    "first": 2387622,
+    "count": 24084
+   },
+   {
+    "paint": "fir",
+    "part": 0,
+    "first": 2411706,
+    "count": 87642
+   },
+   {
+    "paint": "fir_core",
+    "part": 0,
+    "first": 2499348,
+    "count": 8748
+   },
+   {
+    "paint": "fir_light",
+    "part": 0,
+    "first": 2508096,
+    "count": 42456
+   },
+   {
+    "paint": "fir_silver",
+    "part": 0,
+    "first": 2550552,
+    "count": 45210
+   },
+   {
+    "paint": "garnet_velvet",
+    "part": 0,
+    "first": 2595762,
+    "count": 3960
+   },
+   {
+    "paint": "linen_cord",
+    "part": 0,
+    "first": 2599722,
+    "count": 180
+   },
+   {
+    "paint": "star_paper",
+    "part": 0,
+    "first": 2599902,
+    "count": 288
+   },
+   {
+    "paint": "twig",
+    "part": 0,
+    "first": 2600190,
+    "count": 85050
+   }
+  ]
+ }
 }

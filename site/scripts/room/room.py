@@ -13,6 +13,7 @@
 #                                   and bounced from the sun at five points of its day
 #   public/wrapped/room/*.webp      the photographs the paints wear
 #   public/wrapped/room/phone/*.webp the same, no larger than 512 pixels, for a phone (phone.py)
+#   public/wrapped/room/phone/room.bin.gz the meshes with the garden in fewer leaves, for a phone
 #   src/data/wrapped-room.json      which triangles wear which paint, and how bright each of the
 #                                   eight pictures is
 #
@@ -3200,7 +3201,7 @@ def main():
             json.dump(dict(_note=note, samples=samples, gamma=GAMMA, size=size, scales=scales, **places(), corners=corners, triangles=triangles, groups=groups, paints=paints), file, indent=1)
             file.write('\n')
         print('ROOM wrote', corners, 'corners', triangles, 'triangles', len(groups), 'groups', flush=True)
-        # The pictures again at a size a phone holds (scripts/room/phone.py).
+        # The pictures and meshes again at a size a phone holds (scripts/room/phone.py).
         if out == SITE:
             subprocess.run([sys.executable, os.path.join(HERE, 'phone.py')], check=True)
     if '--save' in given:
