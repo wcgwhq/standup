@@ -1,0 +1,91 @@
+---
+/**
+ * Every agent Standup installs in, each folded under its name with its command: for pages about
+ * something Standup does not install in (git, an agent app, an editor) and for the docs.
+ * Native <details>, so it opens without JavaScript; `open` unfolds one.
+ */
+import AgentIcon from '@/components/AgentIcon.astro';
+import CodeBlock from '@/components/CodeBlock.astro';
+import CoworkClip from '@/components/CoworkClip.astro';
+import { installNote, installs } from '@/lib/integrations';
+
+interface Props {
+  ui: Record<string, string>;
+  /** Prefix for each command's heading id, unique on the page. */
+  idPrefix: string;
+  /** The agent folded open at first. */
+  open?: string;
+}
+const { ui, idPrefix, open } = Astro.props;
+---
+
+<div class="agent-installs">
+  {installs.map((agent) => (
+    <details open={agent.id === open}>
+      <summary>
+        <AgentIcon agent={agent.id} size={18} />
+        <span id={`${idPrefix}-${agent.id}`}>{agent.id === 'other' ? ui.installAnyName : agent.name}</span>
+      </summary>
+      <div class="agent-installs-body">
+        <CodeBlock
+          code={agent.command}
+          labelledby={`${idPrefix}-${agent.id}`}
+          copy={ui.copyCommand}
+          copied={ui.copied}
+          send={ui.sendLater}
+          shell={agent.id !== 'cowork'}
+          mark="standup"
+        />
+        <p class="mt-2 text-sm text-[var(--color-muted)]">{installNote(agent, ui)}</p>
+        {agent.id === 'cowork' && <CoworkClip label={ui.coworkClip} />}
+      </div>
+    </details>
+  ))}
+</div>
+
+<style>
+  .agent-installs {
+    border-top: 1px solid var(--color-rule);
+  }
+  details {
+    border-bottom: 1px solid var(--color-rule);
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 2.75rem;
+    cursor: pointer;
+    color: var(--color-ink);
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  /* A hairline chevron at the end of the row, turned down when open. */
+  summary::after {
+    content: '';
+    margin-inline-start: auto;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 1.5px solid var(--color-muted);
+    border-bottom: 1.5px solid var(--color-muted);
+    rotate: -45deg;
+    transition: rotate 150ms ease-out;
+  }
+  details[open] summary::after {
+    rotate: 45deg;
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+  .agent-installs-body {
+    padding-bottom: 1rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    summary::after {
+      transition: none;
+    }
+  }
+</style>

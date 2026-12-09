@@ -1,0 +1,109 @@
+---
+/**
+ * The page above every agent, app, editor and terminal page: each one by name, with what Standup
+ * does there, in the three groups the homepage lists them in.
+ */
+import AgentIcon from '@/components/AgentIcon.astro';
+import BrandBar from '@/components/BrandBar.astro';
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { copy, localePath, localeStaticPaths } from '@/i18n';
+import { groups, integrations } from '@/lib/integrations';
+import { breadcrumbNode } from '@/lib/seo';
+import { siteName } from '../../../site.config.mjs';
+
+export const getStaticPaths = localeStaticPaths;
+
+interface Props {
+  locale: string;
+}
+
+const { locale } = Astro.props;
+const ui = copy(locale);
+const headings = { agents: ui.worksWithAgents, apps: ui.sourcesApps, anywhere: ui.sourcesAnywhere };
+
+const site = Astro.site!;
+const url = (path: string) => new URL(localePath(locale, path), site).href;
+const graph = [
+  breadcrumbNode([{ name: siteName, item: url('/') }, { name: ui.worksWith }]),
+  {
+    '@type': 'ItemList',
+    name: ui.worksWithHeading,
+    numberOfItems: integrations.length,
+    itemListElement: integrations.map((entry, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: ui[`${entry.id}Title`],
+      url: url(`/${entry.slug}/`),
+    })),
+  },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  title={ui.worksWithTitle}
+  description={ui.worksWithDescription}
+  pageType="CollectionPage"
+  graph={graph}
+>
+  <main id="main" class="mx-auto w-full max-w-xl flex-1 px-6 py-16">
+    <div class="mb-10">
+      <BrandBar facts={ui.brandFacts} href={localePath(locale)} homeLabel={ui.backHome} />
+    </div>
+    <article>
+      <h1 class="text-3xl text-balance">{ui.worksWithHeading}</h1>
+      <p class="mt-3 max-w-prose text-pretty text-[var(--color-muted)]">{ui.worksWithLede}</p>
+      {groups.map((group) => (
+        <section class="mt-12" aria-labelledby={`group-${group}`}>
+          <h2 id={`group-${group}`} class="text-lg">
+            {headings[group]}
+          </h2>
+          <ul class="works-with mt-3">
+            {integrations
+              .filter((entry) => entry.group === group)
+              .map((entry) => (
+                <li>
+                  <AgentIcon agent={entry.id} size={18} />
+                  <div>
+                    <a href={localePath(locale, `/${entry.slug}/`)}>{entry.name}</a>
+                    <p>{ui[`${entry.id}Description`]}</p>
+                  </div>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ))}
+      <p class="mt-10 max-w-prose text-sm text-pretty text-[var(--color-muted)]">{ui.sourcesNote}</p>
+      <p class="mt-3 text-sm">
+        <a class="inline-block py-3" href={localePath(locale, '/docs/')}>
+          {ui.commandsAll}
+        </a>
+      </p>
+    </article>
+  </main>
+</BaseLayout>
+
+<style>
+  .works-with {
+    border-top: 1px solid var(--color-rule);
+  }
+  .works-with li {
+    display: grid;
+    grid-template-columns: 1.125rem 1fr;
+    gap: 0.85rem;
+    padding: 0.9rem 0;
+    border-bottom: 1px solid var(--color-rule);
+  }
+  .works-with li > :global(svg) {
+    margin-top: 0.2rem;
+  }
+  .works-with a {
+    font-weight: 600;
+  }
+  .works-with p {
+    margin-top: 0.2rem;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    text-wrap: pretty;
+  }
+</style>

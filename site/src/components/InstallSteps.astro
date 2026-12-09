@@ -1,0 +1,113 @@
+---
+/**
+ * From nothing to a first update, numbered: install, work as usual where the entry has something
+ * of its own to say, ask, answer setup once, and the check for when something is missing.
+ * The same steps are the page's HowTo (installSteps in src/lib/integrations.ts).
+ */
+import AgentInstalls from '@/components/AgentInstalls.astro';
+import CodeBlock from '@/components/CodeBlock.astro';
+import CoworkClip from '@/components/CoworkClip.astro';
+import Inline from '@/components/Inline.astro';
+import { installNote, installSteps, type Integration } from '@/lib/integrations';
+
+interface Props {
+  ui: Record<string, string>;
+  entry: Integration;
+}
+const { ui, entry } = Astro.props;
+const steps = installSteps(entry, ui);
+---
+
+<ol class="steps">
+  {steps.map((step, index) => (
+    <li>
+      <h3 id={`step-${index + 1}`}>{step.title}</h3>
+      {step.kind === 'install' && entry.install && (
+        <>
+          <CodeBlock
+            code={entry.install.command}
+            labelledby={`step-${index + 1}`}
+            copy={ui.copyCommand}
+            copied={ui.copied}
+            send={ui.sendLater}
+            shell={entry.install.id !== 'cowork'}
+            mark="standup"
+          />
+          <p class="steps-note">{installNote(entry.install, ui)}</p>
+          {entry.install.id === 'cowork' && <CoworkClip label={ui.coworkClip} />}
+        </>
+      )}
+      {step.kind === 'installAny' && (
+        <>
+          <p>{step.text}</p>
+          <div class="mt-3">
+            <AgentInstalls ui={ui} idPrefix="install" open="claude" />
+          </div>
+        </>
+      )}
+      {step.kind === 'own' && (
+        <p>
+          <Inline text={step.text} />
+        </p>
+      )}
+      {step.kind === 'ask' && (
+        <>
+          <CodeBlock
+            code={ui.cmdTodaySay}
+            labelledby={`step-${index + 1}`}
+            copy={ui.copyPrompt}
+            copied={ui.copied}
+          />
+          <p class="steps-note">{ui.stepAskBody}</p>
+          {entry.id === 'claude' && (
+            <p class="steps-note">
+              <Inline text={ui.stepAskClaude} />
+            </p>
+          )}
+        </>
+      )}
+      {(step.kind === 'setup' || step.kind === 'check') && <p>{step.text}</p>}
+    </li>
+  ))}
+</ol>
+
+<style>
+  /* Numbered like line items: a mono number in the margin, a hairline between steps. */
+  .steps {
+    counter-reset: step;
+    list-style: none;
+    padding: 0;
+  }
+  .steps > li {
+    counter-increment: step;
+    position: relative;
+    padding: 1.25rem 0 1.25rem 2.25rem;
+    border-top: 1px solid var(--color-rule);
+  }
+  .steps > li::before {
+    content: counter(step, decimal-leading-zero);
+    position: absolute;
+    inset-inline-start: 0;
+    top: 1.3rem;
+    color: var(--color-muted);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .steps h3 {
+    margin-bottom: 0.6rem;
+    line-height: 1.25;
+    font-size: 1rem;
+    font-weight: 600;
+  }
+  .steps p {
+    max-width: 65ch;
+    color: var(--color-muted);
+    text-wrap: pretty;
+  }
+  .steps-note {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+  }
+</style>

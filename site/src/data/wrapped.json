@@ -17,8 +17,7 @@
     {
       "name": "Claude Code",
       "kind": "turns",
-      "id": "claude",
-      "slug": "claude-code"
+      "id": "claude"
     },
     {
       "name": "Cowork",
@@ -28,32 +27,27 @@
     {
       "name": "Codex",
       "kind": "turns",
-      "id": "codex",
-      "slug": "codex"
+      "id": "codex"
     },
     {
       "name": "opencode",
       "kind": "turns",
-      "id": "opencode",
-      "slug": "opencode"
+      "id": "opencode"
     },
     {
       "name": "Gemini CLI",
       "kind": "turns",
-      "id": "gemini",
-      "slug": "gemini-cli"
+      "id": "gemini"
     },
     {
       "name": "Grok",
       "kind": "turns",
-      "id": "grok",
-      "slug": "grok"
+      "id": "grok"
     },
     {
       "name": "Cursor",
       "kind": "turns",
-      "id": "cursor",
-      "slug": "cursor"
+      "id": "cursor"
     },
     {
       "name": "Antigravity",
