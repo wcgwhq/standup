@@ -1167,6 +1167,11 @@ export interface Room {
   glitch: () => void;
   /** Whether the room is near the screen. Away from it nothing is drawn. */
   setNear: (near: boolean) => void;
+  /**
+   * Whether the reader is far from the room. Far, it lets go of everything it holds on the GPU,
+   * and takes it all up again from the files it keeps when they come back.
+   */
+  setAway: (away: boolean) => void;
   /** Whether the room moves by itself and glides: the seat turning, a walk taking its time. */
   setLively: (lively: boolean) => void;
   /** Turns the head: radians to the right, and up. */
@@ -1277,6 +1282,30 @@ export const mountRoom = (
 ): Room | null => {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
   if (!gl) return null;
+  // Everything made on the GPU and not yet deleted, with what deletes it, so that `setAway` can
+  // let all of it go at once.
+  const made = new Map<object, (thing: object) => void>();
+  const calls = gl as unknown as Record<string, (thing?: object) => object | null>;
+  for (const kind of [
+    'Texture',
+    'Buffer',
+    'Framebuffer',
+    'Renderbuffer',
+    'VertexArray',
+    'Program',
+    'Shader',
+  ]) {
+    const [create, drop] = [calls[`create${kind}`].bind(gl), calls[`delete${kind}`].bind(gl)];
+    calls[`create${kind}`] = (...given) => {
+      const thing = create(...given);
+      if (thing) made.set(thing, drop);
+      return thing;
+    };
+    calls[`delete${kind}`] = (thing) => {
+      if (thing) made.delete(thing);
+      return drop(thing);
+    };
+  }
 
   const glass = Object.assign(document.createElement('canvas'), {
     width: 1536,
@@ -1324,6 +1353,7 @@ export const mountRoom = (
   let lively = true;
   let shown = false;
   let ready = false;
+  let away = false;
   // Where the eye is, how far the head has turned and tilted, and where the feet are going.
   const eye: Vec3 = [...EYE];
   const head = { right: 0, up: 0 };
@@ -2515,7 +2545,7 @@ export const mountRoom = (
     onDrawn(false);
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    if (build()) redraw();
+    if (!away && build()) redraw();
   });
   document.addEventListener('visibilitychange', () => document.hidden || redraw());
 
@@ -2528,7 +2558,7 @@ export const mountRoom = (
   };
 
   const arrived = () => {
-    if (!ready && build()) redraw();
+    if (!ready && !away && build()) redraw();
   };
   // The meshes come gzipped. A server that has already unpacked them on the way is taken at its word.
   fetch(folder + MESHES)
@@ -2602,6 +2632,18 @@ export const mountRoom = (
       if (next === near) return;
       near = next;
       if (near) redraw();
+    },
+    setAway: (next) => {
+      if (next === away) return;
+      away = next;
+      if (!away) return arrived();
+      if (!ready) return;
+      ready = false;
+      cancelAnimationFrame(due);
+      due = 0;
+      for (const [thing, drop] of made) drop(thing);
+      made.clear();
+      stage = null;
     },
     setLively: (next) => {
       if (next === lively) return;

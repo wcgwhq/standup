@@ -626,19 +626,23 @@ const stanzas = epilogue.split('\n\n').map((stanza, stanzaIndex) => {
     const onEarlyScroll = () => {
       if (scrollY > 120) start();
     };
-    // A phone loads the room only once the reader is two screens from it. Loaded, it holds about
-    // a gigabyte of the GPU's memory, and Safari on iOS reloaded the page when the poster viewer
-    // asked for more on top of that.
+    // A phone loads the room only once the reader is two screens from it, and lets its GPU memory
+    // go a few seconds after they leave that again. Held, the room takes hundreds of megabytes, and
+    // Safari on iOS reloaded the page when the poster viewer asked for more on top of that.
     if (matchMedia('(pointer: coarse)').matches) {
-      const near = new IntersectionObserver(
+      let leaving = 0;
+      new IntersectionObserver(
         (list) => {
-          if (!list.some((entry) => entry.isIntersecting)) return;
-          near.disconnect();
-          start();
+          clearTimeout(leaving);
+          if (list.some((entry) => entry.isIntersecting)) {
+            start();
+            room?.setAway(false);
+          } else {
+            leaving = window.setTimeout(() => room?.setAway(true), 3000);
+          }
         },
         { rootMargin: '0px 0px 200% 0px' },
-      );
-      near.observe(cell);
+      ).observe(cell);
     } else {
       addEventListener('scroll', onEarlyScroll, { passive: true });
       if (scrollY > 120) {
