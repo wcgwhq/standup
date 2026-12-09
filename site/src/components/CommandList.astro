@@ -1,0 +1,93 @@
+---
+/**
+ * The menu of things to say to Standup (src/lib/commands.ts). Short, on every page about an agent,
+ * app, editor or terminal: what to say and what it writes, each linked to its entry in the docs.
+ * In full on the docs page: each command under its own heading, with the words to copy and the
+ * details.
+ */
+import CodeBlock from '@/components/CodeBlock.astro';
+import Inline from '@/components/Inline.astro';
+import { commandGroups } from '@/lib/commands';
+import { localePath } from '@/i18n';
+
+interface Props {
+  ui: Record<string, string>;
+  locale: string;
+  full?: boolean;
+}
+const { ui, locale, full = false } = Astro.props;
+const groups = commandGroups(ui);
+const docs = localePath(locale, '/docs/');
+---
+
+{full
+  ? groups.map((group) => (
+      <section aria-labelledby={group.id}>
+        <h2 id={group.id}>{group.heading}</h2>
+        {group.commands.map((command) => (
+          <div class="command">
+            <h3 id={command.id}>{command.name}</h3>
+            <p class="command-does">{command.does}</p>
+            <div class="mt-3">
+              <CodeBlock code={command.say} labelledby={command.id} copy={ui.copyPrompt} copied={ui.copied} />
+            </div>
+            <p>
+              <Inline text={command.more} />
+            </p>
+          </div>
+        ))}
+      </section>
+    ))
+  : groups.map((group) => (
+      <>
+        <h3 class="command-group">{group.heading}</h3>
+        <ul class="command-menu">
+          {group.commands.map((command) => (
+            <li data-md-text={`“${command.say}”: ${command.does}`}>
+              <a href={`${docs}#${command.id}`}>“{command.say}”</a>
+              <span>{command.does}</span>
+            </li>
+          ))}
+        </ul>
+      </>
+    ))}
+
+<style>
+  .command-group {
+    margin-top: 1.75rem;
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .command-menu {
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--color-rule);
+    font-size: 0.9375rem;
+  }
+  .command-menu li {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.65rem 0;
+    border-bottom: 1px dashed var(--color-rule);
+  }
+  .command-menu a {
+    width: fit-content;
+    padding-block: 0.2rem;
+  }
+  .command-menu span {
+    color: var(--color-muted);
+    font-size: 0.875rem;
+    text-wrap: pretty;
+  }
+  .command {
+    scroll-margin-top: 1.5rem;
+  }
+  .command + .command {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px dashed var(--color-rule);
+  }
+  .command-does {
+    color: var(--color-ink);
+  }
+</style>

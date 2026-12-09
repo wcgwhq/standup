@@ -126,6 +126,11 @@ const commands = install.agents.map((agent) => {
           : '';
   return `- ${agent.name}: \`${command}\`${note ? `. ${note}` : ''}`;
 });
+// What to say once it is installed (src/data/commands.json), so an agent can answer "how do I…".
+const commandData = JSON.parse(readFileSync(new URL('../src/data/commands.json', import.meta.url), 'utf8'));
+const sayings = commandData.groups.flatMap((group) =>
+  group.commands.map((id) => `- “${ui[`cmd${id}Say`]}”: ${ui[`cmd${id}Does`]}`),
+);
 const repo = `https://github.com/${install.repo}`;
 const raw = `https://raw.githubusercontent.com/${install.repo}/main/plugin`;
 
@@ -139,6 +144,12 @@ const llms = [
   ui.llmsInstall,
   '',
   ...commands,
+  '',
+  `## ${ui.commandsTitle}`,
+  '',
+  ui.commandsBody,
+  '',
+  ...sayings,
   '',
   ...sections.flatMap(({ name, pages }) => [
     `## ${name}`,

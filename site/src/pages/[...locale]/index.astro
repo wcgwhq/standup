@@ -1,7 +1,7 @@
 ---
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { copy, localePath, localeStaticPaths, whenCopy } from '@/i18n';
-import { organizationId } from '@/lib/seo';
+import { softwareNode } from '@/lib/seo';
 import CodeBlock from '@/components/CodeBlock.astro';
 import AgentIcon from '@/components/AgentIcon.astro';
 import CoworkClip from '@/components/CoworkClip.astro';
@@ -13,6 +13,7 @@ import { siteName } from '../../../site.config.mjs';
 import install from '@/data/install.json';
 import report from '@/data/sample-report.json';
 import sources from '@/data/sources.json';
+import { integration } from '@/lib/integrations';
 import plugin from '../../../../plugin/.claude-plugin/plugin.json';
 
 export const getStaticPaths = localeStaticPaths;
@@ -56,23 +57,12 @@ const llms = new URL('/llms.txt', site).href;
 const agentPrompt = ui.agentPrompt.replace('{llms}', llms);
 const repo = `https://github.com/${install.repo}`;
 
-// What the plugin is, for crawlers and agents: free, MIT, runs on the visitor's machine.
-const software = {
-  '@type': 'SoftwareApplication',
-  '@id': new URL('/#software', site).href,
+const software = softwareNode(site, {
   name: siteName,
   description: ui.description,
-  applicationCategory: 'DeveloperApplication',
-  operatingSystem: 'macOS, Linux',
-  softwareRequirements: 'Python 3.9 or later, git',
-  softwareVersion: plugin.version,
-  license: 'https://opensource.org/licenses/MIT',
-  isAccessibleForFree: true,
-  downloadUrl: repo,
-  sameAs: repo,
-  author: { '@id': organizationId(site) },
-  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-};
+  version: plugin.version,
+  repo,
+});
 
 // Backticks in the sample are Slack's inline code.
 const slack = (text: string) => text.split('`').map((part, index) => ({ part, code: index % 2 === 1 }));
@@ -540,24 +530,21 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
         <Fragment>
           {group.label && <h3 class="mt-8 text-sm font-normal text-[var(--color-muted)]">{group.label}</h3>}
           <ul class="sources mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm min-[400px]:grid-cols-3">
-            {group.items.map((item) => {
-              // An agent with its own page links to it; this list is the homepage's way to those pages.
-              const page = installs.find((agent) => agent.name === item.name && 'slug' in agent);
-              return (
-                <li class="flex items-center gap-2.5">
-                  <AgentIcon agent={item.icon} size={18} />
-                  {page && 'slug' in page ? (
-                    <a href={localePath(locale, `/${page.slug}/`)}>{item.name}</a>
-                  ) : (
-                    item.name
-                  )}
-                </li>
-              );
-            })}
+            {group.items.map((item) => (
+              <li class="flex items-center gap-2.5">
+                <AgentIcon agent={item.id} size={18} />
+                <a href={localePath(locale, `/${integration(item.id)!.slug}/`)}>{item.name}</a>
+              </li>
+            ))}
           </ul>
         </Fragment>
       ))}
       <p class="mt-6 max-w-prose text-sm text-pretty text-[var(--color-muted)]">{ui.sourcesNote}</p>
+      <p class="mt-3 text-sm">
+        <a class="inline-block py-3" href={localePath(locale, '/works-with/')}>
+          {ui.integrationMore}
+        </a>
+      </p>
     </section>
 
     <section class="motion-enter mt-24" aria-labelledby="close-title">
@@ -585,6 +572,11 @@ function barcode(hours: { agent: number[]; asks: number[] }) {
           <li>
             <a class="inline-block min-w-11 py-3" href={localePath(locale, '/about/')}>
               {ui.about}
+            </a>
+          </li>
+          <li>
+            <a class="inline-block min-w-11 py-3" href={localePath(locale, '/docs/')}>
+              {ui.docs}
             </a>
           </li>
           <li>

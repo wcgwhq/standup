@@ -1,0 +1,9 @@
+{
+  "_note": "The menu of things to say to Standup, in the order the docs page and every agent page list them. Each id's words are in src/i18n as cmd<Id>Name, cmd<Id>Say, cmd<Id>Does and cmd<Id>More; each group's heading is cmdGroup<group>. Every command is a sentence the skill understands (plugin/skills/standup/SKILL.md and README.md), not a flag.",
+  "groups": [
+    { "id": "Ask", "commands": ["Today", "Day", "Week", "Month", "Range", "All", "Project"] },
+    { "id": "Shape", "commands": ["Numbers", "Voice", "Slack", "Shorter", "Forget"] },
+    { "id": "Year", "commands": ["Wrapped"] },
+    { "id": "Setup", "commands": ["Help", "Setup", "Check"] }
+  ]
+}
