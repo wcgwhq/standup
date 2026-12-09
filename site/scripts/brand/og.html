@@ -1,0 +1,259 @@
+<!doctype html>
+<!-- Share cards, 1200×630, for `npm run generate:og`: window.card(name, words) draws one. -->
+<meta charset="utf-8" />
+<style>
+  @font-face {
+    font-family: 'Allo';
+    src: url('../../src/fonts/allo.woff2') format('woff2');
+    font-weight: 300 800;
+  }
+  @font-face {
+    font-family: 'JetBrains Mono';
+    src: url('../../node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2')
+      format('woff2');
+    font-weight: 500;
+  }
+  * {
+    margin: 0;
+    box-sizing: border-box;
+  }
+  html,
+  body {
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+  }
+  body {
+    position: relative;
+    font-family: 'Allo', sans-serif;
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+  }
+  .fill {
+    position: absolute;
+    inset: 0;
+  }
+  .sky {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: -0.025em;
+    line-height: 1;
+  }
+  .lockup svg {
+    width: 44px;
+    height: 44px;
+    display: block;
+  }
+  .mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+
+  /* Home: the /wrapped/ page's grid in thin white lines over the night icon's sky (night.js, without
+     the mark, with the moon). Each line of the question in its own ruled row, the logo in the cell
+     under "Doing what?". */
+  .home {
+    position: absolute;
+    left: 40px;
+    top: 40px;
+    width: 1120px;
+    height: 550px;
+    display: grid;
+    grid-template-columns: repeat(7, 160px);
+    grid-template-rows: 110px 150px 150px 140px;
+    border-left: var(--line);
+    border-top: var(--line);
+    color: #fff;
+    --line: 1px solid rgb(255 255 255 / 0.2);
+  }
+  .home > div {
+    display: grid;
+    place-items: center;
+    border-right: var(--line);
+    border-bottom: var(--line);
+  }
+  .home .wide {
+    grid-column: span 7;
+  }
+  .home .mid {
+    grid-column: span 3;
+  }
+  .home .line {
+    font-size: 76px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .home .lockup {
+    font-size: 31px;
+    gap: 12px;
+  }
+  .home .lockup svg {
+    width: 41px;
+    height: 41px;
+  }
+  .home .slash {
+    background: linear-gradient(
+      to bottom right,
+      transparent calc(50% - 0.5px),
+      rgb(255 255 255 / 0.2) calc(50% - 0.5px),
+      rgb(255 255 255 / 0.2) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    );
+  }
+  .home .slash.back {
+    transform: scaleX(-1);
+  }
+
+  /* Wrapped: the /wrapped/ page's ruled sheet, blue ink on the day sky. */
+  .sheet {
+    color: #155dfc;
+    --rule: 1.5px solid #155dfc;
+  }
+  .bar {
+    position: absolute;
+    left: 40px;
+    right: 40px;
+    top: 24px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .bar .rule {
+    flex: 1;
+    border-top: var(--rule);
+  }
+  .bar .mono {
+    font-size: 15px;
+  }
+  .grid {
+    position: absolute;
+    left: 40px;
+    top: 84px;
+    width: 1120px;
+    display: grid;
+    grid-template-columns: repeat(7, 160px);
+    grid-template-rows: 168px 150px 320px;
+    border-left: var(--rule);
+    border-top: var(--rule);
+  }
+  .grid > div {
+    position: relative;
+    overflow: hidden;
+    border-right: var(--rule);
+    border-bottom: var(--rule);
+  }
+  .letter {
+    display: grid;
+    place-items: center;
+    font-size: 150px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: 0;
+  }
+  .lede {
+    grid-column: span 5;
+    padding: 26px 30px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .lede p {
+    font-size: 34px;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    max-width: 22ch;
+  }
+  .lede .mono {
+    font-size: 15px;
+  }
+  .diag {
+    background: linear-gradient(
+      to bottom right,
+      transparent calc(50% - 0.75px),
+      #155dfc calc(50% - 0.75px),
+      #155dfc calc(50% + 0.75px),
+      transparent calc(50% + 0.75px)
+    );
+  }
+  .year {
+    display: flex;
+    align-items: flex-end;
+    padding: 18px;
+    font-size: 20px;
+  }
+  .poster img {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    width: 134px;
+    height: 238px;
+    display: block;
+  }
+</style>
+<body></body>
+<script src="night.js"></script>
+<script>
+  // The logo as on the site (LogoMark.astro and BrandBar.astro): the mark on a plate, the name beside it.
+  const lockup = (ink, paper) =>
+    `<span class="lockup" style="color:${ink}"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="${ink}"/><rect x="5" y="23" width="10" height="3" fill="${paper}"/><path d="M19.5 8v6a2.5 2.5 0 0 0 5 0V8" fill="none" stroke="${paper}" stroke-width="3"/></svg>standup</span>`;
+  const esc = (s) =>
+    String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+  // Posters from the /wrapped/ gallery, one per cell along the bottom row.
+  const POSTERS = ['28', '04', '22', '36', '14', '39', '42'];
+
+  const CARDS = {
+    // The question in the /wrapped/ grid over the night sky, the moon in the top right cell.
+    home: ({ headline, turn }) =>
+      `<div class="fill">${night(1200, 630, '', { mark: false, moon: { x: 1080, y: 95, r: 38 } })}</div>
+      <div class="home">
+        ${'<div></div>'.repeat(7)}
+        <div class="wide"><span class="line">${esc(headline)}</span></div>
+        <div></div><div></div><div class="mid"><span class="line">${esc(turn)}</span></div><div></div><div></div>
+        <div></div><div class="slash"></div><div class="mid">${lockup('#fff', '#0b1226')}</div><div class="slash back"></div><div></div>
+      </div>`,
+    // The /wrapped/ hero: the name in ruled letter cells, the line, the year, then the posters.
+    wrapped: ({ name, year, lede, facts, url }) =>
+      `<img class="fill sky" src="sky-day.jpg" alt="">
+      <div class="fill sheet">
+        <div class="bar">${lockup('#155dfc', '#dbeafe')}<span class="rule"></span><span class="mono">${esc(url)}</span></div>
+        <div class="grid">
+          ${[...name.toUpperCase()].map((l) => `<div class="letter">${esc(l)}</div>`).join('')}
+          <div class="lede"><p>${esc(lede)}</p><span class="mono">${esc(facts)}</span></div>
+          <div class="diag"></div>
+          <div class="year mono">${esc(year)}</div>
+          ${POSTERS.map((n) => `<div class="poster"><img src="../../public/wrapped/${n}.webp" alt=""></div>`).join('')}
+        </div>
+      </div>`,
+  };
+
+  window.card = async (name, words) => {
+    document.body.innerHTML = CARDS[name](words);
+    await document.fonts.ready;
+    // <img> and the sky's SVG <image> layers alike: the shot is taken as soon as this returns.
+    const sources = [...document.images].map((i) => i.src);
+    sources.push(
+      ...[...document.querySelectorAll('image')].map((i) => new URL(i.href.baseVal, location.href).href),
+    );
+    await Promise.all(
+      sources.map((src) =>
+        Object.assign(new Image(), { src })
+          .decode()
+          .catch(() => {}),
+      ),
+    );
+    return true;
+  };
+</script>

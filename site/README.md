@@ -19,8 +19,8 @@ Open `http://standup-site.localhost:4817/`. The port is `devPort` in `site.confi
 ## Assets
 
 ```sh
-npm run generate:og      # public/og-image.png (1200×630)
-npm run generate:icons   # favicons + apple-touch + PWA icons
+npm run generate:og      # public/og-image.jpg and og-wrapped.jpg (1200×630)
+npm run generate:icons   # favicons + apple-touch + PWA icons, from the night icon
 ```
 
 Both need Google Chrome or Chromium.

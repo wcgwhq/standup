@@ -14,14 +14,15 @@
 ├── public/
 │   ├── _headers           ← exactly ONE /* block (deploy appends the pages.dev noindex)
 │   ├── _routes.json       ← pages run through functions/_middleware.js; assets and .md files skip it
-│   ├── favicon.svg · favicon-16/32.png · favicon.ico · apple-touch-icon.png
+│   ├── favicon-16/32.png · favicon.ico · apple-touch-icon.png
 │   ├── icon-192.png · icon-512.png
-│   └── og-image.png       ← 1200×630 share card (absolute URL in layout)
+│   └── og-image.jpg · og-wrapped.jpg ← 1200×630 share cards (absolute URL in layout)
 ├── scripts/
 │   ├── verify.mjs         ← npm run verify, the gate
 │   ├── markdown-pages.mjs · lint-copy.mjs · verify-build.mjs
 │   ├── copy-reviewed.mjs  ← stamps a copy review; the pre-commit hook checks it
-│   ├── generate-og.mjs · og-template.html · generate-icons.mjs
+│   ├── generate-og.mjs · generate-icons.mjs
+│   ├── brand/             ← icon.html (the night icon: night.js + photographs), og.html (share cards; the home card draws its sky with night.js) and capture.mjs
 │   ├── chrome.mjs         ← one headless Chrome for both generators, no dependency
 │   ├── local-domain.mjs   ← npm run domain (README.md → Run)
 │   └── deploy.sh
