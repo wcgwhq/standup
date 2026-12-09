@@ -25,7 +25,7 @@ Every statement here is true of 0.10.0. If the engine changes what it reads or s
 | Plugin icon (PNG, 512 px) | `plugin/.claude-plugin/icon.png` |
 | Plugin icon URL | https://raw.githubusercontent.com/wcgwhq/standup/main/plugin/assets/icon.png |
 | Publisher logo (SVG) | https://wcgw.fun/logo.svg |
-| Share image (1200×630) | https://standup.wcgw.fun/og-image.png |
+| Share image (1200×630) | https://standup.wcgw.fun/og-image.jpg (and og-wrapped.jpg for Wrapped) |
 
 Keywords: standup, daily update, end of day, weekly review, git, commits, coding agents, token usage, cost, Slack.
 

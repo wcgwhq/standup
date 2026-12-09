@@ -50,7 +50,7 @@ assert.ok(
   '_routes.json skips assets',
 );
 assert.ok(existsSync(new URL('../functions/_middleware.js', import.meta.url)), 'functions/_middleware.js');
-assert.ok(exists('favicon.svg'), 'favicon.svg');
+assert.ok(exists('favicon.ico') && exists('favicon-32.png'), 'favicons');
 assert.ok(exists('apple-touch-icon.png'), 'apple-touch-icon');
 assert.ok(exists('icon-192.png') && exists('icon-512.png'), 'PWA icons');
 

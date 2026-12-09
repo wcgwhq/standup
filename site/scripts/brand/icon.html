@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- The site's icons, for `npm run generate:icons`: window.icon({ rounded, scale }) draws one. -->
+<meta charset="utf-8" />
+<style>
+  html,
+  body {
+    margin: 0;
+    background: transparent;
+  }
+  svg {
+    display: block;
+  }
+</style>
+<body></body>
+<script src="night.js"></script>
+<script>
+  // rounded: the plugin icon's corners and rim, for tabs. Square: for iOS and Android, which round it.
+  // scale: how big the mark is; tab sizes take it larger so it reads at 16 pixels.
+  window.icon = ({ rounded = false, scale = 1 } = {}) => {
+    const t = `translate(509 518) scale(${scale}) translate(-509 -518)`;
+    const small = scale > 1 ? { glowBlur: 30, mist: 0.35 } : {};
+    document.body.innerHTML = night(1024, 1024, t, {
+      rx: rounded ? 230 : 0,
+      rim: rounded,
+      sheen: true,
+      ...small,
+    });
+  };
+</script>

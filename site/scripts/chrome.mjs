@@ -3,7 +3,7 @@
 //
 //   const chrome = await launchChrome();           // null when no browser is installed
 //   const tab = await chrome.tab(1200, 630);
-//   await tab.goto(pathToFileURL('scripts/og-template.html').href);
+//   await tab.goto(pathToFileURL('scripts/brand/og.html').href);
 //   await tab.evaluate('document.fonts.ready.then(() => true)'); // awaits a returned promise
 //   writeFileSync('card.png', await tab.screenshot({ format: 'png' }));
 //   await chrome.close();
