@@ -1,7 +1,15 @@
 ---
+/**
+ * What Standup is, who makes it (What Could Go Wrong) and the rest of its tools, and a note from
+ * Radu that ends on his signature. The privacy line and its consent reset stay here.
+ */
 import BrandBar from '@/components/BrandBar.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Signature from '@/components/Signature.astro';
 import { copy, localePath, localeStaticPaths } from '@/i18n';
+import { organizationId } from '@/lib/seo';
+import wcgw from '@/data/wcgw.json';
+import install from '@/data/install.json';
 
 export const getStaticPaths = localeStaticPaths;
 
@@ -11,22 +19,133 @@ interface Props {
 
 const { locale } = Astro.props;
 const ui = copy(locale);
+const site = Astro.site!;
+const repo = `https://github.com/${install.repo}`;
+const x = wcgw.person.x;
+const handle = `@${new URL(x).pathname.slice(1)}`;
+
+// "If it gets something wrong, {issue}. … on X, {x}.": each {name} becomes its link.
+const noteLinks: Record<string, { href: string; label: string }> = {
+  issue: { href: `${repo}/issues`, label: ui.aboutRaduIssue },
+  x: { href: x, label: handle },
+};
+const lastNote = ui.aboutRadu4.split(/\{(issue|x)\}/);
+
+const person = {
+  '@type': 'Person',
+  '@id': new URL('/about/#radu', site).href,
+  name: wcgw.person.name,
+  alternateName: wcgw.person.alternateName,
+  jobTitle: wcgw.person.jobTitle,
+  url: new URL(localePath(locale, '/about/'), site).href,
+  sameAs: [x],
+  worksFor: { '@id': organizationId(site) },
+};
 ---
 
-<BaseLayout locale={locale} title={ui.aboutTitle} description={ui.aboutDescription} pageType="AboutPage">
+<BaseLayout
+  locale={locale}
+  title={ui.aboutTitle}
+  description={ui.aboutDescription}
+  pageType="AboutPage"
+  graph={[person]}
+>
   <main id="main" class="mx-auto w-full max-w-xl flex-1 px-6 py-16">
     <div class="mb-10">
       <BrandBar facts={ui.brandFacts} href={localePath(locale)} homeLabel={ui.backHome} />
     </div>
-    <article class="space-y-3">
+    <article class="about">
       <h1 class="text-3xl">{ui.aboutTitle}</h1>
-      <p class="max-w-prose text-pretty text-[var(--color-muted)]">{ui.aboutBody}</p>
-      <p class="max-w-prose text-pretty text-[var(--color-muted)]">
+      <p>{ui.aboutBody}</p>
+      <p>
         {ui.aboutPrivacy} <a href={localePath(locale, '/privacy/')}>{ui.privacy}</a>{' '}
         <button type="button" class="link" data-consent-reset>
           {ui.consentReset}
         </button>
       </p>
+
+      <h2>{ui.aboutWcgwTitle}</h2>
+      <p>{ui.aboutWcgwBody}</p>
+      <p>
+        <a href={wcgw.links[0].href} rel="noopener">
+          {wcgw.links[0].label}
+        </a>
+      </p>
+
+      <h2>{ui.aboutToolsTitle}</h2>
+      <ul class="about-tools">
+        {wcgw.tools.map((tool) => (
+          <li>
+            <a href={tool.href} rel="noopener">
+              {tool.name}
+            </a>
+            <span>{tool.line}</span>
+          </li>
+        ))}
+      </ul>
+
+      <h2>{ui.aboutRaduTitle}</h2>
+      <p>{ui.aboutRadu1}</p>
+      <p>{ui.aboutRaduNow}</p>
+      <p>{ui.aboutRadu2}</p>
+      <p>{ui.aboutRadu3}</p>
+      <p>
+        {lastNote.map((part, index) =>
+          index % 2 ? (
+            <a href={noteLinks[part].href} rel="noopener">
+              {noteLinks[part].label}
+            </a>
+          ) : (
+            part
+          ),
+        )}
+      </p>
+      <div class="about-signature">
+        <Signature label={ui.aboutSignature} />
+      </div>
     </article>
   </main>
 </BaseLayout>
+
+<style>
+  .about p {
+    margin-top: 0.75rem;
+    max-width: 65ch;
+    color: var(--color-muted);
+    text-wrap: pretty;
+  }
+  .about h1 + p {
+    margin-top: 1rem;
+  }
+  .about h2 {
+    margin-top: 3rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+  }
+  .about-tools {
+    margin-top: 0.75rem;
+    border-top: 1px solid var(--color-rule);
+  }
+  .about-tools li {
+    display: grid;
+    gap: 0.1rem;
+    padding: 0.7rem 0;
+    border-bottom: 1px dashed var(--color-rule);
+  }
+  .about-tools a {
+    width: fit-content;
+    padding-block: 0.15rem;
+  }
+  .about-tools span {
+    color: var(--color-muted);
+    font-size: 0.875rem;
+  }
+  /* Signed by hand under the note, tilted a little, in the ink of the text. */
+  .about-signature {
+    width: 7.5rem;
+    margin-top: 1.75rem;
+    color: var(--color-ink);
+    rotate: -4deg;
+    transform-origin: left center;
+  }
+</style>

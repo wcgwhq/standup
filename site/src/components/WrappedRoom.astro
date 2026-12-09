@@ -9,6 +9,8 @@
  * keys, walks; scrolling back goes into the display again, and out onto the page. With reduced
  * motion the room is a plain picture under the page. Without WebGL 2 there is no room.
  */
+import Signature from '@/components/Signature.astro';
+
 interface Props {
   /** What the picture shows, for people who cannot see it. */
   label: string;
@@ -45,10 +47,7 @@ const stanzas = epilogue.split('\n\n').map((stanza, stanzaIndex) => {
         </p>
       ))}
       <p class="room-epilogue-line room-signature" style={`--step:${lineStep + 1.6}`}>
-        <svg viewBox="0 0 190 72" role="img" aria-label="Radu C">
-          <path d="M17 57C22 40 28 22 35 7C55 1 63 15 48 24C42 28 35 29 30 27C41 32 45 46 53 51C58 45 60 40 64 43C67 47 64 52 61 49C65 43 71 40 74 45C77 37 80 22 83 14C81 29 78 42 82 47C86 50 88 44 90 41C92 47 96 48 100 42C108 37 116 40 124 37" />
-          <path d="M152 21C141 13 127 22 129 36C131 48 147 50 159 40C171 30 177 35 168 45C151 62 82 67 22 62" />
-        </svg>
+        <Signature />
       </p>
     </aside>
   </div>

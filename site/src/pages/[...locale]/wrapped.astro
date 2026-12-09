@@ -16,6 +16,7 @@ import PosterViewer from '@/components/PosterViewer.astro';
 import WrappedRoom from '@/components/WrappedRoom.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { copy, localePath, localeStaticPaths, whenCopy } from '@/i18n';
+import { integration } from '@/lib/integrations';
 import install from '@/data/install.json';
 import wcgw from '@/data/wcgw.json';
 import wrapped from '@/data/wrapped.json';
@@ -419,16 +420,12 @@ const installs = install.agents.map((agent) => ({
             {wrapped.reads.map((source) => (
               <li data-md-text={`${source.name}: ${kinds[source.kind]}`}>
                 <AgentIcon agent={source.id} />
-                {source.slug ? (
-                  <a
-                    href={localePath(locale, `/${source.slug}/`)}
-                    aria-label={ui.wrappedReadsInstall.replace('{agent}', source.name)}
-                  >
-                    {source.name}
-                  </a>
-                ) : (
-                  <span>{source.name}</span>
-                )}
+                <a
+                  href={localePath(locale, `/${integration(source.id)!.slug}/`)}
+                  aria-label={ui.wrappedReadsInstall.replace('{agent}', source.name)}
+                >
+                  {source.name}
+                </a>
                 <span class="wr-kind">{kinds[source.kind]}</span>
               </li>
             ))}

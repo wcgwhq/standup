@@ -16,3 +16,35 @@ export const websiteId = (site: URL) => absolute('/#website', site);
 export const organizationId = (site: URL) => absolute('/#organization', site);
 
 export type GraphNode = Record<string, unknown>;
+
+/** What the plugin is, for crawlers and agents: free, MIT, runs on the visitor's machine. */
+export const softwareNode = (
+  site: URL,
+  details: { name: string; description: string; version: string; repo: string },
+): GraphNode => ({
+  '@type': 'SoftwareApplication',
+  '@id': absolute('/#software', site),
+  name: details.name,
+  description: details.description,
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'macOS, Linux',
+  softwareRequirements: 'Python 3.9 or later, git',
+  softwareVersion: details.version,
+  license: 'https://opensource.org/licenses/MIT',
+  isAccessibleForFree: true,
+  downloadUrl: details.repo,
+  sameAs: details.repo,
+  author: { '@id': organizationId(site) },
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+});
+
+/** Home, then each crumb, the last one being the page itself (no item). */
+export const breadcrumbNode = (crumbs: { name: string; item?: string }[]): GraphNode => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: crumbs.map((crumb, index) => ({
+    '@type': 'ListItem',
+    position: index + 1,
+    name: crumb.name,
+    ...(crumb.item && { item: crumb.item }),
+  })),
+});

@@ -1,29 +1,29 @@
 {
-  "_note": "What the homepage says Standup works with. agents: what the plugin reads (git, and each agent's session files, src: the collectors in plugin/skills/standup/standup.py). apps: agent apps whose worktrees it follows back to the real repository (WORKTREE_ROOTS_DEFAULT there). anywhere: editors and terminals the agents run in; nothing is read from these, the agents write the same files wherever they run. icon: a key in src/components/AgentIcon.astro.",
+  "_note": "What Standup works with; each entry has a page of its own (src/lib/integrations.ts, src/pages/[...locale]/[agent].astro) and its copy in src/i18n as <id>Title, <id>Description, <id>Body and, where it has one, <id>Step. agents: what the plugin reads (git, and each agent's session files, src: the collectors in plugin/skills/standup/standup.py). apps: agent apps whose worktrees it follows back to the real repository (WORKTREE_ROOTS_DEFAULT there). anywhere: editors and terminals the agents run in; nothing is read from these, the agents write the same files wherever they run. id: a key in src/components/AgentIcon.astro, and the agent's id in install.json when Standup installs in it, whose slug then names the page; every other entry names its own.",
   "agents": [
-    { "name": "git", "icon": "git" },
-    { "name": "Claude Code", "icon": "claude" },
-    { "name": "Codex", "icon": "codex" },
-    { "name": "Grok", "icon": "grok" },
-    { "name": "Gemini CLI", "icon": "gemini" },
-    { "name": "opencode", "icon": "opencode" },
-    { "name": "Cowork", "icon": "cowork" },
-    { "name": "Cursor", "icon": "cursor" },
-    { "name": "Antigravity", "icon": "antigravity" }
+    { "id": "git", "name": "git", "slug": "git" },
+    { "id": "claude", "name": "Claude Code" },
+    { "id": "codex", "name": "Codex" },
+    { "id": "grok", "name": "Grok" },
+    { "id": "gemini", "name": "Gemini CLI" },
+    { "id": "opencode", "name": "opencode" },
+    { "id": "cowork", "name": "Cowork" },
+    { "id": "cursor", "name": "Cursor" },
+    { "id": "antigravity", "name": "Antigravity", "slug": "antigravity" }
   ],
   "apps": [
-    { "name": "T3 Code", "icon": "t3" },
-    { "name": "Conductor", "icon": "conductor" },
-    { "name": "Superconductor", "icon": "superconductor" }
+    { "id": "t3", "name": "T3 Code", "slug": "t3-code" },
+    { "id": "conductor", "name": "Conductor", "slug": "conductor" },
+    { "id": "superconductor", "name": "Superconductor", "slug": "superconductor" }
   ],
   "anywhere": [
-    { "name": "VS Code", "icon": "vscode" },
-    { "name": "JetBrains", "icon": "jetbrains" },
-    { "name": "Zed", "icon": "zed" },
-    { "name": "Ghostty", "icon": "ghostty" },
-    { "name": "iTerm2", "icon": "iterm2" },
-    { "name": "Warp", "icon": "warp" },
-    { "name": "tmux", "icon": "tmux" },
-    { "name": "cmux", "icon": "cmux" }
+    { "id": "vscode", "name": "VS Code", "slug": "vs-code" },
+    { "id": "jetbrains", "name": "JetBrains", "slug": "jetbrains" },
+    { "id": "zed", "name": "Zed", "slug": "zed" },
+    { "id": "ghostty", "name": "Ghostty", "slug": "ghostty" },
+    { "id": "iterm2", "name": "iTerm2", "slug": "iterm2" },
+    { "id": "warp", "name": "Warp", "slug": "warp" },
+    { "id": "tmux", "name": "tmux", "slug": "tmux" },
+    { "id": "cmux", "name": "cmux", "slug": "cmux" }
   ]
 }
