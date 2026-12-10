@@ -57,6 +57,8 @@ interface Plant {
   reach: number;
 }
 const PLANTS = Object.values(baked.plants as Record<string, Plant>);
+/** On a phone, the plants standing further from the glass wall (x = -2) than this are left out. */
+const FRONT = -10;
 const LAND = baked.land;
 /** How high the land is at a place: the same sum as `ground` in scripts/room/room.py. */
 const groundAt = (x: number, z: number) => {
@@ -1165,6 +1167,11 @@ export interface Room {
   glitch: () => void;
   /** Whether the room is near the screen. Away from it nothing is drawn. */
   setNear: (near: boolean) => void;
+  /**
+   * Whether the reader is far from the room. Far, it lets go of everything it holds on the GPU,
+   * and takes it all up again from the files it keeps when they come back.
+   */
+  setAway: (away: boolean) => void;
   /** Whether the room moves by itself and glides: the seat turning, a walk taking its time. */
   setLively: (lively: boolean) => void;
   /** Turns the head: radians to the right, and up. */
@@ -1275,15 +1282,56 @@ export const mountRoom = (
 ): Room | null => {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
   if (!gl) return null;
+  // Everything made on the GPU and not yet deleted, with what deletes it, so that `setAway` can
+  // let all of it go at once.
+  const made = new Map<object, (thing: object) => void>();
+  const calls = gl as unknown as Record<string, (thing?: object) => object | null>;
+  for (const kind of [
+    'Texture',
+    'Buffer',
+    'Framebuffer',
+    'Renderbuffer',
+    'VertexArray',
+    'Program',
+    'Shader',
+  ]) {
+    const [create, drop] = [calls[`create${kind}`].bind(gl), calls[`delete${kind}`].bind(gl)];
+    calls[`create${kind}`] = (...given) => {
+      const thing = create(...given);
+      if (thing) made.set(thing, drop);
+      return thing;
+    };
+    calls[`delete${kind}`] = (thing) => {
+      if (thing) made.delete(thing);
+      return drop(thing);
+    };
+  }
 
   const glass = Object.assign(document.createElement('canvas'), {
     width: 1536,
     height: Math.round((1536 * SCREEN.h) / SCREEN.w),
   });
+  // A phone has less memory than the room asks for. It gets the half sheet of light, its own small
+  // pictures, smaller frames and shadows, and of the garden only what stands nearer the windows than FRONT.
+  const phone = Math.min(screen.width, screen.height) < 700;
+  const plants = phone
+    ? PLANTS.map((plant) => {
+        const kept = plant.copies.map((at, k) => [at, k] as const).filter(([at]) => at[0] > FRONT);
+        return {
+          ...plant,
+          copies: kept.map(([at]) => at),
+          casts: kept.filter(([, k]) => k < plant.casts).length,
+        };
+      })
+    : PLANTS;
+  // A paint the room still shows: one worn by something other than a plant left with no copies.
+  const bare = new Set(plants.filter((plant) => !plant.copies.length).map((plant) => plant.part));
+  const showing = new Set(baked.groups.filter((group) => !bare.has(group.part)).map((group) => group.paint));
+  const worn = Object.entries(PAINTS).filter(([name]) => showing.has(name));
   // The whole sheet of light where the GPU can hold it and the screen is large enough to show it; half of it elsewhere.
-  const whole =
-    gl.getParameter(gl.MAX_TEXTURE_SIZE) >= baked.size * 4 && Math.min(screen.width, screen.height) >= 700;
+  const whole = !phone && gl.getParameter(gl.MAX_TEXTURE_SIZE) >= baked.size * 4;
   const LIT = whole ? 'room/light.webp' : 'room/light-half.webp';
+  const shadowSize = phone ? SHADOW_SIZE / 2 : SHADOW_SIZE;
   // The photograph each paint wears, by its file. The first frame waits for all of them.
   const fileOf = (paint: Paint) => (paint.picture === 'poster' ? `${poster}.webp` : paint.picture);
   // A paint's relief is read indoors alone: the garden's shading has no use for it, so what only the garden wears loads none.
@@ -1294,9 +1342,7 @@ export const mountRoom = (
     ...new Set([
       LIT,
       ENV_FILE,
-      ...Object.entries(PAINTS).flatMap(([name, paint]) =>
-        [fileOf(paint) ?? [], reliefOf(name, paint) ?? []].flat(),
-      ),
+      ...worn.flatMap(([name, paint]) => [fileOf(paint) ?? [], reliefOf(name, paint) ?? []].flat()),
     ]),
   ];
   const loaded: Record<string, HTMLImageElement> = {};
@@ -1307,6 +1353,7 @@ export const mountRoom = (
   let lively = true;
   let shown = false;
   let ready = false;
+  let away = false;
   // Where the eye is, how far the head has turned and tilted, and where the feet are going.
   const eye: Vec3 = [...EYE];
   const head = { right: 0, up: 0 };
@@ -1345,7 +1392,7 @@ export const mountRoom = (
   let shadowsOut: WebGLFramebuffer | null = null;
   // Where each plant's copies stand, as the turn, growth and place the GPU wants.
   const copies: Record<number, Float32Array[]> = {};
-  for (const plant of PLANTS)
+  for (const plant of plants)
     copies[plant.part] = plant.copies.map(([x, y, z, turn, grow]) => {
       const [c, s_] = [grow * Math.cos((turn * Math.PI) / 180), grow * Math.sin((turn * Math.PI) / 180)];
       return columns([
@@ -1355,11 +1402,11 @@ export const mountRoom = (
         [0, 0, 0, 1],
       ]);
     });
-  const shading = new Set(PLANTS.filter((plant) => plant.shade).map((plant) => plant.part));
-  const casting = Object.fromEntries(PLANTS.map((plant) => [plant.part, plant.casts]));
+  const shading = new Set(plants.filter((plant) => plant.shade).map((plant) => plant.part));
+  const casting = Object.fromEntries(plants.map((plant) => [plant.part, plant.casts]));
   // Each copy as a ball about its foot, a little large for the wind: what a lens cannot see of them is not drawn.
   const balls = Object.fromEntries(
-    PLANTS.map((plant) => [
+    plants.map((plant) => [
       plant.part,
       plant.copies.map(([x, y, z, , grow]) => [x, y, z, 1.1 * plant.reach * grow]),
     ]),
@@ -1403,8 +1450,11 @@ export const mountRoom = (
       [0, 1].some((axis) => [-1, 1].some((sign) => seen.every((point) => point[2] + sign * point[axis] < 0)))
     );
   };
-  // The room is drawn before the garden, so what a wall hides of the garden is never shaded.
-  const GROUPS = [...baked.groups].sort((a, b) => Number(a.part >= 2) - Number(b.part >= 2));
+  // The room is drawn before the garden, so what a wall hides of the garden is never shaded. A phone
+  // draws its own meshes, with the garden's plants in fewer, larger leaves (scripts/room/phone.py).
+  const GROUPS = [...(phone ? baked.phone.groups : baked.groups)].sort(
+    (a, b) => Number(a.part >= 2) - Number(b.part >= 2),
+  );
   let beam: WebGLProgram, smaller: WebGLProgram, larger: WebGLProgram, film: WebGLProgram;
   let lensing: WebGLProgram, focusing: WebGLProgram, gathering: WebGLProgram, spreading: WebGLProgram;
   let shadows: WebGLFramebuffer | null = null;
@@ -1658,7 +1708,7 @@ export const mountRoom = (
       return data;
     };
     const outdoors = new Set(baked.groups.filter((group) => group.part >= 2).map((group) => group.paint));
-    for (const [name, paint] of Object.entries(PAINTS))
+    for (const [name, paint] of worn)
       for (const file of [fileOf(paint), reliefOf(name, paint)]) {
         if (!file || painted[file]) continue;
         const leaves =
@@ -1673,7 +1723,7 @@ export const mountRoom = (
     const deepening = (unit: number) => {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW_SIZE, SHADOW_SIZE);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, shadowSize, shadowSize);
       for (const [key, value] of [
         [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
         [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
@@ -1998,7 +2048,7 @@ export const mountRoom = (
       const follows = lively || (filmed && settle > 0);
       frames++;
       gl.useProgram(shade);
-      gl.viewport(0, 0, SHADOW_SIZE, SHADOW_SIZE);
+      gl.viewport(0, 0, shadowSize, shadowSize);
       for (const [into, view, casts] of [
         // The room's: everything but what glows, the land, the walkers and the flowers at the fence.
         [shadows, key.view, (part: number) => part < 3 || shading.has(part)],
@@ -2498,7 +2548,7 @@ export const mountRoom = (
     onDrawn(false);
   });
   canvas.addEventListener('webglcontextrestored', () => {
-    if (build()) redraw();
+    if (!away && build()) redraw();
   });
   document.addEventListener('visibilitychange', () => document.hidden || redraw());
 
@@ -2511,10 +2561,10 @@ export const mountRoom = (
   };
 
   const arrived = () => {
-    if (!ready && build()) redraw();
+    if (!ready && !away && build()) redraw();
   };
   // The meshes come gzipped. A server that has already unpacked them on the way is taken at its word.
-  fetch(folder + MESHES)
+  fetch(folder + (phone ? MESHES.replace('room/', 'room/phone/') : MESHES))
     .then((answer) => (answer.ok ? answer.arrayBuffer() : Promise.reject()))
     .then((bytes) => {
       const [a, b] = new Uint8Array(bytes, 0, 2);
@@ -2530,13 +2580,15 @@ export const mountRoom = (
       },
       () => {},
     );
+  // A phone's copies of the pictures are no larger than 512 pixels (scripts/room/phone.py).
+  const small = new Set<string>(phone ? baked.phone.pictures : []);
   for (const file of files) {
     const picture = new Image();
     picture.onload = () => {
       loaded[file] = picture;
       arrived();
     };
-    picture.src = folder + file;
+    picture.src = folder + (small.has(file) ? file.replace('room/', 'room/phone/') : file);
   }
 
   return {
@@ -2549,7 +2601,11 @@ export const mountRoom = (
       const box = canvas.getBoundingClientRect();
       if (!box.width || !box.height) return;
       // Sharp on a dense screen, up to a size a phone's GPU still draws without effort.
-      const density = Math.min(devicePixelRatio || 1, 2, Math.sqrt(3.2e6 / (box.width * box.height)));
+      const density = Math.min(
+        devicePixelRatio || 1,
+        phone ? 1.5 : 2,
+        Math.sqrt(3.2e6 / (box.width * box.height)),
+      );
       const [w, h] = [Math.round(box.width * density), Math.round(box.height * density)];
       if (w === canvas.width && h === canvas.height) return;
       canvas.width = w;
@@ -2579,6 +2635,18 @@ export const mountRoom = (
       if (next === near) return;
       near = next;
       if (near) redraw();
+    },
+    setAway: (next) => {
+      if (next === away) return;
+      away = next;
+      if (!away) return arrived();
+      if (!ready) return;
+      ready = false;
+      cancelAnimationFrame(due);
+      due = 0;
+      for (const [thing, drop] of made) drop(thing);
+      made.clear();
+      stage = null;
     },
     setLively: (next) => {
       if (next === lively) return;

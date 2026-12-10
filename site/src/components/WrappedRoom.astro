@@ -625,13 +625,32 @@ const stanzas = epilogue.split('\n\n').map((stanza, stanzaIndex) => {
     const onEarlyScroll = () => {
       if (scrollY > 120) start();
     };
-    addEventListener('scroll', onEarlyScroll, { passive: true });
-    if (scrollY > 120) {
-      start();
-    } else if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(start, { timeout: 600 });
+    // A phone loads the room only once the reader is two screens from it, and lets its GPU memory
+    // go a few seconds after they leave that again. Held, the room takes hundreds of megabytes, and
+    // Safari on iOS reloaded the page when the poster viewer asked for more on top of that.
+    if (matchMedia('(pointer: coarse)').matches) {
+      let leaving = 0;
+      new IntersectionObserver(
+        (list) => {
+          clearTimeout(leaving);
+          if (list.some((entry) => entry.isIntersecting)) {
+            start();
+            room?.setAway(false);
+          } else {
+            leaving = window.setTimeout(() => room?.setAway(true), 3000);
+          }
+        },
+        { rootMargin: '0px 0px 200% 0px' },
+      ).observe(cell);
     } else {
-      setTimeout(start, 400);
+      addEventListener('scroll', onEarlyScroll, { passive: true });
+      if (scrollY > 120) {
+        start();
+      } else if (typeof requestIdleCallback === 'function') {
+        requestIdleCallback(start, { timeout: 600 });
+      } else {
+        setTimeout(start, 400);
+      }
     }
   }
 </script>
