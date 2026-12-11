@@ -3,7 +3,7 @@
 #
 #   *.webp       every picture in public/wrapped/room wider or taller than 512 pixels, again at
 #                512 pixels on its longer side. The sheet of light makes its own half when it is baked.
-#   room.bin.gz  the meshes, with the garden's plants in fewer leaves: of each plant's clusters of
+#   meshes.bin.gz the meshes, with the garden's plants in fewer leaves: of each plant's clusters of
 #                leaves LEAVES are kept, each made larger by as much as the others leave bare.
 #
 # First, of the pictures in public/wrapped/room that are the same, it keeps one.
@@ -16,13 +16,14 @@
 # scripts/room/room.py runs it at the end of every bake. It needs cwebp.
 
 import array
-import gzip
 import hashlib
 import json
 import os
 import shutil
 import struct
 import subprocess
+
+from meshfile import CORNER, pack, unpack
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE = os.path.dirname(os.path.dirname(HERE))
@@ -32,7 +33,6 @@ DATA = os.path.join(SITE, 'src', 'data', 'wrapped-room.json')
 CWEBP = shutil.which('cwebp') or '/opt/homebrew/bin/cwebp'
 LARGEST = 512
 LEAVES = 0.4
-CORNER = 28  # bytes: place (3 floats), facing (4 bytes), paint (2 floats), light (2 shorts)
 
 
 def size(path):
@@ -107,7 +107,8 @@ def clusters(triangles):
 
 
 def meshes(room):
-    raw = gzip.decompress(open(os.path.join(ROOM, 'room.bin.gz'), 'rb').read())
+    with open(os.path.join(ROOM, 'meshes.bin.gz'), 'rb') as file:
+        raw = unpack(file.read())
     corners, indices = struct.unpack_from('<II', raw, 0)
     body = raw[8:8 + corners * CORNER]
     every = array.array('I')
@@ -143,8 +144,8 @@ def meshes(room):
                 order.append(renumbered[corner])
         groups.append(dict(group, first=first, count=len(order) - first))
     head = struct.pack('<II', len(kept) // CORNER, len(order))
-    with open(os.path.join(PHONE, 'room.bin.gz'), 'wb') as file:
-        file.write(gzip.compress(head + bytes(kept) + order.tobytes(), 9, mtime=0))
+    with open(os.path.join(PHONE, 'meshes.bin.gz'), 'wb') as file:
+        file.write(pack(head + bytes(kept) + order.tobytes()))
     return groups, len(order) // 3
 
 

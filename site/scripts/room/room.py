@@ -6,14 +6,15 @@
 # (Blender is /Applications/Blender.app/Contents/MacOS/Blender.) `--bake` writes what the page
 # draws (src/lib/wrapped-room.ts):
 #
-#   public/wrapped/room/room.bin.gz every corner of every mesh, and the triangles between them
+#   public/wrapped/room/meshes.bin.gz every corner of every mesh, and the triangles between them
+#                                   (packed by meshfile.py)
 #   public/wrapped/room/light.webp  the light that reaches each surface, in eight pictures laid
 #                                   out over the surfaces themselves (not over a view): from the
 #                                   sky, from the lamps and the display, bounced from the moon,
 #                                   and bounced from the sun at five points of its day
 #   public/wrapped/room/*.webp      the photographs the paints wear
 #   public/wrapped/room/phone/*.webp the same, no larger than 512 pixels, for a phone (phone.py)
-#   public/wrapped/room/phone/room.bin.gz the meshes with the garden in fewer leaves, for a phone
+#   public/wrapped/room/phone/meshes.bin.gz the meshes with the garden in fewer leaves, for a phone
 #   src/data/wrapped-room.json      which triangles wear which paint, and how bright each of the
 #                                   eight pictures is
 #
@@ -32,7 +33,6 @@
 # (which is z = 0), y up from the floor, z out of that wall into the room. The glass wall is
 # x = -2. Blender has z up, so `to_blender` turns every mesh once, when it is made.
 
-import gzip
 import json
 import math
 import os
@@ -47,6 +47,9 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # Blender does not look beside the script it runs
+from meshfile import pack  # noqa: E402
+
 SITE = os.path.dirname(os.path.dirname(HERE))
 TEXTURES = os.path.join(SITE, 'scripts', 'room-textures')
 PUBLIC = os.path.join(SITE, 'public', 'wrapped')
@@ -3171,12 +3174,12 @@ def main():
         # The same sheet at half the size, for a GPU that cannot hold the whole of it.
         subprocess.run([CWEBP, '-quiet', '-q', '90', '-m', '6', '-sharp_yuv', '-resize', str(size), str(size * 2), sheet_, '-o', sheet_[:-4] + '-half.webp'], check=True)
         os.remove(sheet_)
-        raw = os.path.join(pictures, 'room.bin')
+        raw = os.path.join(pictures, 'meshes.bin')
         for name, part in OUT.items():
             made[name].data.attributes.new('part', 'INT', 'FACE').data.foreach_set('value', [part] * len(made[name].data.polygons))
         groups, corners, triangles = export([lit] + [made[name] for name in UNLIT], raw)
-        with open(raw, 'rb') as plain, open(raw + '.gz', 'wb') as file, gzip.GzipFile('', 'wb', 9, file, 0) as small:
-            small.write(plain.read())
+        with open(raw, 'rb') as plain, open(raw + '.gz', 'wb') as file:
+            file.write(pack(plain.read()))
         os.remove(raw)
         paints = {
             name: {key: (list(value) if isinstance(value, tuple) else value) for key, value in spec.items()}
@@ -3189,7 +3192,7 @@ def main():
             if file.startswith('m-') and 'room/' + file not in worn:
                 os.remove(os.path.join(PUBLIC, 'room', file))
         note = (
-            'Written by scripts/room/room.py; do not edit by hand. public/wrapped/room/room.bin.gz holds the meshes, gzipped: two counts '
+            'Written by scripts/room/room.py; do not edit by hand. public/wrapped/room/meshes.bin.gz holds the meshes, packed by scripts/room/meshfile.py: two counts '
             '(corners, indices), then 28 bytes a corner (place, facing, where it falls on its paint, where it falls on the light), '
             'then the triangles, drawn in the groups listed here. public/wrapped/room/light.webp holds eight pictures of light, '
             'two across and four down (sky, lamps and display, moon, then the sun at five points of its day), each as '

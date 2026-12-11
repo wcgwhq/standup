@@ -1,7 +1,7 @@
 /**
  * The room that ends /wrapped/, drawn as what it is: meshes, with their paint, lit and seen from a
  * camera that can turn. scripts/room/room.py builds the room in Blender and writes three things:
- * the meshes (room.bin.gz), the light that reaches every surface (light.webp: eight pictures laid
+ * the meshes (meshes.bin.gz), the light that reaches every surface (light.webp: eight pictures laid
  * over the surfaces, from the sky, the lamps and the display, and what the moon and the sun at
  * five points of its day throw back), and which triangles wear which paint, with the photographs
  * each paint wears (wrapped-room.json).
@@ -22,6 +22,7 @@
  * before it; then the lens's spread, a film's curve and its grain.
  */
 import baked from '@/data/wrapped-room.json';
+import { unpackMeshes } from '@/lib/room-meshes';
 
 type Vec3 = [number, number, number];
 interface Paint {
@@ -1187,7 +1188,7 @@ export interface Room {
 }
 
 /** The meshes and the sheet of baked light, under the folder the page hands over. */
-const MESHES = 'room/room.bin.gz';
+const MESHES = 'room/meshes.bin.gz';
 // Texture units: the sheet of light, the shadow picture, the display's glass, the paint being drawn,
 // the room as the floor reflects it, and what the camera works on: the frame, its depth, the
 // beams, the lens's spread. Then a paint's relief, and the sun's second picture, of the garden.
@@ -2573,6 +2574,7 @@ export const mountRoom = (
         new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
       ).arrayBuffer();
     })
+    .then(unpackMeshes)
     .then(
       (bytes) => {
         geometry = bytes;
