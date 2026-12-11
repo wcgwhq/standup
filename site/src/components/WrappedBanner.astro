@@ -74,10 +74,10 @@ const dealt = ['08', '37', '01', deck[2]];
             <span class="wb-card">
               <span class="wb-float">
                 <img
-                  src={`/wrapped/${file}.webp`}
+                  src={`/wrapped/small/${file}.webp`}
                   alt=""
-                  width="720"
-                  height="1280"
+                  width="360"
+                  height="640"
                   loading="eager"
                   decoding="async"
                 />
@@ -341,7 +341,9 @@ const dealt = ['08', '37', '01', deck[2]];
       const j = Math.floor(Math.random() * (i + 1));
       [deck[i], deck[j]] = [deck[j], deck[i]];
     }
-    banner.querySelectorAll('img').forEach((img, i) => deck[i] && (img.src = `/wrapped/${deck[i]}.webp`));
+    banner
+      .querySelectorAll('img')
+      .forEach((img, i) => deck[i] && (img.src = `/wrapped/small/${deck[i]}.webp`));
     liven(banner, deck);
 
     const words = JSON.parse(banner.dataset.words || '{}');

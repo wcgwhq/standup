@@ -187,6 +187,14 @@ def check_intent_blocks_waitlist() -> None:
                 fail(f"waitlist function present: {path.relative_to(ROOT)}")
 
 
+def check_icon_size() -> None:
+    """awesome-codex-plugins turns down an icon over 50 KB."""
+    interface = load_json("plugin/plugin.json")["extensions"]["com.openai"]["interface"]
+    icon = ROOT / "plugin" / interface["composerIcon"]
+    if icon.stat().st_size > 50 * 1024:
+        fail(f"{icon.relative_to(ROOT)} is {icon.stat().st_size / 1024:.0f} KB; keep it under 50 KB")
+
+
 def main() -> int:
     check_versions()
     check_install_agents()
@@ -196,6 +204,7 @@ def main() -> int:
     check_agents_md_budgets()
     check_no_archive_skills_pointer()
     check_intent_blocks_waitlist()
+    check_icon_size()
     if errors:
         print("check-agent-contracts: FAIL")
         for e in errors:

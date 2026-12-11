@@ -6,6 +6,8 @@
 #   room.bin.gz  the meshes, with the garden's plants in fewer leaves: of each plant's clusters of
 #                leaves LEAVES are kept, each made larger by as much as the others leave bare.
 #
+# First, of the pictures in public/wrapped/room that are the same, it keeps one.
+#
 # What it made goes in src/data/wrapped-room.json as `phone`: the pictures, and the groups of the
 # phone's meshes, which begin and end in other places than the whole room's.
 #
@@ -15,6 +17,7 @@
 
 import array
 import gzip
+import hashlib
 import json
 import os
 import shutil
@@ -44,6 +47,25 @@ def size(path):
         bits = int.from_bytes(head[21:25], 'little')
         return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
     return int.from_bytes(head[24:27], 'little') + 1, int.from_bytes(head[27:30], 'little') + 1
+
+
+def once(room):
+    """Models from one scan come with the same photographs: keep one file of each, for all that wear it.
+    The page cuts a thin paint's leaves out of its photograph, so a thin paint shares with thin ones alone."""
+    first, spare = {}, set()
+    for paint in room['paints'].values():
+        for key in ('picture', 'relief'):
+            name = paint.get(key)
+            if not name or name == 'poster':
+                continue
+            with open(os.path.join(SITE, 'public', 'wrapped', name), 'rb') as file:
+                same = (hashlib.sha256(file.read()).digest(), key, paint.get('thin'), paint.get('wrap'))
+            paint[key] = first.setdefault(same, name)
+            if paint[key] != name:
+                spare.add(name)
+    worn = {paint.get(key) for paint in room['paints'].values() for key in ('picture', 'relief')}
+    for name in spare - worn:
+        os.remove(os.path.join(SITE, 'public', 'wrapped', name))
 
 
 def pictures():
@@ -132,6 +154,7 @@ def main():
     os.makedirs(PHONE)
     with open(DATA) as file:
         room = json.load(file)
+    once(room)
     made = pictures()
     groups, triangles = meshes(room)
     room['phone'] = dict(pictures=made, groups=groups)

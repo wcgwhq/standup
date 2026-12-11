@@ -106,7 +106,7 @@ export function liven(banner: HTMLElement, deck: string[]) {
             waiting = front;
             gsap.set(waiting, { autoAlpha: 0, zIndex: 0 });
             const pic = img(waiting);
-            if (pic && deck.length) pic.src = `/wrapped/${deck[next++ % deck.length]}.webp`;
+            if (pic && deck.length) pic.src = `/wrapped/small/${deck[next++ % deck.length]}.webp`;
             dealing = null;
             if (spread) layout(0.6);
             schedule();

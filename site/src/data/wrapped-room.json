@@ -2048,7 +2048,7 @@
     0.5
    ],
    "rough": 0.48,
-   "picture": "room/m-deskplant_2.webp"
+   "picture": "room/m-windowplant_2.webp"
   },
   "sprig": {
    "colour": [
@@ -2067,7 +2067,7 @@
     0.5
    ],
    "rough": 0.58,
-   "picture": "room/m-palm.webp"
+   "picture": "room/m-windowplant.webp"
   },
   "palm_2": {
    "colour": [
@@ -2076,7 +2076,7 @@
     0.5
    ],
    "rough": 0.58,
-   "picture": "room/m-palm_2.webp"
+   "picture": "room/m-windowplant_2.webp"
   },
   "pillows": {
    "colour": [
@@ -2141,7 +2141,7 @@
     0.5
    ],
    "rough": 0.58,
-   "picture": "room/m-bush.webp"
+   "picture": "room/m-ficus.webp"
   },
   "bush_2": {
    "colour": [
@@ -2150,7 +2150,7 @@
     0.5
    ],
    "rough": 0.58,
-   "picture": "room/m-bush_2.webp"
+   "picture": "room/m-ficus_2.webp"
   },
   "hamper": {
    "colour": [
@@ -2222,8 +2222,8 @@
    ],
    "rough": 0.55,
    "thin": 0.6,
-   "picture": "room/m-hedge_2.webp",
-   "relief": "room/m-hedge_2-n.webp"
+   "picture": "room/m-hedge.webp",
+   "relief": "room/m-hedge-n.webp"
   },
   "hedge_3": {
    "colour": [
@@ -2415,8 +2415,6 @@
    "room/kids-drawing.webp",
    "room/leather-n.webp",
    "room/leather.webp",
-   "room/m-bush.webp",
-   "room/m-bush_2.webp",
    "room/m-canopy-n.webp",
    "room/m-canopy.webp",
    "room/m-canopy_2-n.webp",
@@ -2424,7 +2422,6 @@
    "room/m-canopy_3-n.webp",
    "room/m-canopy_3.webp",
    "room/m-deskplant.webp",
-   "room/m-deskplant_2.webp",
    "room/m-ferns-n.webp",
    "room/m-ferns.webp",
    "room/m-ficus.webp",
@@ -2433,12 +2430,8 @@
    "room/m-hamper.webp",
    "room/m-hedge-n.webp",
    "room/m-hedge.webp",
-   "room/m-hedge_2-n.webp",
-   "room/m-hedge_2.webp",
    "room/m-hedge_3-n.webp",
    "room/m-hedge_3.webp",
-   "room/m-palm.webp",
-   "room/m-palm_2.webp",
    "room/m-pillows.webp",
    "room/m-shrub-n.webp",
    "room/m-shrub.webp",

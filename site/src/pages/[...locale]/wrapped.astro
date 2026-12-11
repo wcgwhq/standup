@@ -359,6 +359,8 @@ const installs = install.agents.map((agent) => ({
               <a href={`/wrapped/large/${poster.file}.webp`} data-poster-open={index}>
                 <img
                   src={`/wrapped/${poster.file}.webp`}
+                  srcset={`/wrapped/small/${poster.file}.webp 360w, /wrapped/${poster.file}.webp 720w`}
+                  sizes="(min-width: 68rem) 11rem, (min-width: 44rem) 22vw, 43vw"
                   alt={poster.alt}
                   width="720"
                   height="1280"

@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://standup.wcgw.fun">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/app-dark.png">
-      <img src="docs/readme/app-light.png" width="560" alt="Standup's app for Monday 7 December 2026: 19 hours of agent work in standup-site, three agents at once around 8pm, agent time in three-hour blocks with midday the busiest at 6 hours 18 minutes, 82 prompts, 27 commits, 3.5 million tokens out and $382 at list price. Above it, the periods: Today, Yesterday and a calendar for any day, week, month or all of it. Below it, a dock with the four cards in small, the time of day, and keys for setup and saving.">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/readme/app-dark.webp">
+      <img src="docs/readme/app-light.webp" width="560" alt="Standup's app for Monday 7 December 2026: 19 hours of agent work in standup-site, three agents at once around 8pm, agent time in three-hour blocks with midday the busiest at 6 hours 18 minutes, 82 prompts, 27 commits, 3.5 million tokens out and $382 at list price. Above it, the periods: Today, Yesterday and a calendar for any day, week, month or all of it. Below it, a dock with the four cards in small, the time of day, and keys for setup and saving.">
     </picture>
   </a>
 </p>
@@ -52,8 +52,8 @@ Standup comes with an app. In the Claude app, Codex in the ChatGPT app and T3 Co
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/map-dark.png">
-    <img src="docs/readme/map-light.png" width="560" alt="The map card for Monday 7 December 2026, hour by hour: a bar for each hour as tall as the agents working in it, three at once around 8pm, a mark for each hour you prompted and a dot for each commit, 18 hours 34 minutes in standup-site.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/map-dark.webp">
+    <img src="docs/readme/map-light.webp" width="560" alt="The map card for Monday 7 December 2026, hour by hour: a bar for each hour as tall as the agents working in it, three at once around 8pm, a mark for each hour you prompted and a dot for each commit, 18 hours 34 minutes in standup-site.">
   </picture>
 </p>
 
@@ -98,8 +98,8 @@ Behind the update are the numbers: commits per repo, projects with work and no c
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/receipt-dark.png">
-    <img src="docs/readme/receipt-light.png" width="560" alt="The receipt card for Monday 7 December 2026: 18 hours 34 minutes of agent time, 82 prompts, 27 commits in standup-site, 209 files not committed yet, and 538 million tokens, 3.5 million of them output.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/receipt-dark.webp">
+    <img src="docs/readme/receipt-light.webp" width="560" alt="The receipt card for Monday 7 December 2026: 18 hours 34 minutes of agent time, 82 prompts, 27 commits in standup-site, 209 files not committed yet, and 538 million tokens, 3.5 million of them output.">
   </picture>
 </p>
 
@@ -121,8 +121,8 @@ A week is covered Monday to Sunday, day by day, and a whole month the same way. 
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/week-dark.png">
-    <img src="docs/readme/week-light.png" width="560" alt="The week of 30 November to 6 December 2026: a row for each day with its agent hours, 61 hours across 5 projects, Sunday the busiest at 23 hours, 330 prompts, 75 commits, 9.1 million tokens out and $851 at list price.">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/readme/week-dark.webp">
+    <img src="docs/readme/week-light.webp" width="560" alt="The week of 30 November to 6 December 2026: a row for each day with its agent hours, 61 hours across 5 projects, Sunday the busiest at 23 hours, 330 prompts, 75 commits, 9.1 million tokens out and $851 at list price.">
   </picture>
 </p>
 
