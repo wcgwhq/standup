@@ -19,10 +19,11 @@ jobs:
     container: python:3.9-slim
     steps:
       - uses: actions/checkout@v7
-      # Versions, voices, skill/help deferral, day JSON keys, AGENTS.md budget, icon size.
+      # git for the made-up homes' repositories; zstd opens Codex's compressed sessions on 3.9.
+      - run: apt-get update -qq && apt-get install -y -qq git zstd
+      # Versions, voices, skill/help deferral, day JSON keys, AGENTS.md budget, icon size, every agent.
       - run: python3 scripts/check-agent-contracts.py
       - run: python3 plugin/skills/standup/standup.py --help
       - run: python3 plugin/skills/standup/standup_week.py --help
       # Wrapped's months for four made-up years, each a home folder with git repositories.
-      - run: apt-get update -qq && apt-get install -y -qq git
       - run: python3 scripts/eval-year.py
