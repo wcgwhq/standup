@@ -70,10 +70,10 @@ const two = (n: number) => String(n).padStart(2, '0');
           aria-label={poster.replace('{n}', String(index + 1)).replace('{total}', String(posters.length))}
         >
           <img
-            src={`/wrapped/${item.file}.webp`}
+            src={`/wrapped/small/${item.file}.webp`}
             alt=""
-            width="720"
-            height="1280"
+            width="360"
+            height="640"
             loading="lazy"
             decoding="async"
           />

@@ -56,6 +56,13 @@ assert.ok(exists('icon-192.png') && exists('icon-512.png'), 'PWA icons');
 
 assert.ok(exists('site.webmanifest'), 'site.webmanifest');
 
+// Every poster on the wall has its small and large pictures (npm run generate:posters makes the small).
+for (const { file } of JSON.parse(
+  await readFile(new URL('../src/data/wrapped.json', import.meta.url), 'utf8'),
+).gallery)
+  for (const size of ['', 'small/', 'large/'])
+    assert.ok(exists(`wrapped/${size}${file}.webp`), `wrapped/${size}${file}.webp`);
+
 // Appearance follows darkMode in site.config.mjs.
 const homeHtml = await read('index.html');
 assert.equal(

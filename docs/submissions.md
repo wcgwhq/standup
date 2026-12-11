@@ -23,7 +23,7 @@ Every statement here is true of 0.10.0. If the engine changes what it reads or s
 | Category | Productivity (second choice: Developer tools) |
 | Platforms | macOS and Linux. Needs Python 3.9 or later and git. No packages. |
 | Plugin icon (PNG, 512 px) | `plugin/.claude-plugin/icon.png` |
-| Plugin icon URL | https://raw.githubusercontent.com/wcgwhq/standup/main/plugin/assets/icon.png |
+| Plugin icon URL | https://raw.githubusercontent.com/wcgwhq/standup/main/plugin/.claude-plugin/icon.png |
 | Publisher logo (SVG) | https://wcgw.fun/logo.svg |
 | Share image (1200×630) | https://standup.wcgw.fun/og-image.jpg (and og-wrapped.jpg for Wrapped) |
 
@@ -191,7 +191,7 @@ git archive --format=zip -o standup-0.10.0.zip HEAD:plugin
 | `websiteURL` | https://standup.wcgw.fun | |
 | `supportURL` | https://github.com/wcgwhq/standup/issues | |
 | `privacyPolicyURL` | https://standup.wcgw.fun/privacy/ | |
-| `logo`, `composerIcon` | `plugin/assets/icon.png`, 512 px | square, at least 48 px |
+| `logo`, `composerIcon` | `plugin/assets/icon.png`, 320 px, under 50 KB | square, at least 48 px |
 
 Left out on purpose: `termsOfServiceURL` (there are no terms). Since 0.8.0 the plugin also ships a local MCP server (`plugin/mcp.json`), so it is no longer a skills-only package: re-read the upload page before submitting for what a plugin with an MCP server must add, such as review test cases (use **What to try**) and the URLs a skills-only package could leave out. The publisher name shown comes from the OpenAI organisation's verification, which only Radu can do.
 

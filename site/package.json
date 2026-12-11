@@ -20,6 +20,7 @@
     "verify:build": "node scripts/verify-build.mjs",
     "generate:og": "node scripts/generate-og.mjs",
     "generate:icons": "node scripts/generate-icons.mjs",
+    "generate:posters": "node scripts/small-posters.mjs",
     "deploy": "bash scripts/deploy.sh",
     "astro": "astro",
     "prepare": "node scripts/copy-reviewed.mjs --install"
