@@ -23,3 +23,6 @@ jobs:
       - run: python3 scripts/check-agent-contracts.py
       - run: python3 plugin/skills/standup/standup.py --help
       - run: python3 plugin/skills/standup/standup_week.py --help
+      # Wrapped's months for four made-up years, each a home folder with git repositories.
+      - run: apt-get update -qq && apt-get install -y -qq git
+      - run: python3 scripts/eval-year.py
