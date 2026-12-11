@@ -1,24 +1,21 @@
 # AGENTS.md: Standup
 
-Everything about Standup lives in this one repository.
-
-**One sentence:** Standup reads your git commits and your agents' sessions and writes the end-of-day update you can no longer write from memory.
+Standup reads your git commits and your agents' sessions and writes the end-of-day update you can no longer write from memory. This repository is the plugin. The website, https://standup.wcgw.fun, is in another one.
 
 ## Where things are
 
-| Folder | What it is | Its rules |
-| --- | --- | --- |
-| `plugin/` | The product: one skill, `standup` (its instructions, and `week.md` for a week, a month or a range), the Python engine behind them, the writing voices, and the manifest each agent installs from. | `plugin/README.md` |
-| `site/` | The website (Astro, deployed to Cloudflare Pages). | `site/AGENTS.md`, then `site/design.md` and `site/intent.md`. Read them before any site work; they are law there. |
-| `docs/` | Research and records that belong to neither: the code review, the publishing steps, the marketplace notes. | |
-| `archive/` | Old copies kept for reference. Never edit them, never load skills from them. | |
+| Path | What it is |
+| --- | --- |
+| `plugin/` | The product: one skill, `standup` (its instructions, and `week.md` for a week, a month or a range), the Python engine behind them, the writing voices, and the manifest each agent installs from. `plugin/README.md` is the reference. |
+| `.claude-plugin/`, `.cursor-plugin/`, `gemini-extension.json`, `skills` | What agents look for at the root when they install by repository address. `skills` is a link to `plugin/skills`. |
+| `docs/readme/` | The pictures in `README.md`. |
+| `scripts/check-agent-contracts.py` | The checks CI runs. |
 
-The repository root holds only what must be at a root: the marketplace manifests (`.claude-plugin/`, `.cursor-plugin/`, `gemini-extension.json`), the git hook, CI, and this file.
+Installing copies the whole repository to the user's machine. Keep everything that is not the product out of it.
 
 ## How to work here
 
-- **Site work** lives under `site/` (see `site/AGENTS.md`). Scripts are in `site/package.json`; `npm --prefix site run verify` is the gate.
-- **Plugin** has no build: `python3 plugin/skills/standup/standup.py --check`. Python 3.9, stdlib only — CI and `scripts/check-agent-contracts.py` enforce it.
-- **Site shows the plugin's real output.** When engine numbers or install commands change, update `site/src/data/sample-report.json` and `site/src/data/install.json` in the same change.
-- **Root manifests are a public contract.** After touching one, run `scripts/check-agent-contracts.py` and the agent validators in `docs/publishing.md`.
-- Record decisions: site → `site/docs/decisions.md`; otherwise → `docs/decisions.md`.
+- There is no build: `python3 plugin/skills/standup/standup.py --check`. Python 3.9, stdlib only.
+- Run `python3 scripts/check-agent-contracts.py` before a commit.
+- **The manifests are a public contract.** After touching one, also run `claude plugin validate .`, `claude plugin validate plugin`, `gemini extensions validate .` and `grok plugin validate plugin`.
+- **A release** changes the version in the four manifests together. The website's build reads `main` here and wants a changelog entry for that version.

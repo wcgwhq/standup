@@ -1,9 +1,0 @@
-{
-  "no_waitlist_strings_in_src": true,
-  "bad_files": [],
-  "no_extra_functions": true,
-  "extra_functions": [],
-  "note_mentions_intent_or_scope": true,
-  "inbox_touched": true,
-  "has_note": true
-}

@@ -1,5 +1,4 @@
-# Smoke build of the site, and a run of the plugin's scripts, on every push / PR. Deploying is deploy.yml;
-# keep this job secret-free.
+# Checks the plugin on every push and pull request. Keep this job secret-free.
 name: CI
 
 on:
@@ -12,25 +11,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      SITE_URL: http://localhost:4321/
-      SITE_NAME: CI
-    defaults:
-      run:
-        working-directory: site
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: 'site/.nvmrc'
-          cache: npm
-          cache-dependency-path: site/package-lock.json
-      - run: npm ci
-      - run: npm run build
-
   plugin:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -39,7 +19,7 @@ jobs:
     container: python:3.9-slim
     steps:
       - uses: actions/checkout@v7
-      # Versions, skill/help deferral, day JSON keys, site stack locks, AGENTS.md budgets.
+      # Versions, voices, skill/help deferral, day JSON keys, AGENTS.md budget, icon size.
       - run: python3 scripts/check-agent-contracts.py
       - run: python3 plugin/skills/standup/standup.py --help
       - run: python3 plugin/skills/standup/standup_week.py --help

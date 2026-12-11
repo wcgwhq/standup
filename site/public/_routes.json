@@ -1,5 +1,0 @@
-{
-  "version": 1,
-  "include": ["/*"],
-  "exclude": ["/_astro/*", "/.well-known/*", "/*.png", "/*.ico", "/*.svg", "/*.txt", "/*.xml", "/*.md", "/*.webmanifest", "/*/*.md"]
-}

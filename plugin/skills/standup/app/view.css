@@ -1,5 +1,5 @@
 /* Standup report view: toggles on top, then a deck of receipts of one size. Built from the
-   site's own parts (site/src): the brand bar and logo, the segmented picker, the well and the
+   website's own parts: the brand bar and logo, the segmented picker, the well and the
    raised surface, the key, the receipt paper, the voices' moulded characters. paint() sets
    the colours from the hour. */
 .su {
