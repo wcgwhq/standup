@@ -294,9 +294,9 @@ def names_path() -> str:
 
 def load_names() -> dict:
     """projects.json: {"projects": {folder: {name, company, initiative, type}}, "topics": {word: plain
-    words, or "" to leave it out}, "months": {month: [{date, project, text}]}}."""
+    words, or "" to leave it out}, "months": {month: [{date, project, text}]}, "hidden": {words: true}}."""
     saved = standup.load_user_json(names_path()) if os.path.isfile(names_path()) else {}
-    parts = {k: saved.get(k) if isinstance(saved.get(k), dict) else {} for k in ("projects", "topics", "months")}
+    parts = {k: saved.get(k) if isinstance(saved.get(k), dict) else {} for k in ("projects", "topics", "months", "hidden")}
     # The user may edit the file by hand: an entry that isn't right is left out, not a crash.
     return {k: {key: v for key, v in part.items() if v is not None and not _problem({k: {key: v}})} for k, part in parts.items()}
 
@@ -304,10 +304,13 @@ def load_names() -> dict:
 def _problem(new: dict) -> str | None:
     """What is wrong with names about to be saved, or None."""
     def text(v, n): return isinstance(v, str) and len(v) <= n and "\n" not in v
-    if not isinstance(new, dict) or not new or set(new) - {"projects", "topics", "months"}:
-        return "Give projects, topics or months, each an object."
+    if not isinstance(new, dict) or not new or set(new) - {"projects", "topics", "months", "hidden"}:
+        return "Give projects, topics, months or hidden, each an object."
     if not all(isinstance(v, dict) for v in new.values()):
-        return "projects, topics and months are objects."
+        return "projects, topics, months and hidden are objects."
+    for words, on in (new.get("hidden") or {}).items():
+        if on is not True and on is not None or not text(words, 60) or not re.search(r"\w", words):
+            return f"hidden: {words!r} is the words to cover, at most 60 characters, with true, or null to show them again."
     for folder, p in (new.get("projects") or {}).items():
         if p is None:
             continue
@@ -332,7 +335,7 @@ def _problem(new: dict) -> str | None:
 
 
 def save_names(new: dict) -> tuple:
-    """Merge names, topics and months' highlights into projects.json. A null takes one out."""
+    """Merge names, topics, months' highlights and hidden words into projects.json. A null takes one out."""
     problem = _problem(new)
     if problem:
         return False, problem
@@ -340,13 +343,47 @@ def save_names(new: dict) -> tuple:
         held = load_names()
         for part, values in new.items():
             for key, value in values.items():
+                if part == "hidden":   # one entry a name, however it is written: null shows every spelling again
+                    held[part] = {k: v for k, v in held[part].items() if _plain(k) != _plain(key)}
                 if value is None:
                     held[part].pop(key, None)
                 else:
                     held[part][key] = value
         standup.write_whole(names_path(), json.dumps(held, indent=2, ensure_ascii=False, sort_keys=True) + "\n")
-    counts = [_n(len(values), part[:-1]) for part, values in new.items() if values]
+    counts = [_n(len(values), "hidden name" if part == "hidden" else part[:-1]) for part, values in new.items() if values]
     return True, f"Saved {', '.join(counts) or 'nothing'} to {names_path()}."
+
+
+BAND = "\u2588"
+BANDS = (7, 6, 8, 5, 9, 4, 10)   # how long each hidden name's band is, in turn: never the name's own length, and no two the same
+SAID = {"by_agent", "agent", "key", "date", "month", "kind"}   # what the posters look things up by
+
+
+def covered(value, saved: dict):
+    """The same data with every hidden name under a band, wherever it is written: "Blue Door" also
+    covers blue-door and BlueDoor. Done here, so the page that gets shared never holds the name."""
+    def plain(s): return "".join((unicodedata.normalize("NFD", c)[0].lower() + c)[0] for c in s)   # one for one: "\u0218" is "s"
+    terms: dict = {}
+    for words in sorted(saved.get("hidden") or {}):
+        parts = re.findall(r"[^\W_]+", plain(unicodedata.normalize("NFC", words)))
+        if parts:
+            terms.setdefault(r"[\W_]*".join(map(re.escape, parts)), BANDS[len(terms)] if len(terms) < len(BANDS) else len(terms) + 4)
+    if not terms:
+        return value
+    found = re.compile("|".join(rf"((?<![^\W_]){p}(?![^\W_]))" for p in sorted(terms, key=len, reverse=True)))
+    sizes = [terms[p] for p in sorted(terms, key=len, reverse=True)]
+
+    def walk(v):
+        if isinstance(v, str):
+            v, out, at = unicodedata.normalize("NFC", v), [], 0
+            for m in found.finditer(plain(v)):
+                out += [v[at:m.start()], BAND * sizes[m.lastindex - 1]]
+                at = m.end()
+            return "".join(out) + v[at:]
+        if isinstance(v, dict):
+            return {k: x if k in SAID else walk(x) for k, x in v.items()}
+        return [walk(x) for x in v] if isinstance(v, list) else v
+    return walk(value)
 
 
 def _guess(folder: str, hint: dict, prefixes: set) -> str:
@@ -739,6 +776,8 @@ def for_agent(book: dict, start: str, end: str) -> str:
             out += [f"  {date} {named[folder]['name']}, {n} prompts: {text}" for (n, date, text), folder in chats]
     if saved["projects"]:
         out += ["", "NAMED: " + "; ".join(f"{k} = {v['name']}" for k, v in sorted(saved["projects"].items()) if k in book["folders"])]
+    if saved["hidden"]:
+        out += ["", f"HIDDEN, a band covers them on the posters: {', '.join(sorted(saved['hidden']))}. This text still names them: in anything the user will show someone, leave them out."]
     missing = [x for x in (unnamed and f"names for {_n(len(unnamed), 'folder')}", to_name and "parts", unwritten and f"{_n(len(unwritten), 'month')} written") if x]
     if unnamed or to_name or len(unwritten) > 1:
         month = unwritten[0] if unwritten else today

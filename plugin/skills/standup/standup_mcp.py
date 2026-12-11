@@ -295,6 +295,10 @@ TOOLS += [
                             "The things worth telling a manager, three to eight a month: {\"2026-03\": [{\"date\": \"2026-03-12\", "
                             "\"project\": \"Online shop\", \"text\": \"New checkout, live in three countries\"}]}. Plain words, at most 90 "
                             "characters, only what the evidence shows. Add \"part\": \"Sign-in\" to a line of a project shown by its parts.")},
+                        "hidden": {"type": "object", "additionalProperties": {"enum": [True, None]}, "description": (
+                            "Names to black out, when the user says so (\"redact Acme\", \"don't show the client\"): {\"Acme\": true}. A band covers "
+                            "them everywhere on the posters, inside sentences too, and the page does not hold them. null shows one again. "
+                            "Only the words given are covered: for a client, give its projects' names too. Then call standup_wrapped again.")},
                     },
                     "additionalProperties": False,
                 },

@@ -90,7 +90,7 @@ report on the folder and branch you are in.
 
 | File | What it does |
 | --- | --- |
-| `projects.json` | What each folder is called in Wrapped and in your year: project, company, initiative and kind of work. Your agent writes it. |
+| `projects.json` | What each folder is called in Wrapped and in your year: project, company, initiative and kind of work, and the names to black out. Your agent writes it. |
 | `units.json` | Named targets for `--unit <name>`: a repo, a branch, or a folder of repos. Start from `skills/standup/units.example.json`. |
 | `config.json` | `dev_roots` (where your repos live), `groups` (named sets of repos, each reported separately), `personal` (repo names kept out of the totals), `worktree_roots`, `oneshot_roots`, `agents` (how your own agents sign commits and branches), `github` (`true` to list agents' pull requests), and the setup answers: `paste_app`, `audience` (`team`, `boss` or `me`), `voice`. |
 | (first run) | `python3 plugin/skills/standup/standup.py --check` shows your code folders, the email commits are matched on and which agents have data. `--init` writes the three files below and never overwrites one. |
@@ -318,6 +318,11 @@ Icons (MIT); each is its owner's trademark, used only to name it. The posters sh
 conversation's title and prompts you typed more than once. Project names, Hidden by
 default, saves and shares them as Project 1, Company 1 and no titles or topics; prompts still show, so
 read a poster before you share it.
+
+To show your projects but not one of them, say "redact Acme in my Wrapped". A black band
+covers those words on every poster, inside sentences and prompts too, and the page itself
+no longer holds them. It is kept under `hidden` in `projects.json`, for next time. Only the
+words you give are covered, so for a client name its projects too.
 
 ## License
 

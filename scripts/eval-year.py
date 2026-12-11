@@ -216,6 +216,26 @@ def check_labs(h: Home) -> list:
     return bad
 
 
+def check_hidden(h: Home) -> list:
+    """A hidden name is nowhere in the page, however it is written; the rest still is."""
+    sys.path.insert(0, str(ENGINE))
+    import standup_year
+    path = h.path / ".claude/standup/projects.json"
+    held = path.read_text(encoding="utf-8") if path.is_file() else None
+    seen = {"Lumo": "lumo", "Osterly": "osterly", "heat pumps": "heat pumps", "photosynthesis": "photosynthesis"}
+    path.write_text(json.dumps({"hidden": {k: True for k in seen}}), encoding="utf-8")
+    out = subprocess.run([sys.executable, str(ENGINE / "standup_wrapped.py"), "--no-open", "--since", f"{YEAR}-01-01"], env=h.env, capture_output=True, text=True)
+    path.write_text(held, encoding="utf-8") if held else path.unlink()
+    pages = list((h.path / ".claude/standup/wrapped").glob("*.html"))
+    if out.returncode or not pages:
+        return [out.stderr.strip()[-400:] or "no page"]
+    page = pages[0].read_text(encoding="utf-8")
+    data = page[page.rindex("wrapped({"):].split("data:image", 1)[0].lower()
+    pages[0].unlink()
+    bad = [f"{k} is still in the page" for k, v in seen.items() if re.search(rf"\b{v.replace(' ', '.?')}\b", data)]
+    return bad + ([] if standup_year.BAND in data or "\\u2588" in data else ["no band on the page"])
+
+
 def run_agent(h: Home, model: str, skill: bool) -> str:
     server = {"command": sys.executable, "args": [str(ENGINE / "standup_mcp.py")], "env": {**{k: h.env[k] for k in ("HOME", "CLAUDE_CONFIG_DIR", "PYTHONDONTWRITEBYTECODE")}, "BROWSER": "true"}}
     config = h.path / "mcp.json"
@@ -305,7 +325,7 @@ def main() -> int:
         h = Home(base / who)
         make(h, random.Random(who))
         h.write()
-        bad, facts = check_counts(who, h) + check_labs(h), ""
+        bad, facts = check_counts(who, h) + check_labs(h) + check_hidden(h), ""
         if args.agent and not bad:
             bad, facts = check_names(who, h, run_agent(h, args.agent, args.skill))
         failed += bool(bad)

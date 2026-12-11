@@ -28,6 +28,8 @@ Everything they read comes from evidence in the text. Never guess a result, a nu
 
 Tell them in one line what you grouped, and that a correction is enough to change it. A correction → `save` it. Names stay in `~/.claude/standup/projects.json`.
 
+**"Redact Acme", "hide the client"** → `save` `{"hidden": {"Acme": true}}` (`null` shows it again), then Wrapped again. A black band covers the words everywhere on the posters, and the file does not hold them. It covers only those words: for a client, hide its projects' names too, and reword a month's line that gives it away ("Six views of the building"). Say what you hid.
+
 ## 2. Then
 
 - **Wrapped** → `standup_wrapped`, as `SKILL.md` says. It reuses what was read.

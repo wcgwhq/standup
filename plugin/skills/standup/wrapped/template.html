@@ -1710,27 +1710,39 @@ function pLetMe() {
   return s;
 }
 
-// Year recap, after the red recap poster (R46): one sentence of the year, huge and white on red, with the shipped
-// stills set in the sentence between its words and two small captions repeated down the sides.
+// The recap's five pictures, each drawn on a tile of 202 by 139: a prompt, commits, an agent, a hand going up, a white flag.
+const RECAP_TILES = [
+  [YEL, path('M 46 36 L 82 70 L 46 104', C.ink, 19, 'stroke-linejoin="round" stroke-linecap="round"') + rect(108, 87, 54, 19, C.ink)],
+  [C.blue, path('M -6 98 H 210 M 40 98 C 84 98 64 42 108 42 H 210', C.paper, 10)
+    + [[40, 98], [130, 98], [108, 42], [164, 42]].map(([x, y], i) => circle(x, y, 17, i === 3 ? YEL : C.paper, `stroke="${C.blue}" stroke-width="6"`)).join('')],
+  [C.mint, [0, 45, 90, 135].map((a) => line(101, 21.5, 101, 117.5, C.ink, 17, `stroke-linecap="round" transform="rotate(${a} 101 69.5)"`)).join('')],
+  [PINK, path('M 76 82 V 42 M 96 78 V 26 M 116 78 V 30 M 136 84 V 46 M 58 80 L 78 106', C.ink, 18, 'stroke-linecap="round"')
+    + `<path d="M 80 92 H 132 V 112 Q 128 134 106 134 Q 88 134 80 112 Z" fill="${C.ink}" stroke="${C.ink}" stroke-width="18" stroke-linejoin="round"/>`],
+  [C.ink, path('M 50 22 V 150', YEL, 10, 'stroke-linecap="round"') + `<path d="M 55 26 C 72 14 88 16 106 26 S 140 36 157 24 V 90 C 140 102 124 102 106 92 S 72 80 55 92 Z" fill="${C.paper}"/>`],
+].map(([ground, art]) => rect(0, 0, 202, 139, ground) + art);
+
+// Year recap, after the red recap poster (R46): one sentence of the year, huge and white on red, with the drawn tiles
+// set in the sentence between its words and two small captions repeated down the sides.
 function pRecap() {
   const red = '#f2140c', white = '#ffffff', year = DATA.start.slice(0, 4), x1 = W - M, top = 150, bot = 1790;
-  const sentence = `Year recap. ${int(A.total)} prompts in, ${int(DATA.commits_total || 0)} commits out, and ${int(AD.total)} times an agent owned up.`;
+  const some = (v, word) => `${int(v)} ${word}${v === 1 ? '' : 's'}`;
+  const sentence = `Year recap. ${some(A.total, 'prompt')} in, ${some(DATA.commits_total || 0, 'commit')} out, and ${some(AD.total, 'time')} an agent owned up.`;
   let s = rect(0, 0, W, H, red);
-  // The stills sit in the sentence like words, in gaps between words with no number beside them, never on the first line.
-  const shots = ['cat-window', 'dog-sun', 'clock-night', 'phone-room', 'megaphone-stage'], words = sentence.split(' ');
+  // The tiles sit in the sentence like words, in gaps between words with no number beside them, never on the first line.
+  const words = sentence.split(' '), last = RECAP_TILES.length - 1;
   const gaps = words.map((w, i) => i).filter((i) => i >= 2 && i < words.length - 1 && !/\d/.test(words[i] + words[i + 1]));
-  const at = gaps.length <= shots.length ? gaps : shots.map((_, k) => gaps[Math.round(k * (gaps.length - 1) / (shots.length - 1))]);
-  const tokens = []; words.forEach((w, i) => { tokens.push({ w }); if (at.includes(i)) tokens.push({ still: shots[at.indexOf(i)] }); });
+  const at = RECAP_TILES.map((_, k) => gaps[Math.round(k * (gaps.length - 1) / last)]);
+  const tokens = []; words.forEach((w, i) => { tokens.push({ w }); if (at.includes(i)) tokens.push({ tile: RECAP_TILES[at.indexOf(i)] }); });
   const layout = (size) => {
     const fh = capOf('its') * size * 1.04, fw = fh * 1.45, sp = size * 0.24, max = W - 2 * M + 20, rows = [[]];
     let used = 0;
     tokens.forEach((k) => {
-      const w = k.still ? fw : tw(k.w, 'its', size), add = (rows[rows.length - 1].length ? sp : 0) + w;
+      const w = k.tile ? fw : tw(k.w, 'its', size), add = (rows[rows.length - 1].length ? sp : 0) + w;
       if (used + add > max && rows[rows.length - 1].length) { rows.push([]); used = 0; }
       used += (rows[rows.length - 1].length ? sp : 0) + w; rows[rows.length - 1].push({ ...k, width: w });
     });
-    // A still never makes a line on its own.
-    return { rows: rows.filter((r) => r.some((k) => !k.still)), fh, fw, sp };
+    // A tile never makes a line on its own.
+    return { rows: rows.filter((r) => r.some((k) => !k.tile)), fh, fw, sp };
   };
   let size = 240, L;
   for (; size > 80; size -= 4) { L = layout(size); if (capOf('its') * size + (L.rows.length - 1) * size * 0.9 <= bot - top) break; }
@@ -1744,9 +1756,9 @@ function pRecap() {
     const base = top + capOf('its') * size + i * size * 0.9, total = sum(r.map((k) => k.width)) + L.sp * (r.length - 1);
     let x = W / 2 - total / 2;
     r.forEach((k) => {
-      if (k.still) {
-        const y = base - capOf('its') * size * 1.02, u = `r${++UID}`;
-        s += `<clipPath id="${u}"><rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${k.width.toFixed(0)}" height="${L.fh.toFixed(0)}"/></clipPath><g clip-path="url(#${u})" class="pop" style="--d:${500 + n++ * 120}ms">${framed(k.still, false, x, y, k.width, L.fh, '')}</g>`;
+      if (k.tile) {
+        const y = base - capOf('its') * size * 1.02;
+        s += `<g class="pop" style="--d:${500 + n++ * 120}ms"><svg x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${k.width.toFixed(0)}" height="${L.fh.toFixed(0)}" viewBox="0 0 202 139" preserveAspectRatio="none">${k.tile}</svg></g>`;
       } else s += t(x, base, k.w, 'its', size, { fill: white, c: 'rise', d: i * 80 });
       x += k.width + L.sp;
     });
@@ -1754,85 +1766,26 @@ function pRecap() {
   return s + furniture(0, white);
 }
 
-// Cost Poster 1 · The Tab. After Polymer 48 (pCommits): monumental acid-yellow API list-price estimate on ink,
-// with per-prompt / per-day / per-commit specs and an honest logged-vs-estimated bar at the foot.
+// Cost Poster 1 · Your tab. A receipt on ink: the total in yellow on a row of its own, set to its width, then one line a
+// row with dots from the words to the number, so any number fits. A row with nothing to say is left off.
 function pCostBill() {
-  const bg = C.ink, fg = C.paper, hot = YEL, accent = C.orange, x1 = W - M, gw = W - 2 * M, yr = DATA.start.slice(0, 4);
-  const est = Math.round(COST.estimated_usd), meas = Math.round(COST.measured_usd);
-  let s = rect(0, 0, W, H, bg) + furniture(0, fg);
-  s += t(M, 198, 'STANDUP WRAPPED', 'smb', 20, { fill: fg }) + t(M + 330, 198, `API LIST PRICE · ${yr}`, 'smb', 20, { fill: hot }) + t(x1, 198, 'ESTIMATED', 'smb', 20, { fill: fg, anchor: 'end' });
-  s += line(M, 222, x1, 222, fg, 2);
-  const ts = fit('THE TAB', 'smb', gw - 220);
-  s += t(M - ts * 0.02, 244 + capOf('smb') * ts, 'THE TAB', 'smb', ts, { fill: fg, c: 'rise' });
-  s += lines(x1, 272, ['IF BILLED', 'AT PUBLIC', 'API RATES'], 'smb', 32, 38, { fill: hot, anchor: 'end' });
-  let y = 244 + capOf('smb') * ts + 48;
-  s += line(M, y, x1, y, fg, 1.5);
-  // Hero monumental dollar figure.
-  const heroStr = (COST.scaled ? '≈$' : '$') + int(est);
-  const hs = Math.min(fit(heroStr, 'gb', gw + 10), 430 / CAP);
-  const heroY = y + 66 + CAP * hs;
-  s += t(M - hs * 0.025, heroY, heroStr, 'gb', hs, { fill: hot, c: 'rise', d: 140, count: est, pre: COST.scaled ? '≈$' : '$' });
-  s += lines(M, heroY + 62, [`What your ${int(A.total)} prompts in ${yr} would have cost`, 'if every token were billed at public API list prices.'], 'itm', 34, 44, { fill: fg, op: 0.88, c: 'fade', d: 280 });
-  y = heroY + 158;
-  s += line(M, y, x1, y, fg, 1.5);
-  // Three-column unit economics strip.
-  const cols = [
-    [usd(COST.per_prompt), 'PER PROMPT', `${int(Math.round(COST.calls_per_prompt))} calls avg`],
-    [usd(COST.per_day), 'PER ACTIVE DAY', `${int(COST.active_days)} days prompted`],
-    [usd(COST.per_commit), 'PER COMMIT', `${int(DATA.commits_total)} commits`],
-  ];
-  const cw = gw / 3;
-  cols.forEach(([val, label, sub], i) => {
-    const x = M + i * cw, d = 340 + i * 90;
-    if (i > 0) s += line(x - 12, y + 18, x - 12, y + 216, fg, 1.5, 'opacity="0.35"');
-    const vs = Math.min(82, fit(val, 'gb', cw - 28));
-    s += t(x, y + 48, label, 'smb', 18, { fill: hot }) + t(x, y + 72 + CAP * vs, val, 'gb', vs, { fill: fg, c: 'rise', d }) + t(x, y + 206, sub, 'sm', 20, { fill: fg, op: 0.72 });
+  const fg = C.paper, x1 = W - M, top = 880, foot = 1640, est = Math.round(COST.estimated_usd), big = est >= 2400;
+  const plan = big ? COST.plan_200_x : COST.plan_20_x, day = COST.peak_day;
+  const rows = [
+    ['Per prompt', usd(COST.per_prompt)], DATA.commits_total > 0 && ['Per commit', usd(COST.per_commit)], ['Per active day', usd(COST.per_day)],
+    day && ['Your costliest day', usd(day.usd)], plan >= 1 && [`The $${big ? 200 : 20}-a-month plan`, `${plan >= 10 ? Math.round(plan) : plan}×`],
+  ].filter(Boolean);
+  const dash = (y) => path(`M ${M} ${y} H ${x1}`, fg, 3, 'stroke-dasharray="16 12.364"'), rowH = (foot - top) / rows.length;
+  const total = `$${int(est)}`, size = Math.min(400, fit(total, 'hb', W - 2 * M + 34));
+  let s = rect(0, 0, W, H, C.ink) + furniture(0, fg) + t(M - 2, 312, 'Your tab', 'hb', 150, { fill: fg, c: 'rise' });
+  s += t(M - size * 0.03, 770, total, 'hb', size, { fill: YEL, c: 'rise', d: 140, count: est, pre: '$' }) + dash(top - 34);
+  rows.forEach(([what, sum], i) => {
+    const y = top + (i + 0.5) * rowH + 24, from = M + tw(what, 'h', 54), ss = Math.min(84, fit(sum, 'hb', x1 - from - 90)), d = 340 + i * 90;
+    s += t(M, y, what, 'h', 54, { fill: fg, c: 'fade', d }) + t(x1, y, sum, 'hb', ss, { fill: fg, anchor: 'end', c: 'rise', d });
+    s += path(`M ${(x1 - tw(sum, 'hb', ss) - 22).toFixed(0)} ${y - 4} H ${(from + 18).toFixed(0)}`, fg, 5, `stroke-linecap="round" stroke-dasharray="0 17" opacity="0.6" class="fade" style="--d:${d}ms"`);
   });
-  y += 238;
-  s += line(M, y, x1, y, fg, 1.5);
-  // Honest logged-vs-estimated bar.
-  const barY = y + 72, barH = 54, ratio = Math.max(0.05, Math.min(1, meas / Math.max(1, est)));
-  const topModel = (DATA.models || [])[0];
-  s += t(M, y + 44, COST.scaled ? 'HOW THIS WAS ESTIMATED' : 'MEASURED FROM LOCAL LOGS', 'smb', 20, { fill: fg });
-  s += t(x1, y + 44, topModel ? `TOP MODEL · ${topModel.model.toUpperCase()} (${topModel.cost_label})` : `${DATA.tokens.total_human} TOKENS`, 'sm', 19, { fill: hot, anchor: 'end' });
-  s += rect(M, barY, gw, barH, 'none', `stroke="${fg}" stroke-width="2"`);
-  s += rect(M, barY, (gw * ratio).toFixed(1), barH, hot, 'class="growx" style="--d:520ms"');
-  if (COST.scaled) {
-    // Diagonal hatch on the extrapolated share so the distinction is crystal clear.
-    let hatch = '';
-    for (let hx = M + gw * ratio + 12; hx < x1; hx += 18) {
-      hatch += `M ${hx.toFixed(1)} ${barY + barH} L ${Math.min(x1, hx + 16).toFixed(1)} ${barY} `;
-    }
-    s += path(hatch, fg, 1.4, 'opacity="0.32"');
-    const l1 = `${usd(meas)} measured directly from ${int(COST.logged_asks)} logged prompts on disk`;
-    const l2 = `+${usd(Math.max(0, est - meas))} scaled across ${int(COST.claude_pruned)} pruned prompts at ${usd(COST.claude_rate)}/prompt`;
-    const noteSz = Math.min(20, fit(l1, 'sm', gw), fit(l2, 'sm', gw));
-    s += lines(M, barY + barH + 44, [l1, l2], 'sm', noteSz, 32, { fill: fg, op: 0.82 });
-  } else {
-    const l1 = `${usd(meas)} measured directly across ${int(DATA.calls)} model calls (${DATA.tokens.total_human} tokens)`;
-    const l2 = 'Priced from Standup’s public API rate table — not what a flat-rate plan charged you.';
-    const noteSz = Math.min(20, fit(l1, 'sm', gw), fit(l2, 'sm', gw));
-    s += lines(M, barY + barH + 44, [l1, l2], 'sm', noteSz, 32, { fill: fg, op: 0.82 });
-  }
-  // Bottom architectural comparison block filling the lower section cleanly.
-  const cmpY = barY + barH + 124, cmpH = 1692 - cmpY, halfW = (gw - 24) / 2;
-  const bigPlan = est >= 2400;
-  const mult = bigPlan ? COST.plan_200_x : COST.plan_20_x;
-  const multStr = mult >= 10 ? `${Math.round(mult)}×` : `${mult.toFixed(1)}×`;
-  const peakDay = COST.peak_day || { label: '—', asks: 0, usd: COST.per_day };
-  s += rect(M, cmpY, halfW, cmpH, 'none', `stroke="${fg}" stroke-width="2"`);
-  s += t(M + 24, cmpY + 46, bigPlan ? 'VS A $200/MO PLAN' : 'VS A $20/MO PLAN', 'smb', 18, { fill: hot });
-  const ms = Math.min(fit(multStr, 'gb', halfW - 48), (cmpH - 130) / CAP);
-  s += t(M + 24, cmpY + 72 + CAP * ms, multStr, 'gb', ms, { fill: fg, c: 'rise', d: 620 });
-  s += t(M + 24, cmpY + cmpH - 28, bigPlan ? '$2,400/yr flat rate' : '$240/yr flat rate', 'sm', 20, { fill: fg, op: 0.72 });
-  const rx = M + halfW + 24;
-  s += rect(rx, cmpY, halfW, cmpH, 'none', `stroke="${fg}" stroke-width="2"`);
-  s += t(rx + 24, cmpY + 46, 'COSTLIEST SINGLE DAY', 'smb', 18, { fill: hot });
-  const ds = Math.min(fit(usd(peakDay.usd), 'gb', halfW - 48), (cmpH - 130) / CAP);
-  s += t(rx + 24, cmpY + 72 + CAP * ds, usd(peakDay.usd), 'gb', ds, { fill: fg, c: 'rise', d: 700 });
-  s += t(rx + 24, cmpY + cmpH - 28, `${peakDay.label} · ${int(peakDay.asks)} prompts`, 'sm', 20, { fill: fg, op: 0.72 });
-  s += rect(M, 1732, gw, 56, accent) + t(W / 2, 1769, 'NOT WHAT YOUR CREDIT CARD PAID · ESTIMATED AT PUBLIC API LIST PRICES', 'smb', 20, { fill: fg, anchor: 'middle' });
-  return s;
+  s += dash(foot + 14) + t(M, foot + 84, `Estimated at API list prices, ${DATA.start.slice(0, 4)}`, 'h', 30, { fill: fg, op: 0.6 });
+  return s + path(`M ${M} 1776 ${'l 17 22 l 17 -22 '.repeat(28)}`, fg, 3, 'stroke-linejoin="round"');
 }
 
 // Cost Poster 2 · Burn Rate. After Native Sun (p5) & Swiss annual reports: monthly estimated dollar columns
@@ -1964,7 +1917,7 @@ const FILM = {
   bigdays: [pBigDays, BUSY.length >= 3], month: [pMonth, !!bestMonth], models: [pModels, (DATA.models || []).length >= 4], commits: [pCommits, DATA.commits_total > 0],
   shelf: [pShelf, (A.by_repo || []).length >= 3], tiles: [pTiles, askDays.length >= 7], letme: [pLetMe, R.phrases.some((p) => p.count >= 10)], recap: [pRecap, A.total > 0 && DATA.commits_total > 0],
   // The three enforced API cost / dollar-figure posters.
-  cost_bill: [pCostBill, COST.estimated_usd > 0],
+  cost_bill: [pCostBill, COST.estimated_usd >= 1],
   cost_burn: [pCostBurn, COST.estimated_usd > 0],
   cost_heist: [pCostHeist, COST.estimated_usd > 0],
   ...COLLAGE,
@@ -2388,7 +2341,7 @@ document.getElementById('btn-pdf').onclick = async () => {
   }
 };
 
-document.fonts.ready.then(() => Promise.all(["600 100px 'Allo'", "500 100px 'Allo'", "400 20px 'JetBrains Mono'", "700 20px 'JetBrains Mono'", ...Object.values(DISPLAY)].map((f) => document.fonts.load(f)))).then(() => {
+document.fonts.ready.then(() => Promise.all(["600 100px 'Allo'", "500 100px 'Allo'", "400 20px 'JetBrains Mono'", "700 20px 'JetBrains Mono'", ...Object.values(DISPLAY)].flatMap((f) => [document.fonts.load(f), document.fonts.load(f, '\u2588')]))).then(() => {
   const m = Object.assign(document.createElement('canvas').getContext('2d'), { font: "600 100px 'Allo'" }).measureText('0');
   if (m.actualBoundingBoxAscent > 40) CAP = m.actualBoundingBoxAscent / 100;
   const mh = Object.assign(document.createElement('canvas').getContext('2d'), { font: "500 100px 'Allo'" }).measureText('H');

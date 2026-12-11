@@ -299,8 +299,8 @@ def view(data: dict) -> dict:
     work = standup_year.work(book, saved)
     asks["repos"] = max(len(projects), work["project_count"])   # the same count on every poster
     work["text"] = standup_year.as_text(work, data["start"], data["end"])
-    return {**{k: v for k, v in data.items() if k != "ledger"}, "asks": asks, "repos": repos, "repos_total": len(repos),
-            "ghosts": [g for g in merged(data["ghosts"], "turns") if g["name"] not in active], "work": work}
+    named = {"asks": asks, "repos": repos, "ghosts": [g for g in merged(data["ghosts"], "turns") if g["name"] not in active], "work": work}
+    return {**{k: v for k, v in data.items() if k != "ledger"}, "repos_total": len(repos), **standup_year.covered(named, saved)}
 
 
 # ------------------------------- the page ---------------------------------- #
@@ -383,6 +383,10 @@ def font_css() -> str:
         limit = f"unicode-range:{LATIN_EXT};" if "-latin-ext-" in name else ""
         out.append(f"@font-face{{font-family:'{family}';font-weight:{weight};font-style:{style};{limit}"
                    f"src:url('{url}') format('woff2');}}")
+    # The band over a hidden name (standup_year.covered()) is one character, drawn alike in every face.
+    band = _data_url(os.path.join(ASSETS, "fonts", "band.woff2"), "font/woff2")
+    out += [f"@font-face{{font-family:'{f}';font-weight:{w};font-style:{s};unicode-range:U+2588;src:url('{band}') format('woff2');}}"
+            for f, w, s in dict.fromkeys(face[:3] for face in FACES)]
     return "\n".join(out)
 
 
