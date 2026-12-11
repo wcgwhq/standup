@@ -146,6 +146,5 @@ The scripts open no network connection, unless you set `"github": true` in `conf
 - [`plugin/README.md`](plugin/README.md): settings, groups, date ranges, pricing and how each number is counted.
 - [Docs](https://standup.wcgw.fun/docs/): every command, from today's update to Wrapped, and the settings files.
 - [Questions](https://standup.wcgw.fun/faq/) and the [changelog](https://standup.wcgw.fun/changelog/) are on the website.
-- [`site/`](site/): the website. [`docs/`](docs/): the code review, the publishing steps and the marketplace notes. [`archive/`](archive/): earlier copies of the skills, kept for reference.
 
 MIT licensed; see [`LICENSE`](LICENSE). Published by [What Could Go Wrong](https://wcgw.fun).

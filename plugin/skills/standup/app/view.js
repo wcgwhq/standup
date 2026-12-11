@@ -1,7 +1,7 @@
 // Standup report view. render(el, report, {minute, period, today}) draws one report.
 // Colours come from the hour, the way the site's sun dial paints the page.
 (function () {
-  // ---- The sky, ported from site/src/components/SunDial.astro ----
+  // ---- The sky, ported from the website's sun dial ----
   const SKY = [
     [0, [18, 19, 24]], [300, [22, 23, 34]], [375, [62, 44, 60]], [420, [242, 216, 204]],
     [480, [245, 230, 210]], [600, [241, 243, 242]], [960, [241, 243, 242]], [1080, [243, 224, 194]],

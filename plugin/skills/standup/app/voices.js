@@ -1,4 +1,4 @@
-// The voices' moulded characters, ported from site/src/components/VoiceIcon.astro.
+// The voices' moulded characters, ported from the website's.
 window.SU_VOICES = (function () {
 const amberDark = 'color-mix(in srgb, var(--color-lamp-amber) 68%, var(--color-printer-dark))';
 const bar = (x, y) => `
