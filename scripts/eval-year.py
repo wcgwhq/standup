@@ -4,6 +4,7 @@
     python3 scripts/eval-year.py                         # counts only, no model: runs in CI
     python3 scripts/eval-year.py --agent haiku           # Claude Code names the work and prints Wrapped
     python3 scripts/eval-year.py --agent sonnet --only solo --keep DIR
+    python3 scripts/eval-year.py --agent haiku --ask "What did I work on this year?"
 
 Each person is a made-up home folder: git repositories and Claude Code sessions from January to
 December. Nothing is read from, or written to, the real one. With --agent it starts
@@ -236,11 +237,11 @@ def check_hidden(h: Home) -> list:
     return bad + ([] if standup_year.BAND in data or "\\u2588" in data else ["no band on the page"])
 
 
-def run_agent(h: Home, model: str, skill: bool) -> str:
+def run_agent(h: Home, model: str, skill: bool, ask: str) -> str:
     server = {"command": sys.executable, "args": [str(ENGINE / "standup_mcp.py")], "env": {**{k: h.env[k] for k in ("HOME", "CLAUDE_CONFIG_DIR", "PYTHONDONTWRITEBYTECODE")}, "BROWSER": "true"}}
     config = h.path / "mcp.json"
     config.write_text(json.dumps({"mcpServers": {"standup": server}}), encoding="utf-8")
-    command = ["claude", "-p", "standup wrapped", "--model", model, "--mcp-config", str(config), "--strict-mcp-config", "--setting-sources", "project",
+    command = ["claude", "-p", ask, "--model", model, "--mcp-config", str(config), "--strict-mcp-config", "--setting-sources", "project",
                "--allowedTools", "mcp__standup__standup_year", "mcp__standup__standup_wrapped", "Read", "--disallowedTools", "Bash", "Write", "Edit", "Agent",
                "--output-format", "stream-json", "--verbose", "--max-turns", "30"]
     if skill:
@@ -315,6 +316,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--agent", metavar="MODEL", help="also have Claude Code do it with this model")
     p.add_argument("--skill", action="store_true", help="give the agent SKILL.md as well as the tools")
+    p.add_argument("--ask", default="standup wrapped", help="what the agent is asked; it must print Wrapped")
     p.add_argument("--only", choices=sorted(PEOPLE))
     p.add_argument("--keep", metavar="DIR", help="leave the homes here")
     args = p.parse_args()
@@ -327,7 +329,7 @@ def main() -> int:
         h.write()
         bad, facts = check_counts(who, h) + check_labs(h) + check_hidden(h), ""
         if args.agent and not bad:
-            bad, facts = check_names(who, h, run_agent(h, args.agent, args.skill))
+            bad, facts = check_names(who, h, run_agent(h, args.agent, args.skill, args.ask))
         failed += bool(bad)
         print(f"{'FAIL' if bad else 'ok  '} {who}: {make.__doc__}" + (f"\n    {facts}" if facts else ""), *(f"    - {b}" for b in bad[:12]), sep="\n", flush=True)
     if not args.keep:
