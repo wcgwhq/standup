@@ -34,7 +34,7 @@ Pick your agent, run one command, then say "write my standup update".
 
 | Agent | Command |
 | --- | --- |
-| [Claude Code](https://standup.wcgw.fun/claude-code/) | `/plugin install standup --marketplace wcgwhq/standup` |
+| [Claude Code](https://standup.wcgw.fun/claude-code/) | `/plugin install standup --marketplace wcgwhq/standup`. Added Standup in the Claude app or Cowork? Claude Code already has it; skip this. |
 | [Claude Cowork](https://standup.wcgw.fun/cowork/) | On the Plugins page, choose Add marketplace and enter `wcgwhq/standup`, then install Standup |
 | [Codex](https://standup.wcgw.fun/codex/) | `codex plugin marketplace add wcgwhq/standup && codex plugin add standup@standup` |
 | [Cursor](https://standup.wcgw.fun/cursor/) | `cursor-agent plugin marketplace add https://github.com/wcgwhq/standup`, then turn Standup on under Plugins |

@@ -66,6 +66,23 @@ def check_skill_defers_to_help() -> None:
             fail(f"argparse missing from --help: {flag}")
 
 
+def check_skill_description() -> None:
+    """Apps that load skills drop or cut a description past 1024 characters, and the agent then
+    runs the skill only when the user names it. The asks it answers go first."""
+    skill = (ROOT / "plugin/skills/standup/SKILL.md").read_text(encoding="utf-8")
+    m = re.search(r"^description: (.*)$", skill, re.M)
+    if not m:
+        fail("plugin/skills/standup/SKILL.md has no one-line description")
+        return
+    d = m.group(1)
+    if len(d) > 1024:
+        fail(f"SKILL.md description is {len(d)} characters; keep it to 1024")
+    if ": " in d:
+        fail("SKILL.md description has ': ', which ends a YAML plain value early")
+    if "what did I work on today" not in d[:300]:
+        fail("SKILL.md description: name the everyday ask (\"what did I work on today?\") in its first 300 characters")
+
+
 def check_day_report_schema() -> None:
     """Empty-window JSON keeps the keys the skill's writing rules name."""
     out = subprocess.check_output(
@@ -594,6 +611,7 @@ def main() -> int:
     check_versions()
     check_voices()
     check_skill_defers_to_help()
+    check_skill_description()
     check_day_report_schema()
     check_agents_md_budget()
     check_icon_size()
